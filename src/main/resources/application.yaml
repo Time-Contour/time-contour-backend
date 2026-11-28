@@ -1,0 +1,68 @@
+server:
+  port: 8080
+
+
+spring:
+  application:
+    name: timecontour
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:timecontour}
+    username: ${DB_USERNAME:timecontour}
+    password: ${DB_PASSWORD:password}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP_ID:timecontour-backend}
+      auto-offset-reset: earliest # вычитка сообщений начиная с сохраненного в кафке оффсета
+      enable-auto-commit: false # кафка сохраняет оффсет только после ручного ака
+      max-poll-records: 50 # максимальное количество msg которое консьюмер вычитывает за раз
+
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+    listener:
+      ack-mode: manual_immediate # Ручное подтверждение offset
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/time-contour}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/time-contour/protocol/openid-connect/certs}
+          audiences: ${KEYCLOAK_AUDIENCE:time-contour-backend}
+
+
+app:
+  kafka:
+    topics:
+      keycloak-user-events: ${KAFKA_KEYCLOAK_USER_TOPIC:keycloak.user.events}
+      keycloak-admin-events: ${KAFKA_KEYCLOAK_ADMIN_TOPIC:keycloak.admin.events}
+
+
+# DEBUG
+logging:
+  level:
+    root: INFO
+    com.timecontour: INFO
+    org.springframework.kafka: INFO
+    org.apache.kafka: INFO
+    org.springframework.security: DEBUG
+    org.springframework.security.oauth2: TRACE
