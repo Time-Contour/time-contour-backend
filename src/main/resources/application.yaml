@@ -51,6 +51,8 @@ spring:
 
 
 app:
+  cors:
+    allowed-origins: ${FRONTEND_ORIGINS:http://localhost:5173}
   kafka:
     topics:
       keycloak-user-events: ${KAFKA_KEYCLOAK_USER_TOPIC:keycloak.user.events}
