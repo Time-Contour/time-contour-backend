@@ -32,13 +32,13 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void registerUser(String keycloakId, String email) {
+    public void registerUser(String keycloakId, String email, String firstName, String lastName) {
         if (userRepository.existsByKeycloakId(keycloakId)) {
             log.debug("User already exists: keycloakId={}", keycloakId);
             return;
         }
 
-        User user = new User(keycloakId, email);
+        User user = new User(keycloakId, email, firstName, lastName);
 
         userRepository.save(user);
 
@@ -55,6 +55,26 @@ public class UserServiceImpl implements UserService {
         userRepository.save(user);
 
         log.debug("User email updated: keycloakId={}", keycloakId);
+    }
+
+    @Override
+    @Transactional
+    public void updateProfile(String keycloakId, String firstName, String lastName) {
+        User user = userRepository.findByKeycloakId(keycloakId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "User not found: " + keycloakId
+                ));
+
+        if (firstName != null) {
+            user.setFirstName(firstName);
+        }
+
+        if (lastName != null) {
+            user.setLastName(lastName);
+        }
+        userRepository.save(user);
+
+        log.debug("User profile updated: keycloakId={}", keycloakId);
     }
 
     @Override

@@ -19,12 +19,20 @@ public class KeycloakEventHandlerImpl implements KeycloakEventHandler {
         switch (event.eventType()) {
             case REGISTER -> userService.registerUser(
                     event.userId(),
-                    event.details().get("email")
+                    event.details().get("email"),
+                    event.details().get("first_name"),
+                    event.details().get("last_name")
             );
 
             case UPDATE_EMAIL -> userService.updateEmail(
                     event.userId(),
                     event.details().get("updated_email")
+            );
+
+            case UPDATE_PROFILE -> userService.updateProfile(
+                    event.userId(),
+                    event.details().get("updated_first_name"),
+                    event.details().get("updated_last_name")
             );
 
             case DELETE_ACCOUNT -> userService.deleteUser(

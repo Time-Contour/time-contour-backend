@@ -62,9 +62,9 @@ app:
 # DEBUG
 logging:
   level:
-    root: INFO
-    com.timecontour: INFO
+#    root: DEBUG
+    com.timecontour: DEBUG
     org.springframework.kafka: INFO
     org.apache.kafka: INFO
-    org.springframework.security: DEBUG
-    org.springframework.security.oauth2: TRACE
+    org.springframework.security: INFO
+    org.springframework.security.oauth2: INFO

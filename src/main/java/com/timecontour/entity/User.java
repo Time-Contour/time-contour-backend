@@ -43,8 +43,10 @@ public class User {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    public User(String keycloakId, String email) {
+     public User(String keycloakId, String email, String firstName, String lastName) {
         this.keycloakId = keycloakId;
         this.email = email;
+        this.firstName = firstName;
+        this.lastName = lastName;
     }
 }
