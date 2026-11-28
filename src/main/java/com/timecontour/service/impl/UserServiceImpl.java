@@ -54,6 +54,7 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new EntityNotFoundException("User not found: keycloakId=" + keycloakId));
 
         user.setEmail(newEmail);
+        userRepository.save(user);
 
         log.debug("User email updated: keycloakId={}", keycloakId);
     }
