@@ -25,9 +25,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public UserResponseDto getCurrentUser(String keycloakId) {
         User user = userRepository.findByKeycloakId(keycloakId)
-            .orElseThrow(() -> new EntityNotFoundException(
-                    "User not found: keycloakId=" + keycloakId
-            ));
+            .orElseThrow(() -> new EntityNotFoundException("User not found: keycloakId=" + keycloakId));
 
         return userMapper.toDto(user);
     }
