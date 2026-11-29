@@ -36,3 +36,22 @@
     document.body.prepend(button);
   });
 })();
+
+// Native disclosure preserves link navigation and keyboard access without a custom menu role.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  document.querySelectorAll(".auth-language[open]").forEach((menu) => {
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+  });
+});
+document.addEventListener("click", (event) => {
+  document.querySelectorAll(".auth-language[open]").forEach((menu) => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+});
+document.addEventListener("focusin", (event) => {
+  document.querySelectorAll(".auth-language[open]").forEach((menu) => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+});
