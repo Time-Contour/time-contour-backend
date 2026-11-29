@@ -62,6 +62,7 @@ try {
       Set-Property $userProfile 'attributes' @(@($userProfile.attributes) + $attribute)
     }
     Set-Property $attribute 'permissions' @{ view = @('admin', 'user'); edit = @('admin', 'user') }
+    Set-Property $attribute 'required' @{ roles = @('user') }
   }
   Write-Kc 'PUT' '/users/profile' $userProfile
   $emailConfig = $null

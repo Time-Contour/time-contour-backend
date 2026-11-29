@@ -30,7 +30,7 @@
 <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-    <meta name="color-scheme" content="light${darkMode?then(' dark', '')}">
+    <meta name="color-scheme" content="dark light">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <#if properties.meta?has_content>
@@ -151,39 +151,6 @@
 <body id="keycloak-bg" class="${properties.kcBodyClass!}" data-page-id="login-${pageId}">
 <div class="${properties.kcLogin!}">
 
-    <#if pageId == "login">
-        <aside class="auth-story">
-
-            <div class="auth-brand">
-                <img src="${url.resourcesPath}/img/logo.svg" alt="" />
-                <span>Контур сроков</span>
-            </div>
-
-            <div class="auth-story-content">
-                <h2>
-                    Сроки<br />
-                    под контролем.<br />
-                    <span>
-                        Команда<br />
-                        в ритме.
-                    </span>
-                </h2>
-
-                <p>
-                    Одно пространство для работ,<br />
-                    команды и важных решений.
-                </p>
-
-                <img
-                    class="auth-timeline"
-                    src="${url.resourcesPath}/img/timeline.svg"
-                    alt=""
-                />
-            </div>
-
-        </aside>
-    </#if>
-
     <div class="${properties.kcLoginContainer!}">
     <header id="kc-header" class="pf-v5-c-login__header">
       <div id="kc-header-wrapper"
@@ -195,12 +162,7 @@
             <#nested "header">
         </h1>
 
-        <#if pageId == "login">
-            <p class="auth-intro">
-                Войдите в рабочее пространство.<br />
-                Всё важное уже здесь.
-            </p>
-        </#if>
+
         <#if realm.internationalizationEnabled  && locale.supported?size gt 1>
         <div class="${properties.kcLoginMainHeaderUtilities!}">
           <div class="${properties.kcInputClass!}">
