@@ -1,16 +1,13 @@
 package com.timecontour.service;
 
+import com.timecontour.dto.AuthRequests;
 import com.timecontour.dto.UserResponseDto;
+
+import java.util.UUID;
 
 public interface UserService {
 
-    UserResponseDto getCurrentUser(String keycloakId);
+    UserResponseDto getCurrentUser(UUID id);
 
-    void registerUser(String keycloakId, String email, String firstName, String lastName);
-
-    void updateEmail(String keycloakId, String newEmail);
-
-    void updateProfile(String keycloakId, String firstName, String lastName);
-
-    void deleteUser(String keycloakId);
+    UserResponseDto updateProfile(UUID id, AuthRequests.Profile request);
 }

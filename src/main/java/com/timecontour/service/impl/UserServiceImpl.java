@@ -1,85 +1,40 @@
 package com.timecontour.service.impl;
 
-
+import com.timecontour.dto.AuthRequests;
 import com.timecontour.dto.UserResponseDto;
-import com.timecontour.entity.User;
 import com.timecontour.mapper.UserMapper;
-import com.timecontour.service.UserService;
 import com.timecontour.repository.UserRepository;
-import jakarta.persistence.EntityNotFoundException;
+import com.timecontour.service.UserService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.util.UUID;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
-    private final UserMapper userMapper;
     private final UserRepository userRepository;
+    private final UserMapper userMapper;
 
     @Override
     @Transactional(readOnly = true)
-    public UserResponseDto getCurrentUser(String keycloakId) {
-        User user = userRepository.findByKeycloakId(keycloakId)
-            .orElseThrow(() -> new EntityNotFoundException("User not found: keycloakId=" + keycloakId));
+    public UserResponseDto getCurrentUser(UUID id) {
+        return userMapper.toDto(userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED)));
+    }
 
+    @Override
+    @Transactional
+    public UserResponseDto updateProfile(UUID id, AuthRequests.Profile request) {
+        var user = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        user.setFirstName(request.firstName().strip());
+        user.setLastName(request.lastName().strip());
+        userRepository.save(user);
         return userMapper.toDto(user);
-    }
-
-    @Override
-    @Transactional
-    public void registerUser(String keycloakId, String email, String firstName, String lastName) {
-        if (userRepository.existsByKeycloakId(keycloakId)) {
-            log.debug("User already exists: keycloakId={}", keycloakId);
-            return;
-        }
-
-        User user = new User(keycloakId, email, firstName, lastName);
-
-        userRepository.save(user);
-
-        log.debug("User registered: keycloakId={}", keycloakId);
-    }
-
-    @Override
-    @Transactional
-    public void updateEmail(String keycloakId, String newEmail) {
-        User user = userRepository.findByKeycloakId(keycloakId)
-                .orElseThrow(() -> new EntityNotFoundException("User not found: keycloakId=" + keycloakId));
-
-        user.setEmail(newEmail);
-        userRepository.save(user);
-
-        log.debug("User email updated: keycloakId={}", keycloakId);
-    }
-
-    @Override
-    @Transactional
-    public void updateProfile(String keycloakId, String firstName, String lastName) {
-        User user = userRepository.findByKeycloakId(keycloakId)
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "User not found: " + keycloakId
-                ));
-
-        if (firstName != null) {
-            user.setFirstName(firstName);
-        }
-
-        if (lastName != null) {
-            user.setLastName(lastName);
-        }
-        userRepository.save(user);
-
-        log.debug("User profile updated: keycloakId={}", keycloakId);
-    }
-
-    @Override
-    @Transactional
-    public void deleteUser(String keycloakId) {
-        userRepository.deleteByKeycloakId(keycloakId);
     }
 }
