@@ -2,110 +2,16 @@ package com.timecontour.service;
 
 import com.timecontour.dto.AuthRequests;
 import com.timecontour.dto.AuthResponse;
-import com.timecontour.entity.User;
-import com.timecontour.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import java.util.UUID;
 
-@Service
-@RequiredArgsConstructor
-public class AuthService {
+public interface AuthService {
 
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final TokenService tokenService;
+    AuthResponse login(AuthRequests.Login request);
 
-    // Unknown accounts still incur the expensive password check.
-    private final String dummyHash = new BCryptPasswordEncoder(12)
-            .encode(UUID.randomUUID().toString());
+    AuthResponse register(AuthRequests.Register request);
 
-    public static String normalizeEmail(String email) {
-        return email.strip().toLowerCase(Locale.ROOT);
-    }
+    AuthResponse changePassword(UUID id, AuthRequests.PasswordChange request);
 
-    public static void validatePassword(String password) {
-        if (password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Пароль: минимум 12 символов, максимум 72 байта UTF-8.");
-        }
-    }
-
-    private void verifyPassword(User user, String password) {
-        String hash = user.getCredentials() == null ? dummyHash : user.getCredentials().getPasswordHash();
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72
-                || !passwordEncoder.matches(password, hash) || user.getCredentials() == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Неверная почта или пароль.");
-        }
-    }
-
-    private void verifyCurrentPassword(User user, String password) {
-        try {
-            verifyPassword(user, password);
-        } catch (ResponseStatusException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Текущий пароль указан неверно.");
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public AuthResponse login(AuthRequests.Login request) {
-        User user = userRepository.findByNormalizedEmail(normalizeEmail(request.email())).orElse(null);
-        if (user == null) {
-            String candidate = request.password().getBytes(StandardCharsets.UTF_8).length > 72
-                    ? "invalid" : request.password();
-            passwordEncoder.matches(candidate, dummyHash);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Неверная почта или пароль.");
-        }
-        verifyPassword(user, request.password());
-        return tokenService.issue(user);
-    }
-
-    @Transactional
-    public AuthResponse register(AuthRequests.Register request) {
-        validatePassword(request.password());
-        String email = normalizeEmail(request.email());
-        if (userRepository.findByNormalizedEmail(email).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Этот адрес уже используется.");
-        }
-        User user = User.builder()
-                .email(email)
-                .firstName(request.firstName().strip())
-                .lastName(request.lastName().strip())
-                .passwordHash(passwordEncoder.encode(request.password()))
-                .build();
-        userRepository.save(user);
-        return tokenService.issue(user);
-    }
-
-    @Transactional
-    public AuthResponse changePassword(UUID id, AuthRequests.PasswordChange request) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        verifyCurrentPassword(user, request.currentPassword());
-        validatePassword(request.newPassword());
-        user.getCredentials().setPasswordHash(passwordEncoder.encode(request.newPassword()));
-        userRepository.save(user);
-        return tokenService.issue(user);
-    }
-
-    @Transactional
-    public void changeEmail(UUID id, AuthRequests.EmailChange request) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        verifyCurrentPassword(user, request.currentPassword());
-        String email = normalizeEmail(request.email());
-        if (userRepository.findByNormalizedEmail(email).filter(other -> !other.getId().equals(id)).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Этот адрес уже используется.");
-        }
-        user.setEmail(email);
-        userRepository.save(user);
-    }
+    void changeEmail(UUID id, AuthRequests.EmailChange request);
 }

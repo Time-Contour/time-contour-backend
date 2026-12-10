@@ -8,10 +8,10 @@ import com.timecontour.controller.UserController;
 import com.timecontour.dto.UserResponseDto;
 import com.timecontour.entity.User;
 import com.timecontour.enums.RoleName;
-import com.timecontour.repository.UserRepository;
 import com.timecontour.service.AuthService;
 import com.timecontour.service.TokenService;
 import com.timecontour.service.UserService;
+import com.timecontour.service.impl.TokenServiceImpl;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,7 +37,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.SecretKey;
 
@@ -69,13 +68,8 @@ class AuthHttpTests {
     @Configuration
     @EnableWebSecurity
     @EnableWebMvc
-    @Import({SecurityConfig.class, JwtConfig.class, TokenService.class, ApiExceptionHandler.class})
+    @Import({SecurityConfig.class, JwtConfig.class, TokenServiceImpl.class, ApiExceptionHandler.class})
     static class TestConfig {
-
-        @Bean
-        UserRepository userRepository() {
-            return mock(UserRepository.class);
-        }
 
         @Bean
         UserService userService() {
@@ -129,9 +123,8 @@ class AuthHttpTests {
         mockMvc = MockMvcBuilders.webAppContextSetup(applicationContext)
                 .addFilters(applicationContext.getBean(FilterChainProxy.class))
                 .build();
-        tokenService = new TokenService(
+        tokenService = new TokenServiceImpl(
                 applicationContext.getBean(SecretKey.class),
-                applicationContext.getBean(UserRepository.class),
                 Clock.systemUTC(),
                 "test-issuer"
         );
@@ -142,8 +135,6 @@ class AuthHttpTests {
                 .passwordHash("hash")
                 .build();
         ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
-        when(applicationContext.getBean(UserRepository.class).findById(user.getId()))
-                .thenReturn(Optional.of(user));
     }
 
     @AfterEach
@@ -159,9 +150,8 @@ class AuthHttpTests {
                         .header("Authorization", "Bearer bad.token.signature"))
                 .andExpect(status().isUnauthorized());
 
-        var expired = new TokenService(
+        var expired = new TokenServiceImpl(
                 applicationContext.getBean(SecretKey.class),
-                applicationContext.getBean(UserRepository.class),
                 Clock.offset(Clock.systemUTC(), Duration.ofHours(-3)),
                 "test-issuer"
         ).issue(user);

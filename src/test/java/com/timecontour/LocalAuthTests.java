@@ -8,8 +8,9 @@ import com.timecontour.dto.AuthRequests;
 import com.timecontour.entity.User;
 import com.timecontour.enums.RoleName;
 import com.timecontour.repository.UserRepository;
-import com.timecontour.service.AuthService;
 import com.timecontour.service.TokenService;
+import com.timecontour.service.impl.AuthServiceImpl;
+import com.timecontour.service.impl.TokenServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -22,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class LocalAuthTests {
@@ -58,7 +61,7 @@ class LocalAuthTests {
         jwtConfig = new JwtConfig();
         var jwtSecretKey = jwtConfig.jwtSecretKey(TEST_SECRET);
         var clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        tokenService = new TokenService(jwtSecretKey, userRepository, clock, "test-issuer");
+        tokenService = new TokenServiceImpl(jwtSecretKey, clock, "test-issuer");
         verificationService = tokenService;
         user = User.builder()
                 .email("user@example.test")
@@ -67,7 +70,6 @@ class LocalAuthTests {
                 .passwordHash("password-hash")
                 .build();
         ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
     }
 
     @Test
@@ -122,15 +124,13 @@ class LocalAuthTests {
     void expiryAndIssuerAreEnforced() {
         String token = tokenService.issue(user).accessToken();
         var jwtSecretKey = jwtConfig.jwtSecretKey(TEST_SECRET);
-        var expiredVerifier = new TokenService(
+        var expiredVerifier = new TokenServiceImpl(
                 jwtSecretKey,
-                userRepository,
                 Clock.fixed(NOW.plusSeconds(7200), ZoneOffset.UTC),
                 "test-issuer"
         );
-        var foreignVerifier = new TokenService(
+        var foreignVerifier = new TokenServiceImpl(
                 jwtSecretKey,
-                userRepository,
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 "foreign"
         );
@@ -140,22 +140,32 @@ class LocalAuthTests {
     }
 
     @Test
-    void deletedAccountsMissingCredentialsAndChangedRolesCannotUseOldTokens() {
+    void verificationUsesTokenClaimsWithoutDatabaseQueries() {
         String token = tokenService.issue(user).accessToken();
-        when(userRepository.findById(user.getId())).thenReturn(Optional.empty());
-
-        assertThrows(BadCredentialsException.class, () -> verificationService.verify(token));
-
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
-        var credentials = user.getCredentials();
         ReflectionTestUtils.setField(user, "credentials", null);
-
-        assertThrows(BadCredentialsException.class, () -> verificationService.verify(token));
-
-        ReflectionTestUtils.setField(user, "credentials", credentials);
         user.addRole(RoleName.ADMIN);
 
-        assertThrows(BadCredentialsException.class, () -> verificationService.verify(token));
+        var authentication = verificationService.verify(token);
+
+        assertEquals(user.getId(), authentication.getPrincipal());
+        assertEquals(List.of("ROLE_USER"), authentication.getAuthorities().stream()
+                .map(authority -> authority.getAuthority())
+                .toList());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void signedTokensWithMissingUnknownOrMalformedRolesAreRejected() throws Exception {
+        SignedJWT original = SignedJWT.parse(tokenService.issue(user).accessToken());
+        for (Object roles : Arrays.asList(null, List.of(), List.of("SUPERUSER"), List.of(1), Arrays.asList((String) null))) {
+            var claims = new JWTClaimsSet.Builder(original.getJWTClaimsSet())
+                    .claim("roles", roles)
+                    .build();
+            SignedJWT invalid = new SignedJWT(original.getHeader(), claims);
+            invalid.sign(new MACSigner(jwtConfig.jwtSecretKey(TEST_SECRET)));
+
+            assertThrows(BadCredentialsException.class, () -> verificationService.verify(invalid.serialize()));
+        }
     }
 
     @Test
@@ -163,9 +173,8 @@ class LocalAuthTests {
         String token = tokenService.issue(user).accessToken();
         byte[] otherSecret = new byte[32];
         otherSecret[0] = 1;
-        var localVerifier = new TokenService(
+        var localVerifier = new TokenServiceImpl(
                 jwtConfig.jwtSecretKey(Base64.getEncoder().encodeToString(otherSecret)),
-                userRepository,
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 "test-issuer"
         );
@@ -184,7 +193,7 @@ class LocalAuthTests {
     @Test
     void registrationNormalizesEmailHashesPasswordAndAssignsOnlyUser() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthService(userRepository, passwordEncoder, tokenService);
+        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
             User savedUser = invocation.getArgument(0);
             ReflectionTestUtils.setField(savedUser, "id", UUID.randomUUID());
@@ -209,7 +218,7 @@ class LocalAuthTests {
     @Test
     void duplicateEmailAndWrongPasswordsAreRejectedWithoutIssuingTokens() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthService(userRepository, passwordEncoder, tokenService);
+        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         when(userRepository.findByNormalizedEmail(user.getEmail())).thenReturn(Optional.of(user));
 
         assertEquals(409, assertThrows(ResponseStatusException.class, () -> authService.register(
@@ -233,7 +242,7 @@ class LocalAuthTests {
     @Test
     void passwordChangeKeepsExistingTokenValidAndRejectsWrongCurrentPassword() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthService(userRepository, passwordEncoder, tokenService);
+        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         user.getCredentials().setPasswordHash(passwordEncoder.encode("correct-password"));
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
         String oldToken = tokenService.issue(user).accessToken();
@@ -256,8 +265,18 @@ class LocalAuthTests {
 
     @Test
     void passwordLimitIsUtf8BytesNotOnlyCharacters() {
-        assertThrows(ResponseStatusException.class, () -> AuthService.validatePassword("short"));
-        assertThrows(ResponseStatusException.class, () -> AuthService.validatePassword("я".repeat(37)));
-        assertDoesNotThrow(() -> AuthService.validatePassword("я".repeat(36)));
+        var authService = new AuthServiceImpl(
+                userRepository, new BCryptPasswordEncoder(4), mock(TokenService.class)
+        );
+
+        assertThrows(ResponseStatusException.class, () -> authService.register(
+                new AuthRequests.Register("new@example.test", "short", "Иван", "Иванов")
+        ));
+        assertThrows(ResponseStatusException.class, () -> authService.register(
+                new AuthRequests.Register("new@example.test", "я".repeat(37), "Иван", "Иванов")
+        ));
+        assertDoesNotThrow(() -> authService.register(
+                new AuthRequests.Register("new@example.test", "я".repeat(36), "Иван", "Иванов")
+        ));
     }
 }

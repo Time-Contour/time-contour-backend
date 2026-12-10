@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 
 @Getter
 @Entity
-@Table(name = "app_users")
+@Table(name = "users")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
 

@@ -22,8 +22,8 @@ import java.util.UUID;
 @Getter
 @Entity
 @Table(
-        name = "app_user_roles",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "role_name"})
+        name = "user_roles",
+        uniqueConstraints = @UniqueConstraint(name = "user_roles_user_role_uq", columnNames = {"user_id", "role_name"})
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserRole {

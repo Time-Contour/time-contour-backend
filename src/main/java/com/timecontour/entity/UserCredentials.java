@@ -18,7 +18,7 @@ import java.util.UUID;
 
 @Getter
 @Entity
-@Table(name = "app_user_credentials")
+@Table(name = "user_credentials")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserCredentials {
 
