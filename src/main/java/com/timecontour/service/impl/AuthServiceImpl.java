@@ -6,20 +6,20 @@ import com.timecontour.entity.User;
 import com.timecontour.repository.UserRepository;
 import com.timecontour.service.AuthService;
 import com.timecontour.service.TokenService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import com.timecontour.service.exception.AccountException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
 
+import static com.timecontour.service.exception.AccountException.Reason.EMAIL_ALREADY_USED;
+import static com.timecontour.service.exception.AccountException.Reason.INVALID_INPUT;
+import static com.timecontour.service.exception.AccountException.Reason.UNAUTHENTICATED;
+
 @Service
-@RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
@@ -27,8 +27,18 @@ public class AuthServiceImpl implements AuthService {
     private final TokenService tokenService;
 
     // Unknown accounts still incur the expensive password check.
-    private final String dummyHash = new BCryptPasswordEncoder(12)
-            .encode(UUID.randomUUID().toString());
+    private final String dummyHash;
+
+    public AuthServiceImpl(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            TokenService tokenService
+    ) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
+        this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
 
     private static String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
@@ -36,7 +46,7 @@ public class AuthServiceImpl implements AuthService {
 
     private static void validatePassword(String password) {
         if (password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+            throw new AccountException(INVALID_INPUT,
                     "Пароль: минимум 12 символов, максимум 72 байта UTF-8.");
         }
     }
@@ -45,15 +55,15 @@ public class AuthServiceImpl implements AuthService {
         String hash = user.getCredentials() == null ? dummyHash : user.getCredentials().getPasswordHash();
         if (password.getBytes(StandardCharsets.UTF_8).length > 72
                 || !passwordEncoder.matches(password, hash) || user.getCredentials() == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Неверная почта или пароль.");
+            throw new AccountException(UNAUTHENTICATED, "Неверная почта или пароль.");
         }
     }
 
     private void verifyCurrentPassword(User user, String password) {
         try {
             verifyPassword(user, password);
-        } catch (ResponseStatusException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Текущий пароль указан неверно.");
+        } catch (AccountException ex) {
+            throw new AccountException(INVALID_INPUT, "Текущий пароль указан неверно.");
         }
     }
 
@@ -65,7 +75,7 @@ public class AuthServiceImpl implements AuthService {
             String candidate = request.password().getBytes(StandardCharsets.UTF_8).length > 72
                     ? "invalid" : request.password();
             passwordEncoder.matches(candidate, dummyHash);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Неверная почта или пароль.");
+            throw new AccountException(UNAUTHENTICATED, "Неверная почта или пароль.");
         }
         verifyPassword(user, request.password());
         return tokenService.issue(user);
@@ -77,7 +87,7 @@ public class AuthServiceImpl implements AuthService {
         validatePassword(request.password());
         String email = normalizeEmail(request.email());
         if (userRepository.findByNormalizedEmail(email).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Этот адрес уже используется.");
+            throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
         }
         User user = User.builder()
                 .email(email)
@@ -93,7 +103,7 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public AuthResponse changePassword(UUID id, AuthRequests.PasswordChange request) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+                .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         verifyCurrentPassword(user, request.currentPassword());
         validatePassword(request.newPassword());
         user.getCredentials().setPasswordHash(passwordEncoder.encode(request.newPassword()));
@@ -105,11 +115,11 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void changeEmail(UUID id, AuthRequests.EmailChange request) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+                .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         verifyCurrentPassword(user, request.currentPassword());
         String email = normalizeEmail(request.email());
         if (userRepository.findByNormalizedEmail(email).filter(other -> !other.getId().equals(id)).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Этот адрес уже используется.");
+            throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
         }
         user.setEmail(email);
         userRepository.save(user);

@@ -12,11 +12,12 @@ import com.timecontour.service.AuthService;
 import com.timecontour.service.TokenService;
 import com.timecontour.service.UserService;
 import com.timecontour.service.impl.TokenServiceImpl;
+import com.timecontour.service.exception.AccountException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockServletContext;
@@ -41,6 +42,7 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -65,7 +67,7 @@ class AuthHttpTests {
     private User user;
     private TokenService tokenService;
 
-    @Configuration
+    @TestConfiguration
     @EnableWebSecurity
     @EnableWebMvc
     @Import({SecurityConfig.class, JwtConfig.class, TokenServiceImpl.class, ApiExceptionHandler.class})
@@ -224,6 +226,23 @@ class AuthHttpTests {
         mockMvc.perform(post("/api/v1/auth/login").contentType("application/json").content("{}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"));
+    }
+
+    @Test
+    void accountFailuresAreTranslatedToHttpStatusesByControllerAdvice() throws Exception {
+        var authService = applicationContext.getBean(AuthService.class);
+        var statuses = Map.of(
+                AccountException.Reason.INVALID_INPUT, 400,
+                AccountException.Reason.UNAUTHENTICATED, 401,
+                AccountException.Reason.EMAIL_ALREADY_USED, 409
+        );
+        for (var entry : statuses.entrySet()) {
+            doThrow(new AccountException(entry.getKey(), "Account failure")).when(authService).login(any());
+
+            mockMvc.perform(post("/api/v1/auth/login").contentType("application/json").content(LOGIN_JSON))
+                    .andExpect(status().is(entry.getValue()))
+                    .andExpect(jsonPath("$.detail").value("Account failure"));
+        }
     }
 
     @Test

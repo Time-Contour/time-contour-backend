@@ -112,4 +112,24 @@ class UserRepositoryTests {
 
         assertThrows(OptimisticLockException.class, () -> entityManager.merge(staleUser));
     }
+
+    @Test
+    void stalePasswordUpdatesAreRejectedByOptimisticLocking() {
+        User user = User.builder()
+                .email("password-version@example.test")
+                .passwordHash("original-hash")
+                .build();
+        entityManager.persistAndFlush(user);
+        var staleCredentials = user.getCredentials();
+        entityManager.clear();
+
+        User currentUser = userRepository.findById(user.getId()).orElseThrow();
+        currentUser.getCredentials().setPasswordHash("current-hash");
+        entityManager.flush();
+        entityManager.clear();
+
+        staleCredentials.setPasswordHash("stale-hash");
+
+        assertThrows(OptimisticLockException.class, () -> entityManager.merge(staleCredentials));
+    }
 }

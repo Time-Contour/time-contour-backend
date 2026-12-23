@@ -1,5 +1,6 @@
 package com.timecontour.controller;
 
+import com.timecontour.service.exception.AccountException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(AccountException.class)
+    ResponseEntity<ProblemDetail> account(AccountException ex) {
+        HttpStatus status = switch (ex.getReason()) {
+            case INVALID_INPUT -> HttpStatus.BAD_REQUEST;
+            case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
+            case EMAIL_ALREADY_USED -> HttpStatus.CONFLICT;
+        };
+        return ResponseEntity.status(status)
+                .body(ProblemDetail.forStatusAndDetail(status, ex.getMessage()));
+    }
 
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ProblemDetail> status(ResponseStatusException ex) {

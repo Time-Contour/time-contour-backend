@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 @RestController
-@PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/users/me")
 public class UserController {
@@ -30,11 +29,13 @@ public class UserController {
     private final AuthService authService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<UserResponseDto> me(@AuthenticationPrincipal UUID userId) {
         return ResponseEntity.ok(userService.getCurrentUser(userId));
     }
 
     @PatchMapping
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<UserResponseDto> profile(
             @AuthenticationPrincipal UUID userId,
             @Valid @RequestBody AuthRequests.Profile request
@@ -43,6 +44,7 @@ public class UserController {
     }
 
     @PutMapping("/email")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Void> email(
             @AuthenticationPrincipal UUID userId,
             @Valid @RequestBody AuthRequests.EmailChange request
@@ -52,6 +54,7 @@ public class UserController {
     }
 
     @PutMapping("/password")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<AuthResponse> password(
             @AuthenticationPrincipal UUID userId,
             @Valid @RequestBody AuthRequests.PasswordChange request

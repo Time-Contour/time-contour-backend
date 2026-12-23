@@ -9,6 +9,7 @@ import com.timecontour.entity.User;
 import com.timecontour.enums.RoleName;
 import com.timecontour.repository.UserRepository;
 import com.timecontour.service.TokenService;
+import com.timecontour.service.exception.AccountException;
 import com.timecontour.service.impl.AuthServiceImpl;
 import com.timecontour.service.impl.TokenServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,8 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -216,26 +217,41 @@ class LocalAuthTests {
     }
 
     @Test
+    void unknownAccountUsesInjectedPasswordEncoderForDummyCheck() {
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        TokenService tokens = mock(TokenService.class);
+        when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
+        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokens);
+
+        assertThrows(AccountException.class, () -> authService.login(
+                new AuthRequests.Login("unknown@example.test", "wrong-password")
+        ));
+
+        verify(passwordEncoder).matches("wrong-password", "dummy-hash");
+        verifyNoInteractions(tokens);
+    }
+
+    @Test
     void duplicateEmailAndWrongPasswordsAreRejectedWithoutIssuingTokens() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
         var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         when(userRepository.findByNormalizedEmail(user.getEmail())).thenReturn(Optional.of(user));
 
-        assertEquals(409, assertThrows(ResponseStatusException.class, () -> authService.register(
+        assertEquals(AccountException.Reason.EMAIL_ALREADY_USED, assertThrows(AccountException.class, () -> authService.register(
                 new AuthRequests.Register(user.getEmail(), "correct-password", "Иван", "Иванов")
-        )).getStatusCode().value());
+        )).getReason());
 
         user.getCredentials().setPasswordHash(passwordEncoder.encode("correct-password"));
 
-        assertEquals(401, assertThrows(ResponseStatusException.class, () -> authService.login(
+        assertEquals(AccountException.Reason.UNAUTHENTICATED, assertThrows(AccountException.class, () -> authService.login(
                 new AuthRequests.Login(user.getEmail(), "wrong-password")
-        )).getStatusCode().value());
+        )).getReason());
 
         ReflectionTestUtils.setField(user, "credentials", null);
 
-        assertEquals(401, assertThrows(ResponseStatusException.class, () -> authService.login(
+        assertEquals(AccountException.Reason.UNAUTHENTICATED, assertThrows(AccountException.class, () -> authService.login(
                 new AuthRequests.Login(user.getEmail(), "correct-password")
-        )).getStatusCode().value());
+        )).getReason());
         verify(userRepository, never()).save(any());
     }
 
@@ -247,12 +263,12 @@ class LocalAuthTests {
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
         String oldToken = tokenService.issue(user).accessToken();
 
-        assertEquals(400, assertThrows(ResponseStatusException.class, () -> authService.changePassword(
+        assertEquals(AccountException.Reason.INVALID_INPUT, assertThrows(AccountException.class, () -> authService.changePassword(
                 user.getId(), new AuthRequests.PasswordChange("wrong", "new-password-strong")
-        )).getStatusCode().value());
-        assertEquals(400, assertThrows(ResponseStatusException.class, () -> authService.changeEmail(
+        )).getReason());
+        assertEquals(AccountException.Reason.INVALID_INPUT, assertThrows(AccountException.class, () -> authService.changeEmail(
                 user.getId(), new AuthRequests.EmailChange("new@example.test", "wrong")
-        )).getStatusCode().value());
+        )).getReason());
 
         var response = authService.changePassword(user.getId(), new AuthRequests.PasswordChange(
                 "correct-password", "new-password-strong"
@@ -269,10 +285,10 @@ class LocalAuthTests {
                 userRepository, new BCryptPasswordEncoder(4), mock(TokenService.class)
         );
 
-        assertThrows(ResponseStatusException.class, () -> authService.register(
+        assertThrows(AccountException.class, () -> authService.register(
                 new AuthRequests.Register("new@example.test", "short", "Иван", "Иванов")
         ));
-        assertThrows(ResponseStatusException.class, () -> authService.register(
+        assertThrows(AccountException.class, () -> authService.register(
                 new AuthRequests.Register("new@example.test", "я".repeat(37), "Иван", "Иванов")
         ));
         assertDoesNotThrow(() -> authService.register(
