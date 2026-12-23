@@ -1,0 +1,116 @@
+databaseChangeLog:
+  # Preserve the identity and checksum of the original SQL migration.
+  - logicalFilePath: db/changelog/migrations/002-local-auth.sql
+  - changeSet:
+      id: raw
+      author: includeAll
+      validCheckSum: 9:d7fc8574093f9fa2a22002869c384cab
+      comment: New local-auth tables start empty. Legacy users are neither copied nor changed.
+      changes:
+        - createTable:
+            tableName: app_users
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: app_users_pkey
+                    nullable: false
+              - column:
+                  name: email
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: first_name
+                  type: VARCHAR(100)
+              - column:
+                  name: last_name
+                  type: VARCHAR(100)
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: app_users
+            indexName: app_users_normalized_email_uq
+            unique: true
+            columns:
+              - column:
+                  name: lower(btrim(email))
+                  computed: true
+        - createTable:
+            tableName: app_user_credentials
+            columns:
+              - column:
+                  name: user_id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: app_user_credentials_pkey
+                    nullable: false
+                    referencedTableName: app_users
+                    referencedColumnNames: id
+                    foreignKeyName: app_user_credentials_user_id_fkey
+                    deleteCascade: true
+              - column:
+                  name: password_hash
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - createTable:
+            tableName: app_user_roles
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  defaultValueComputed: gen_random_uuid()
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: app_user_roles_pkey
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    referencedTableName: app_users
+                    referencedColumnNames: id
+                    foreignKeyName: app_user_roles_user_id_fkey
+                    deleteCascade: true
+              - column:
+                  name: role_name
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+        # Liquibase Community has no declarative change type for adding CHECK constraints.
+        - sql:
+            sql: >-
+              ALTER TABLE app_user_roles ADD CONSTRAINT app_user_roles_role_name_check
+              CHECK (role_name IN ('USER', 'ADMIN'));
+        - addUniqueConstraint:
+            tableName: app_user_roles
+            columnNames: user_id, role_name
+            constraintName: app_user_roles_user_role_uq

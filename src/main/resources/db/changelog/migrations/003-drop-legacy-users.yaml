@@ -1,0 +1,17 @@
+databaseChangeLog:
+  # Preserve the identity and checksum of the original SQL migration.
+  - logicalFilePath: db/changelog/migrations/003-drop-legacy-users.sql
+  - changeSet:
+      id: raw
+      author: includeAll
+      validCheckSum: 9:5f60b15049fd792114020534ecc754dc
+      comment: Local authentication uses app_users. Legacy Keycloak users are no longer needed.
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: users
+      changes:
+        # PostgreSQL defaults to RESTRICT when CASCADE is omitted.
+        - dropTable:
+            tableName: users
+            cascadeConstraints: false

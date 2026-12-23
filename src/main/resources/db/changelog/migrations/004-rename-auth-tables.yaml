@@ -1,0 +1,30 @@
+databaseChangeLog:
+  # Preserve the identity and checksum of the original SQL migration.
+  - logicalFilePath: db/changelog/migrations/004-rename-auth-tables.sql
+  - changeSet:
+      id: raw
+      author: includeAll
+      validCheckSum: 9:aee58f5862f6b7e59faf961b764b5970
+      comment: Rename the local-auth tables in place, preserving their data and relationships.
+      changes:
+        - renameTable:
+            oldTableName: app_users
+            newTableName: users
+        - renameTable:
+            oldTableName: app_user_credentials
+            newTableName: user_credentials
+        - renameTable:
+            oldTableName: app_user_roles
+            newTableName: user_roles
+        # Liquibase Community has no declarative change types for renaming constraints or indexes.
+        - sql:
+            splitStatements: true
+            sql: |
+              ALTER TABLE users RENAME CONSTRAINT app_users_pkey TO users_pkey;
+              ALTER INDEX app_users_normalized_email_uq RENAME TO users_normalized_email_uq;
+              ALTER TABLE user_credentials RENAME CONSTRAINT app_user_credentials_pkey TO user_credentials_pkey;
+              ALTER TABLE user_credentials RENAME CONSTRAINT app_user_credentials_user_id_fkey TO user_credentials_user_id_fkey;
+              ALTER TABLE user_roles RENAME CONSTRAINT app_user_roles_pkey TO user_roles_pkey;
+              ALTER TABLE user_roles RENAME CONSTRAINT app_user_roles_user_id_fkey TO user_roles_user_id_fkey;
+              ALTER TABLE user_roles RENAME CONSTRAINT app_user_roles_role_name_check TO user_roles_role_name_check;
+              ALTER TABLE user_roles RENAME CONSTRAINT app_user_roles_user_role_uq TO user_roles_user_role_uq;

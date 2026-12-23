@@ -1,13 +1,13 @@
 databaseChangeLog:
   - include:
-      file: migrations/001-create-users.sql
+      file: migrations/001-create-users.yaml
       relativeToChangelogFile: true
   - include:
-      file: migrations/002-local-auth.sql
+      file: migrations/002-local-auth.yaml
       relativeToChangelogFile: true
   - include:
-      file: migrations/003-drop-legacy-users.sql
+      file: migrations/003-drop-legacy-users.yaml
       relativeToChangelogFile: true
   - include:
-      file: migrations/004-rename-auth-tables.sql
+      file: migrations/004-rename-auth-tables.yaml
       relativeToChangelogFile: true
