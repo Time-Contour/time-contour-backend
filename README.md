@@ -5,6 +5,21 @@ Java 25, Spring Boot, Spring Security, Nimbus JOSE + JWT, PostgreSQL и Liquibas
 `UserDetailsServiceAutoConfiguration` отключена: стандартный пользователь Spring Security
 и его случайный пароль не создаются. Доступ к API проверяется существующей JWT-конфигурацией.
 
+## Модульный монолит
+
+Одно Spring Boot-приложение, один Maven-модуль и одна БД. Бизнес-модули выделены пакетами:
+
+- `identity` — пользователи, профиль, credentials, роли и авторизация; реализация в `internal`.
+- `emailverification` — контракт будущей проверки почты, без реализации и HTTP-эндпоинтов.
+- `notifications` — контракт отправки писем, без SMTP-адаптера и фиктивного отправителя.
+- `shared` — общая техническая конфигурация времени.
+
+Другие модули используют только `identity.api`: `UserDirectory` возвращает снимок контакта,
+а `UserRegistered`, `UserEmailChanged` и `UserDeleted` описывают жизненный цикл аккаунта.
+Сущности JPA, репозитории и хеши паролей остаются внутри `identity`.
+Spring Modulith проверяет отсутствие циклов и доступ только к разрешённым API в `ModularityTests`.
+Подробные правила и следующий шаг с верификацией описаны в [docs/modular-monolith.md](docs/modular-monolith.md).
+
 ## Docker
 
 Единственный файл окружения — `.env` для Docker Compose. В нём задан `JWT_SECRET`,
@@ -90,6 +105,7 @@ credentials и roles через `EntityGraph`. Тесты H2 подтвержд�
 | POST  | `/api/v1/auth/login`        | 200; email, password → accessToken                      |
 | GET   | `/api/v1/users/me`          | 200; id, email, firstName, lastName, createdAt          |
 | PATCH | `/api/v1/users/me`          | 200; firstName, lastName → обновлённый профиль          |
+| DELETE | `/api/v1/users/me`         | 204; удаление аккаунта и связанных credentials/ролей   |
 | PUT   | `/api/v1/users/me/email`    | 204; email, currentPassword                             |
 | PUT   | `/api/v1/users/me/password` | 200; currentPassword, newPassword → новый accessToken   |
 
@@ -102,7 +118,7 @@ credentials и roles через `EntityGraph`. Тесты H2 подтвержд�
 ## JWT
 
 Интерфейсы `AuthService` и `TokenService` описывают операции авторизации и JWT.
-Реализации `AuthServiceImpl` и `TokenServiceImpl` находятся в `service/impl`.
+Реализации `AuthServiceImpl` и `TokenServiceImpl` находятся в `identity/internal/application/impl`.
 `TokenServiceImpl` выдаёт и проверяет JWT через Nimbus. `JwtAuthenticationFilter` извлекает
 Bearer-токен из запроса и устанавливает UUID/authorities в SecurityContext.
 
@@ -137,8 +153,10 @@ mvn clean test
 credentials и ролей при ошибке выдачи токена после `flush`, а также откат смены пароля.
 Проверяется отклонение устаревших обновлений профиля и credentials через `@Version`.
 Бизнес-сервисы возвращают `AccountException`; HTTP-статусы назначает `ApiExceptionHandler`.
+Тесты также проверяют API чтения контакта, события после commit и отсутствие события регистрации
+для откатившейся транзакции. Проверка модулей выполняется командой `mvn -Dtest=ModularityTests test`.
 
 В ограниченной сессии проверка выполняется доступными в кеше инструментами:
-compiler 3.14.1, surefire 3.5.4, JUnit 6.0.3 и H2 2.4.240 через параметры Maven.
+compiler 3.16.0, surefire 3.5.4, JUnit 6.0.3 и H2 2.4.240 через параметры Maven.
 Версии проекта не понижались. Тесты H2 не заменяют проверку SQL-миграции в PostgreSQL.
 Docker Engine из сессии недоступен; контейнерный запуск и PostgreSQL-миграция не проверены.
