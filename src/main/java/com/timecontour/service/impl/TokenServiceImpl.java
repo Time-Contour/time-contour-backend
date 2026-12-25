@@ -101,6 +101,7 @@ public class TokenServiceImpl implements TokenService {
                     .distinct()
                     .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name()))
                     .toList();
+            // Возвращаем объект аутентификации с ID пользователя и правами из проверенного JWT.
             return UsernamePasswordAuthenticationToken.authenticated(userId, null, authorities);
         } catch (ParseException | JOSEException | IllegalArgumentException ex) {
             throw new BadCredentialsException("Invalid access token", ex);
