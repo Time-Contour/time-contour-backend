@@ -1,0 +1,31 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-normalized-user-email
+      author: timecontour
+      comment: Enforce normalized email storage and replace the expression index without changing user data.
+      changes:
+        - addUniqueConstraint:
+            tableName: users
+            columnNames: email
+            constraintName: users_email_uq
+        - sql:
+            sql: >-
+              ALTER TABLE users ADD CONSTRAINT users_email_normalized_check
+              CHECK (email = lower(trim(email)));
+        - dropIndex:
+            tableName: users
+            indexName: users_normalized_email_uq
+      rollback:
+        - createIndex:
+            tableName: users
+            indexName: users_normalized_email_uq
+            unique: true
+            columns:
+              - column:
+                  name: lower(btrim(email))
+                  computed: true
+        - sql:
+            sql: ALTER TABLE users DROP CONSTRAINT users_email_normalized_check;
+        - dropUniqueConstraint:
+            tableName: users
+            constraintName: users_email_uq
