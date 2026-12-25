@@ -10,4 +10,6 @@ public interface UserService {
     UserResponseDto getCurrentUser(UUID id);
 
     UserResponseDto updateProfile(UUID id, AuthRequests.Profile request);
+
+    void deleteAccount(UUID userId);
 }

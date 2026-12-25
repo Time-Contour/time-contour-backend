@@ -38,4 +38,10 @@ public class UserServiceImpl implements UserService {
         userRepository.save(user);
         return userMapper.toDto(user);
     }
+
+    @Override
+    @Transactional
+    public void deleteAccount(UUID userId) {
+        userRepository.deleteById(userId);
+    }
 }
