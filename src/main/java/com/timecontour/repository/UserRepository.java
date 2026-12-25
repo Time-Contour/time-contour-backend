@@ -11,9 +11,8 @@ import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
-    @Override
     @EntityGraph(attributePaths = {"credentials", "roles"})
-    Optional<User> findById(UUID id);
+    Optional<User> findWithCredentialsAndRolesById(UUID id);
 
     @EntityGraph(attributePaths = {"credentials", "roles"})
     @Query("select u from User u where lower(trim(u.email)) = :email")

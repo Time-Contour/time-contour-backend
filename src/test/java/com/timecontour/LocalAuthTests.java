@@ -260,7 +260,7 @@ class LocalAuthTests {
         var passwordEncoder = new BCryptPasswordEncoder(4);
         var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         user.getCredentials().setPasswordHash(passwordEncoder.encode("correct-password"));
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.findWithCredentialsAndRolesById(user.getId())).thenReturn(Optional.of(user));
         String oldToken = tokenService.issue(user).accessToken();
 
         assertEquals(AccountException.Reason.INVALID_INPUT, assertThrows(AccountException.class, () -> authService.changePassword(

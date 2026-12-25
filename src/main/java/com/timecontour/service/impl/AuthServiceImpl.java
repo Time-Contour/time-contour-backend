@@ -102,7 +102,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse changePassword(UUID id, AuthRequests.PasswordChange request) {
-        User user = userRepository.findById(id)
+        User user = userRepository.findWithCredentialsAndRolesById(id)
                 .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         verifyCurrentPassword(user, request.currentPassword());
         validatePassword(request.newPassword());
@@ -114,7 +114,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void changeEmail(UUID id, AuthRequests.EmailChange request) {
-        User user = userRepository.findById(id)
+        User user = userRepository.findWithCredentialsAndRolesById(id)
                 .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         verifyCurrentPassword(user, request.currentPassword());
         String email = normalizeEmail(request.email());

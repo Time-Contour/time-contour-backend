@@ -44,7 +44,7 @@ class UserRepositoryTests {
         entityManager.persistAndFlush(user);
         entityManager.clear();
 
-        User loadedUser = userRepository.findById(user.getId()).orElseThrow();
+        User loadedUser = userRepository.findWithCredentialsAndRolesById(user.getId()).orElseThrow();
 
         assertNotNull(loadedUser.getId());
         assertEquals(loadedUser.getId(), loadedUser.getCredentials().getId());
@@ -80,7 +80,7 @@ class UserRepositoryTests {
                 .getStatistics();
         statistics.clear();
 
-        User loadedFirstUser = userRepository.findById(firstUser.getId()).orElseThrow();
+        User loadedFirstUser = userRepository.findWithCredentialsAndRolesById(firstUser.getId()).orElseThrow();
         assertEquals("first-hash", loadedFirstUser.getCredentials().getPasswordHash());
         assertEquals(Set.of("USER", "ADMIN"), loadedFirstUser.getRoleNames());
         assertEquals(1, statistics.getPrepareStatementCount());
@@ -103,7 +103,7 @@ class UserRepositoryTests {
         entityManager.persistAndFlush(staleUser);
         entityManager.detach(staleUser);
 
-        User currentUser = userRepository.findById(staleUser.getId()).orElseThrow();
+        User currentUser = userRepository.findWithCredentialsAndRolesById(staleUser.getId()).orElseThrow();
         currentUser.setFirstName("Новое имя");
         entityManager.flush();
         entityManager.detach(currentUser);
@@ -123,7 +123,7 @@ class UserRepositoryTests {
         var staleCredentials = user.getCredentials();
         entityManager.clear();
 
-        User currentUser = userRepository.findById(user.getId()).orElseThrow();
+        User currentUser = userRepository.findWithCredentialsAndRolesById(user.getId()).orElseThrow();
         currentUser.getCredentials().setPasswordHash("current-hash");
         entityManager.flush();
         entityManager.clear();
