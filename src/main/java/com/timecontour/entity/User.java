@@ -2,6 +2,7 @@ package com.timecontour.entity;
 
 import com.timecontour.enums.RoleName;
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -11,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -28,7 +30,11 @@ import java.util.stream.Collectors;
 
 @Getter
 @Entity
-@Table(name = "users")
+@Table(
+        name = "users",
+        uniqueConstraints = @UniqueConstraint(name = "users_email_uq", columnNames = "email"),
+        check = @CheckConstraint(name = "users_email_normalized_check", constraint = "email = lower(trim(email))")
+)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
 

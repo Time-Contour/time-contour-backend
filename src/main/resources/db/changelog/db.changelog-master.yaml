@@ -11,3 +11,6 @@ databaseChangeLog:
   - include:
       file: migrations/004-rename-auth-tables.yaml
       relativeToChangelogFile: true
+  - include:
+      file: migrations/005-normalized-user-email.yaml
+      relativeToChangelogFile: true

@@ -87,7 +87,7 @@ class UserRepositoryTests {
 
         entityManager.clear();
 
-        User loadedSecondUser = userRepository.findByNormalizedEmail("second@example.test").orElseThrow();
+        User loadedSecondUser = userRepository.findByEmail("second@example.test").orElseThrow();
         assertEquals("second-hash", loadedSecondUser.getCredentials().getPasswordHash());
         assertEquals(Set.of("USER"), loadedSecondUser.getRoleNames());
         assertEquals(2, statistics.getPrepareStatementCount());

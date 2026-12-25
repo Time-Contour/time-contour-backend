@@ -235,7 +235,7 @@ class LocalAuthTests {
     void duplicateEmailAndWrongPasswordsAreRejectedWithoutIssuingTokens() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
         var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
-        when(userRepository.findByNormalizedEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
 
         assertEquals(AccountException.Reason.EMAIL_ALREADY_USED, assertThrows(AccountException.class, () -> authService.register(
                 new AuthRequests.Register(user.getEmail(), "correct-password", "Иван", "Иванов")

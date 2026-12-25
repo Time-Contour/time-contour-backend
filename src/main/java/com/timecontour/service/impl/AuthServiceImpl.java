@@ -70,7 +70,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(readOnly = true)
     public AuthResponse login(AuthRequests.Login request) {
-        User user = userRepository.findByNormalizedEmail(normalizeEmail(request.email())).orElse(null);
+        User user = userRepository.findByEmail(normalizeEmail(request.email())).orElse(null);
         if (user == null) {
             String candidate = request.password().getBytes(StandardCharsets.UTF_8).length > 72
                     ? "invalid" : request.password();
@@ -86,7 +86,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse register(AuthRequests.Register request) {
         validatePassword(request.password());
         String email = normalizeEmail(request.email());
-        if (userRepository.findByNormalizedEmail(email).isPresent()) {
+        if (userRepository.findByEmail(email).isPresent()) {
             throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
         }
         User user = User.builder()
@@ -118,7 +118,7 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         verifyCurrentPassword(user, request.currentPassword());
         String email = normalizeEmail(request.email());
-        if (userRepository.findByNormalizedEmail(email).filter(other -> !other.getId().equals(id)).isPresent()) {
+        if (userRepository.findByEmail(email).filter(other -> !other.getId().equals(id)).isPresent()) {
             throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
         }
         user.setEmail(email);

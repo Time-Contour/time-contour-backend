@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -105,12 +106,36 @@ class AccountTransactionTests {
         when(tokenService.issue(any(User.class)))
                 .thenReturn(new AuthResponse("test-token", "Bearer", Instant.now().plusSeconds(7200)));
 
-        authService.register(new AuthRequests.Register(email, "correct-password", "Анна", "Иванова"));
+        authService.register(new AuthRequests.Register(
+                " " + email.toUpperCase(Locale.ROOT) + " ", "correct-password", "Анна", "Иванова"
+        ));
 
-        User persisted = userRepository.findByNormalizedEmail(email).orElseThrow();
+        User persisted = userRepository.findByEmail(email).orElseThrow();
         assertTrue(passwordEncoder.matches("correct-password", persisted.getCredentials().getPasswordHash()));
         assertEquals(java.util.Set.of("USER"), persisted.getRoleNames());
         assertEquals(persisted.getId(), persisted.getCredentials().getId());
+    }
+
+    @Test
+    void emailChangeStoresNormalizedEmailAndLoginUsesIt() {
+        String oldEmail = UUID.randomUUID() + "@example.test";
+        String newEmail = UUID.randomUUID() + "@example.test";
+        User user = userRepository.save(User.builder()
+                .email(oldEmail)
+                .passwordHash(passwordEncoder.encode("correct-password"))
+                .build());
+        AuthResponse response = new AuthResponse("test-token", "Bearer", Instant.now().plusSeconds(7200));
+        when(tokenService.issue(any(User.class))).thenReturn(response);
+
+        authService.changeEmail(user.getId(), new AuthRequests.EmailChange(
+                " " + newEmail.toUpperCase(Locale.ROOT) + " ", "correct-password"
+        ));
+
+        assertTrue(userRepository.findByEmail(oldEmail).isEmpty());
+        assertEquals(user.getId(), userRepository.findByEmail(newEmail).orElseThrow().getId());
+        assertEquals(response, authService.login(new AuthRequests.Login(
+                " " + newEmail.toUpperCase(Locale.ROOT) + " ", "correct-password"
+        )));
     }
 
     private void failTokenIssuanceAfterFlush() {
