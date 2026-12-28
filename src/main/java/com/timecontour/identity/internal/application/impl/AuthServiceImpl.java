@@ -3,7 +3,7 @@ package com.timecontour.identity.internal.application.impl;
 import com.timecontour.identity.internal.dto.*;
 import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.domain.User;
-import com.timecontour.identity.internal.persistence.UserRepository;
+import com.timecontour.identity.internal.application.port.out.UserStore;
 import com.timecontour.identity.internal.application.AuthService;
 import com.timecontour.identity.internal.application.TokenService;
 import com.timecontour.identity.internal.application.exception.AccountException;
@@ -23,14 +23,14 @@ import static com.timecontour.identity.internal.application.exception.AccountExc
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private final UserRepository userRepository;
+    private final UserStore userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     // Unknown accounts still incur the expensive password check.
     private final String dummyHash;
 
     public AuthServiceImpl(
-            UserRepository userRepository,
+            UserStore userRepository,
             PasswordEncoder passwordEncoder,
             TokenService tokenService
     ) {
