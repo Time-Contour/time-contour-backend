@@ -1,0 +1,26 @@
+package com.timecontour.construction.internal.application.port.out;
+
+import com.timecontour.construction.internal.domain.WorkItem;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface WorkItemStore {
+
+    List<WorkItem> findByProjectIdOrderByPlanStartDateAsc(UUID projectId);
+
+    Optional<WorkItem> findByIdAndProjectId(UUID workId, UUID projectId);
+
+    Optional<WorkItem> findByProjectIdAndCode(UUID projectId, String code);
+
+    List<WorkItem> findAllById(Iterable<UUID> workIds);
+
+    WorkItem save(WorkItem workItem);
+
+    WorkItem saveAndFlush(WorkItem workItem);
+
+    int clearResponsibleAssignments(UUID userId);
+
+    int clearBrigadierAssignments(UUID userId);
+}
