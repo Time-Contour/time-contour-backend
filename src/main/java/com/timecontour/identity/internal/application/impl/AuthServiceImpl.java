@@ -1,7 +1,5 @@
 package com.timecontour.identity.internal.application.impl;
 
-import com.timecontour.identity.api.UserEmailChanged;
-import com.timecontour.identity.api.UserRegistered;
 import com.timecontour.identity.internal.dto.AuthRequests;
 import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.domain.User;
@@ -10,7 +8,6 @@ import com.timecontour.identity.internal.application.AuthService;
 import com.timecontour.identity.internal.application.TokenService;
 import com.timecontour.identity.internal.application.exception.AccountException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,21 +25,17 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
-    private final ApplicationEventPublisher events;
-
     // Unknown accounts still incur the expensive password check.
     private final String dummyHash;
 
     public AuthServiceImpl(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            TokenService tokenService,
-            ApplicationEventPublisher events
+            TokenService tokenService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
-        this.events = events;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -102,7 +95,6 @@ public class AuthServiceImpl implements AuthService {
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .build();
         userRepository.save(user);
-        events.publishEvent(new UserRegistered(user.getId(), user.getEmail()));
         return tokenService.issue(user);
     }
 
@@ -134,6 +126,5 @@ public class AuthServiceImpl implements AuthService {
         String previousEmail = user.getEmail();
         user.setEmail(email);
         userRepository.save(user);
-        events.publishEvent(new UserEmailChanged(id, previousEmail, email));
     }
 }
