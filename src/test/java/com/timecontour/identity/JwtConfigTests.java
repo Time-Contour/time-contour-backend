@@ -11,6 +11,7 @@ import javax.crypto.SecretKey;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 
@@ -27,7 +28,11 @@ class JwtConfigTests {
     @BeforeEach
     void prepareConfig() throws IOException {
         try (var config = getClass().getResourceAsStream("/application-local.yaml")) {
-            Files.write(configDirectory.resolve("application-local.yaml"), config.readAllBytes());
+            String yaml = new String(config.readAllBytes(), StandardCharsets.UTF_8);
+            yaml = yaml.replace("${JWT_SECRET:dGltZS1jb250b3VyLWxvY2FsLWRldmVsb3BtZW50LXNpZ25pbmcta2V5LW9ubHk=}",
+                    "dGltZS1jb250b3VyLWxvY2FsLWRldmVsb3BtZW50LXNpZ25pbmcta2V5LW9ubHk=");
+            yaml = yaml.replace("${JWT_ISSUER:time-contour-local}", "time-contour-local");
+            Files.writeString(configDirectory.resolve("application-local.yaml"), yaml, StandardCharsets.UTF_8);
         }
     }
 
