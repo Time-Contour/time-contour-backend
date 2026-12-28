@@ -23,7 +23,8 @@ public final class ConstructionDtos {
     }
 
     public record ProjectView(UUID id, String code, String name, String location,
-                              LocalDate planStartDate, LocalDate planEndDate, ProjectRole role) {}
+                              LocalDate planStartDate, LocalDate planEndDate, ProjectRole role,
+                              UUID departmentId) {}
 
     public record OverviewView(ProjectView project, long totalWorks, long activeWorks, long worksAtRisk,
                                 long blockedDepartmentTasks, LocalDate forecastEndDate,
