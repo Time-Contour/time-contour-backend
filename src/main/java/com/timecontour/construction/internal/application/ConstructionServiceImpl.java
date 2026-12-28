@@ -384,9 +384,10 @@ public class ConstructionServiceImpl implements ConstructionService {
     }
 
     private static ReportView toReportView(WorkReport report) {
-        return new ReportView(report.getId(), report.getReportDate(), report.getCompletedVolume(),
-                report.getWorkerCount(), report.getDowntimeHours(), report.getDowntimeReason(),
-                report.getComment(), report.getAuthorUserId(), report.getCreatedAt());
+        return new ReportView(report.getId(), report.getWorkItem().getCode(), report.getWorkItem().getTitle(),
+                report.getReportDate(), report.getCompletedVolume(), report.getWorkerCount(),
+                report.getDowntimeHours(), report.getDowntimeReason(), report.getComment(),
+                report.getAuthorUserId(), report.getCreatedAt());
     }
 
     private static ProjectView toProjectView(Project project, ProjectRole role) {
