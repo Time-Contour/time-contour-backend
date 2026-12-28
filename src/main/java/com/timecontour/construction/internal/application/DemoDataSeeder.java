@@ -71,9 +71,9 @@ public class DemoDataSeeder implements ApplicationRunner {
         addMember(project, managerId, ProjectRole.PROJECT_MANAGER, null);
         addMember(project, foremanId, ProjectRole.FOREMAN, null);
         addMember(project, brigadierId, ProjectRole.BRIGADIER, null);
-        addMember(project, designerId, ProjectRole.DEPARTMENT_MEMBER, design.getId());
-        addMember(project, supplyId, ProjectRole.DEPARTMENT_HEAD, supply.getId());
-        addMember(project, financeId, ProjectRole.DEPARTMENT_MEMBER, finance.getId());
+        addMember(project, designerId, ProjectRole.DEPARTMENT_MEMBER, design);
+        addMember(project, supplyId, ProjectRole.DEPARTMENT_HEAD, supply);
+        addMember(project, financeId, ProjectRole.DEPARTMENT_MEMBER, finance);
 
         WorkItem base = workItemRepository.save(work(project, "W-001", "Подготовка основания коридора",
                 "Корпус А, этаж 2", "м²", "200", "200", today.minusDays(17), today.minusDays(11),
@@ -125,9 +125,9 @@ public class DemoDataSeeder implements ApplicationRunner {
         return userProvisioner.ensureDemoUser(email, firstName, lastName, DEMO_PASSWORD);
     }
 
-    private void addMember(Project project, UUID userId, ProjectRole role, UUID departmentId) {
+    private void addMember(Project project, UUID userId, ProjectRole role, Department department) {
         projectMemberRepository.save(ProjectMember.builder()
-                .project(project).userId(userId).role(role).departmentId(departmentId).build());
+                .project(project).userId(userId).role(role).department(department).build());
     }
 
     private static WorkItem work(Project project, String code, String title, String location, String unit,
