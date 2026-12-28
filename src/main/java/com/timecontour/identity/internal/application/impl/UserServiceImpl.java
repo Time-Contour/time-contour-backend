@@ -1,7 +1,7 @@
 package com.timecontour.identity.internal.application.impl;
 
 import com.timecontour.identity.api.UserDeleted;
-import com.timecontour.identity.internal.dto.AuthRequests;
+import com.timecontour.identity.internal.dto.*;
 import com.timecontour.identity.internal.dto.UserResponseDto;
 import com.timecontour.identity.internal.mapper.UserMapper;
 import com.timecontour.identity.internal.persistence.UserRepository;
@@ -33,7 +33,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserResponseDto updateProfile(UUID id, AuthRequests.Profile request) {
+    public UserResponseDto updateProfile(UUID id, ProfileUpdateRequest request) {
         var user = userRepository.findById(id)
                 .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         user.setFirstName(request.firstName().strip());
