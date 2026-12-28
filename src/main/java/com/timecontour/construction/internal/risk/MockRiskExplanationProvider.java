@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.risk;
 
-import com.timecontour.construction.internal.dto.ConstructionDtos.RecommendedAction;
+import com.timecontour.construction.internal.dto.RecommendedAction;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
