@@ -1,0 +1,25 @@
+package com.timecontour.construction.internal.application.port.out;
+
+import com.timecontour.construction.internal.domain.ProjectMember;
+import com.timecontour.construction.internal.domain.ProjectRole;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface ProjectMemberStore {
+
+    List<ProjectMember> findByUserIdOrderByProject_NameAsc(UUID userId);
+
+    List<ProjectMember> findByProjectId(UUID projectId);
+
+    Optional<ProjectMember> findByProjectIdAndUserId(UUID projectId, UUID userId);
+
+    Optional<ProjectRole> findRoleByProjectIdAndUserId(UUID projectId, UUID userId);
+
+    boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
+
+    int deleteAllByUserId(UUID userId);
+
+    ProjectMember save(ProjectMember member);
+}
