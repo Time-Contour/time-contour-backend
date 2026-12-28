@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.infrastructure.config;
 
-import com.timecontour.construction.internal.domain.service.RiskCalculator;
+import com.timecontour.construction.internal.risks.domain.service.RiskCalculator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

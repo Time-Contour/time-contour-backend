@@ -8,21 +8,27 @@
 
 - `identity` — аккаунты, credentials, роли и JWT.
 - `construction` — проекты, работы, отчёты, обеспечивающие задачи, зависимости, прогнозы и решения.
+- `ai` — диалоги, провайдеры объяснений рисков и суточная квота.
+- `notifications` — хранение и выдача уведомлений.
 - `shared` — только технические компоненты общего назначения.
 
 Межмодульный контракт identity → construction — публичное событие `identity.api.UserDeleted`. Остальные детали модулей закрыты в `internal`.
 
-## Слои модуля
+Расчёт прогноза остаётся в `construction`. Для объяснения риска модуль вызывает `ai.api.RiskAnalysis` и передаёт контекст работы и ID авторизованного пользователя. ID нужен для проверки квоты и не входит в запрос модели.
+
+## Структура construction
+
+В `construction.internal` предметные пакеты `projects`, `works`, `tasks` и `risks` содержат собственные контроллеры, DTO, сценарии, доменные типы и адаптеры хранения. Общие сервисы контекста, аудита и преобразования данных остаются в `construction.internal.application`.
 
 ### Presentation
 
-`construction.internal.web` содержит REST-контроллеры, Spring Security annotations и централизованное преобразование ошибок в HTTP Problem Details.
+Пакет `web` каждого раздела содержит REST-контроллеры с проверкой доступа. `construction.internal.web` преобразует ошибки всех разделов в HTTP Problem Details.
 
-DTO запросов и ответов находятся в `construction.internal.dto`. Каждый DTO — отдельный файл. Контроллеры не содержат расчётов, запросов к БД или бизнес-правил.
+DTO запросов и ответов находятся в пакете `dto` соответствующего раздела. Каждый DTO — отдельный файл. Контроллеры не содержат расчётов, запросов к БД или бизнес-правил.
 
 ### Application
 
-`construction.internal.application` содержит сценарии использования:
+В пакетах `application` размещены сценарии и общие сервисы.
 
 - `ProjectQueryService` — обзор проекта, список проектов, отделы и отчёты.
 - `WorkApplicationService` — создание работ, сменные отчёты и приёмка.
@@ -39,19 +45,23 @@ DTO запросов и ответов находятся в `construction.inter
 
 ### Domain
 
-`construction.internal.domain` содержит предметные сущности и перечисления. `RiskCalculator` рассчитывает даты и уровни риска детерминированно. AI не меняет прогноз и не участвует в транзакции сохранения отчёта.
+Пакеты `domain` содержат предметные сущности и перечисления. `RiskCalculator` рассчитывает даты и уровни риска детерминированно. AI не меняет прогноз и не участвует в транзакции сохранения отчёта.
 
 ### Infrastructure
 
-- `construction.internal.persistence` — Spring Data JPA адаптеры. Они реализуют application output ports.
+- `persistence` — Spring Data JPA адаптеры. Они реализуют application output ports.
 - `construction.internal.infrastructure.seed` — локальный seeder демонстрационных данных.
 - `construction.internal.infrastructure.events` — адаптер межмодульного события удаления пользователя.
-- `construction.internal.web.security` — Spring Security expression bean `ProjectAccess`, используемый контроллерами.
+- `construction.internal.projects.web.security` — Spring Security expression bean `ProjectAccess`, используемый контроллерами.
 - `identity.internal.infrastructure.seed` — реализация публичного контракта provisioner для локальных демо-аккаунтов.
-- `construction.internal.infrastructure.ai.deepseek` — внешний адаптер DeepSeek на Spring Cloud OpenFeign.
-- `construction.internal.infrastructure.ai.mock` — локальный и тестовый адаптер без сетевых вызовов.
+- `ai.internal.risk.deepseek` — внешний адаптер DeepSeek на Spring Cloud OpenFeign.
+- `ai.internal.risk.mock` — локальный и тестовый адаптер без сетевых вызовов.
 
 Feign применяется для вызова внешнего DeepSeek API. Внутренние модули монолита не должны вызывать друг друга через Feign/REST: для этого используются публичные Java-контракты и события.
+
+## Учёт генераций
+
+В `ai.internal.quota` короткая транзакция создаёт строку пользователя при первом запросе и условно увеличивает счётчик. Проверка лимита и увеличение выполняются одним `UPDATE`. Вызов модели начинается после фиксации транзакции. Возврат попытки привязан к дате резерва, чтобы ошибка вчерашней генерации не меняла сегодняшний остаток.
 
 ## Транзакции и целостность данных
 

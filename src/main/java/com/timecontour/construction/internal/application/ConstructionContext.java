@@ -1,11 +1,11 @@
 package com.timecontour.construction.internal.application;
 
-import com.timecontour.construction.internal.domain.DepartmentTask;
-import com.timecontour.construction.internal.domain.Forecast;
-import com.timecontour.construction.internal.domain.Project;
-import com.timecontour.construction.internal.domain.WorkDependency;
-import com.timecontour.construction.internal.domain.WorkItem;
-import com.timecontour.construction.internal.domain.WorkReport;
+import com.timecontour.construction.internal.projects.domain.Project;
+import com.timecontour.construction.internal.tasks.domain.DepartmentTask;
+import com.timecontour.construction.internal.works.domain.Forecast;
+import com.timecontour.construction.internal.works.domain.WorkDependency;
+import com.timecontour.construction.internal.works.domain.WorkItem;
+import com.timecontour.construction.internal.works.domain.WorkReport;
 
 import java.util.List;
 import java.util.Map;

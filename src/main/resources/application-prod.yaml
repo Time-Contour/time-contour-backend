@@ -1,8 +1,11 @@
 server:
-  port: ${SERVER_PORT}
+  port: ${SERVER_PORT:8080}
   forward-headers-strategy: framework
 
 spring:
+  mvc:
+    async:
+      request-timeout: 180s
   ai:
     model:
       chat: deepseek
@@ -55,4 +58,4 @@ app:
 
 logging:
   level:
-    com.timecontour: ${APP_LOG_LEVEL}
+    com.timecontour: ${APP_LOG_LEVEL:INFO}

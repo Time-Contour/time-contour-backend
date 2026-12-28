@@ -1,5 +1,6 @@
 package com.timecontour.construction.internal.domain;
 
+import com.timecontour.construction.internal.projects.domain.Project;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;

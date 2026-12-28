@@ -1,14 +1,14 @@
 package com.timecontour.construction.internal.application;
 
-import com.timecontour.construction.internal.domain.Project;
-import com.timecontour.construction.internal.domain.service.RiskCalculator;
-import com.timecontour.construction.internal.domain.WorkItem;
-import com.timecontour.construction.internal.domain.WorkReport;
-import com.timecontour.construction.internal.application.port.out.DepartmentTaskStore;
-import com.timecontour.construction.internal.application.port.out.ProjectStore;
-import com.timecontour.construction.internal.application.port.out.WorkDependencyStore;
-import com.timecontour.construction.internal.application.port.out.WorkItemStore;
-import com.timecontour.construction.internal.application.port.out.WorkReportStore;
+import com.timecontour.construction.internal.projects.application.port.out.ProjectStore;
+import com.timecontour.construction.internal.projects.domain.Project;
+import com.timecontour.construction.internal.risks.domain.service.RiskCalculator;
+import com.timecontour.construction.internal.tasks.application.port.out.DepartmentTaskStore;
+import com.timecontour.construction.internal.works.application.port.out.WorkDependencyStore;
+import com.timecontour.construction.internal.works.application.port.out.WorkItemStore;
+import com.timecontour.construction.internal.works.application.port.out.WorkReportStore;
+import com.timecontour.construction.internal.works.domain.WorkItem;
+import com.timecontour.construction.internal.works.domain.WorkReport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

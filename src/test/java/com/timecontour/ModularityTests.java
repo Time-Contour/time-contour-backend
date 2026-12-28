@@ -12,7 +12,7 @@ class ModularityTests {
     @Test
     void modulesHaveNoCyclesAndOnlyAccessAllowedApis() {
         var modules = ApplicationModules.of(TimecontourApplication.class);
-        assertEquals(Set.of("identity", "construction", "shared", "assistant", "notifications"),
+        assertEquals(Set.of("identity", "construction", "shared", "ai", "notifications"),
                 modules.stream().map(module -> module.getIdentifier().toString()).collect(Collectors.toSet()));
         modules.verify();
     }

@@ -8,7 +8,7 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
 import java.util.Map;
 
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
-@EnableFeignClients(basePackages = "com.timecontour.construction.internal.infrastructure.ai.deepseek")
+@EnableFeignClients(basePackages = "com.timecontour.ai.internal.risk.deepseek")
 public class TimecontourApplication {
 
     public static void main(String[] args) {

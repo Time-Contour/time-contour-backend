@@ -1,9 +1,9 @@
 package com.timecontour.construction.internal.infrastructure.events;
 
-import com.timecontour.construction.internal.application.port.out.DepartmentTaskStore;
-import com.timecontour.construction.internal.application.port.out.ProjectMemberStore;
-import com.timecontour.construction.internal.application.port.out.RiskDecisionStore;
-import com.timecontour.construction.internal.application.port.out.WorkItemStore;
+import com.timecontour.construction.internal.projects.application.port.out.ProjectMemberStore;
+import com.timecontour.construction.internal.risks.application.port.out.RiskDecisionStore;
+import com.timecontour.construction.internal.tasks.application.port.out.DepartmentTaskStore;
+import com.timecontour.construction.internal.works.application.port.out.WorkItemStore;
 import com.timecontour.identity.api.UserDeleted;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

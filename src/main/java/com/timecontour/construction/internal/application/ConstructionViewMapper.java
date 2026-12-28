@@ -1,19 +1,19 @@
 package com.timecontour.construction.internal.application;
 
-import com.timecontour.construction.internal.domain.DepartmentTask;
-import com.timecontour.construction.internal.domain.Forecast;
-import com.timecontour.construction.internal.domain.Project;
-import com.timecontour.construction.internal.domain.ProjectRole;
-import com.timecontour.construction.internal.domain.WorkDependency;
-import com.timecontour.construction.internal.domain.WorkItem;
-import com.timecontour.construction.internal.domain.WorkReport;
-import com.timecontour.construction.internal.domain.WorkStatus;
-import com.timecontour.construction.internal.dto.DepartmentTaskView;
-import com.timecontour.construction.internal.dto.ProjectView;
-import com.timecontour.construction.internal.dto.ReportView;
-import com.timecontour.construction.internal.dto.WeeklyProgress;
-import com.timecontour.construction.internal.dto.WorkDetailView;
-import com.timecontour.construction.internal.dto.WorkView;
+import com.timecontour.construction.internal.projects.domain.Project;
+import com.timecontour.construction.internal.projects.domain.ProjectRole;
+import com.timecontour.construction.internal.projects.dto.ProjectView;
+import com.timecontour.construction.internal.projects.dto.WeeklyProgress;
+import com.timecontour.construction.internal.tasks.domain.DepartmentTask;
+import com.timecontour.construction.internal.tasks.dto.DepartmentTaskView;
+import com.timecontour.construction.internal.works.domain.Forecast;
+import com.timecontour.construction.internal.works.domain.WorkDependency;
+import com.timecontour.construction.internal.works.domain.WorkItem;
+import com.timecontour.construction.internal.works.domain.WorkReport;
+import com.timecontour.construction.internal.works.domain.WorkStatus;
+import com.timecontour.construction.internal.works.dto.ReportView;
+import com.timecontour.construction.internal.works.dto.WorkDetailView;
+import com.timecontour.construction.internal.works.dto.WorkView;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;

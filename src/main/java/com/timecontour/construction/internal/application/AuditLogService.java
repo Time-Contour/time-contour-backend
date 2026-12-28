@@ -1,8 +1,8 @@
 package com.timecontour.construction.internal.application;
 
-import com.timecontour.construction.internal.domain.AuditLog;
-import com.timecontour.construction.internal.domain.Project;
 import com.timecontour.construction.internal.application.port.out.AuditLogStore;
+import com.timecontour.construction.internal.domain.AuditLog;
+import com.timecontour.construction.internal.projects.domain.Project;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
