@@ -192,8 +192,4 @@ public class RiskCalculator {
         return result;
     }
 
-    public record Forecast(LocalDate forecastEndDate, long delayWorkingDays,
-                           BigDecimal averageDailyOutput, BigDecimal requiredDailyOutput,
-                           RiskLevel riskLevel, String readiness, List<String> blockers,
-                           List<String> reasons, boolean insufficientData) {}
 }
