@@ -21,5 +21,5 @@ public interface ProjectMemberStore {
 
     int deleteAllByUserId(UUID userId);
 
-    ProjectMember save(ProjectMember member);
+    <S extends ProjectMember> S save(S member);
 }
