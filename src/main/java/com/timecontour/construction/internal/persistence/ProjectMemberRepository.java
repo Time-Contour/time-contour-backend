@@ -3,6 +3,9 @@ package com.timecontour.construction.internal.persistence;
 import com.timecontour.construction.internal.domain.ProjectMember;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import com.timecontour.construction.internal.domain.ProjectRole;
@@ -26,4 +29,8 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
                                                        @Param("userId") UUID userId);
 
     boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from ProjectMember member where member.userId = :userId")
+    int deleteAllByUserId(@Param("userId") UUID userId);
 }
