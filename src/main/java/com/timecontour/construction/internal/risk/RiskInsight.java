@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.risk;
 
-import com.timecontour.construction.internal.dto.ConstructionDtos.RecommendedAction;
+import com.timecontour.construction.internal.dto.RecommendedAction;
 
 import java.time.Instant;
 import java.util.List;
