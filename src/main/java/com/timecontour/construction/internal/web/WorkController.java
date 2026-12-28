@@ -1,12 +1,12 @@
 package com.timecontour.construction.internal.web;
 
 import com.timecontour.construction.internal.application.ConstructionService;
-import com.timecontour.construction.internal.dto.ConstructionDtos.ReportView;
-import com.timecontour.construction.internal.dto.ConstructionDtos.ReturnWorkRequest;
-import com.timecontour.construction.internal.dto.ConstructionDtos.WorkCreateRequest;
-import com.timecontour.construction.internal.dto.ConstructionDtos.WorkDetailView;
-import com.timecontour.construction.internal.dto.ConstructionDtos.WorkReportRequest;
-import com.timecontour.construction.internal.dto.ConstructionDtos.WorkView;
+import com.timecontour.construction.internal.dto.ReportView;
+import com.timecontour.construction.internal.dto.ReturnWorkRequest;
+import com.timecontour.construction.internal.dto.WorkCreateRequest;
+import com.timecontour.construction.internal.dto.WorkDetailView;
+import com.timecontour.construction.internal.dto.WorkReportRequest;
+import com.timecontour.construction.internal.dto.WorkView;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
