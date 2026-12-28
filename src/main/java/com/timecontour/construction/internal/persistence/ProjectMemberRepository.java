@@ -3,6 +3,9 @@ package com.timecontour.construction.internal.persistence;
 import com.timecontour.construction.internal.domain.ProjectMember;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import com.timecontour.construction.internal.domain.ProjectRole;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +20,10 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
 
     @EntityGraph(attributePaths = "department")
     Optional<ProjectMember> findByProjectIdAndUserId(UUID projectId, UUID userId);
+
+    @Query("select member.role from ProjectMember member where member.project.id = :projectId and member.userId = :userId")
+    Optional<ProjectRole> findRoleByProjectIdAndUserId(@Param("projectId") UUID projectId,
+                                                       @Param("userId") UUID userId);
 
     boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
 }
