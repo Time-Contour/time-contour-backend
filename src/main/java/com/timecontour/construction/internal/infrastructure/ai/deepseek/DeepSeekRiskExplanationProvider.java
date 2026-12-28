@@ -10,7 +10,6 @@ import com.timecontour.construction.internal.application.port.out.RiskExplanatio
 import com.timecontour.construction.internal.risk.RiskContext;
 import com.timecontour.construction.internal.risk.RiskInsight;
 import com.timecontour.construction.internal.risk.RiskRecommendation;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -21,7 +20,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-@Slf4j
 @Component
 @Profile("prod")
 public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider {
@@ -149,7 +147,6 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
                     Instant.now(clock)
             );
         } catch (RuntimeException exception) {
-            log.warn("DeepSeek risk explanation failed; deterministic fallback will be used.", exception);
             throw new IllegalStateException("Не удалось получить AI-объяснение риска.", exception);
         }
     }
