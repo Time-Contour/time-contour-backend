@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.application;
 
-import com.timecontour.construction.internal.persistence.ProjectMemberRepository;
+import com.timecontour.construction.internal.application.port.out.ProjectMemberStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
@@ -11,7 +11,7 @@ import java.util.UUID;
 @Component("projectAccess")
 @RequiredArgsConstructor
 public class ProjectAccess {
-    private final ProjectMemberRepository memberRepository;
+    private final ProjectMemberStore memberRepository;
 
     public boolean canRead(UUID projectId, Authentication authentication) {
         if (isAdmin(authentication)) {
