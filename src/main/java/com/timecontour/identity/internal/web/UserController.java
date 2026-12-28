@@ -1,6 +1,6 @@
 package com.timecontour.identity.internal.web;
 
-import com.timecontour.identity.internal.dto.AuthRequests;
+import com.timecontour.identity.internal.dto.*;
 import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.dto.UserResponseDto;
 import com.timecontour.identity.internal.application.AuthService;
@@ -33,7 +33,7 @@ public class UserController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<UserResponseDto> profile(
             @AuthenticationPrincipal UUID userId,
-            @Valid @RequestBody AuthRequests.Profile request
+            @Valid @RequestBody ProfileUpdateRequest request
     ) {
         return ResponseEntity.ok(userService.updateProfile(userId, request));
     }
@@ -49,7 +49,7 @@ public class UserController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Void> email(
             @AuthenticationPrincipal UUID userId,
-            @Valid @RequestBody AuthRequests.EmailChange request
+            @Valid @RequestBody EmailChangeRequest request
     ) {
         authService.changeEmail(userId, request);
         return ResponseEntity.noContent().build();
@@ -59,7 +59,7 @@ public class UserController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<AuthResponse> password(
             @AuthenticationPrincipal UUID userId,
-            @Valid @RequestBody AuthRequests.PasswordChange request
+            @Valid @RequestBody PasswordChangeRequest request
     ) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
