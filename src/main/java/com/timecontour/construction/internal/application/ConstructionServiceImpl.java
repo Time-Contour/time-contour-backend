@@ -6,7 +6,7 @@ import com.timecontour.construction.internal.dto.*;
 import com.timecontour.construction.internal.persistence.*;
 import com.timecontour.construction.internal.risk.RiskContext;
 import com.timecontour.construction.internal.risk.RiskInsight;
-import com.timecontour.construction.internal.risk.RiskInsightService;
+import com.timecontour.construction.internal.risk.RiskRecommendation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -289,8 +289,16 @@ public class ConstructionServiceImpl implements ConstructionService {
                 work.getUnit(), view.averageDailyOutput(), view.requiredDailyOutput(),
                 view.riskReasons(), recentReasons, dependentWorks);
         RiskInsight insight = riskInsightService.explain(riskContext);
+        List<RecommendedAction> recommendations = insight.recommendedActions().stream()
+                .map(action -> new RecommendedAction(
+                        action.title(),
+                        action.reason(),
+                        action.responsibleRole(),
+                        action.dueInDays()
+                ))
+                .toList();
         return new RiskAnalysisView(view, insight.summary(), insight.causes(),
-                insight.recommendedActions(), insight.source(), insight.analyzedAt());
+                recommendations, insight.source(), insight.analyzedAt());
     }
 
     @Override
