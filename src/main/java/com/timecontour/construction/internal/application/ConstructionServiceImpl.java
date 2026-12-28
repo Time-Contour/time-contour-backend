@@ -1,5 +1,6 @@
 package com.timecontour.construction.internal.application;
 
+import com.timecontour.construction.internal.application.port.in.*;
 import com.timecontour.construction.internal.dto.*;
 
 import java.util.List;
@@ -14,16 +15,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class ConstructionServiceImpl implements ConstructionService {
 
-    private final ProjectQueryService projectQueryService;
-    private final WorkApplicationService workApplicationService;
-    private final DepartmentTaskApplicationService departmentTaskApplicationService;
-    private final RiskApplicationService riskApplicationService;
+    private final ProjectQueries projectQueryService;
+    private final WorkUseCases workApplicationService;
+    private final DepartmentTaskUseCases departmentTaskApplicationService;
+    private final RiskUseCases riskApplicationService;
 
     public ConstructionServiceImpl(
-            ProjectQueryService projectQueryService,
-            WorkApplicationService workApplicationService,
-            DepartmentTaskApplicationService departmentTaskApplicationService,
-            RiskApplicationService riskApplicationService
+            ProjectQueries projectQueryService,
+            WorkUseCases workApplicationService,
+            DepartmentTaskUseCases departmentTaskApplicationService,
+            RiskUseCases riskApplicationService
     ) {
         this.projectQueryService = projectQueryService;
         this.workApplicationService = workApplicationService;
