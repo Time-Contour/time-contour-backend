@@ -22,6 +22,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -82,6 +83,10 @@ public class User {
                 .map(UserRole::getName)
                 .map(RoleName::name)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public Set<UserRole> getRoles() {
+        return Collections.unmodifiableSet(roles);
     }
 
     public void changeEmail(String normalizedEmail) {
