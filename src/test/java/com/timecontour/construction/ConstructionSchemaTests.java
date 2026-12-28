@@ -9,7 +9,7 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:construction-schema;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE ALIAS GEN_RANDOM_UUID FOR 'java.util.UUID.randomUUID'",
+        "spring.datasource.url=jdbc:h2:mem:construction-schema;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE ALIAS IF NOT EXISTS GEN_RANDOM_UUID FOR 'java.util.UUID.randomUUID'",
         "spring.datasource.hikari.maximum-pool-size=1",
         "spring.datasource.hikari.minimum-idle=1"
 })
