@@ -2,7 +2,7 @@ package com.timecontour.construction.internal.application;
 
 import com.timecontour.construction.internal.domain.AuditLog;
 import com.timecontour.construction.internal.domain.Project;
-import com.timecontour.construction.internal.persistence.AuditLogRepository;
+import com.timecontour.construction.internal.application.port.out.AuditLogStore;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -10,9 +10,9 @@ import java.util.UUID;
 @Service
 public class AuditLogService {
 
-    private final AuditLogRepository auditLogRepository;
+    private final AuditLogStore auditLogRepository;
 
-    public AuditLogService(AuditLogRepository auditLogRepository) {
+    public AuditLogService(AuditLogStore auditLogRepository) {
         this.auditLogRepository = auditLogRepository;
     }
 
