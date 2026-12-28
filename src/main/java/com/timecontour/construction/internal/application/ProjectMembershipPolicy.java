@@ -4,7 +4,7 @@ import com.timecontour.construction.internal.domain.Department;
 import com.timecontour.construction.internal.domain.DepartmentTask;
 import com.timecontour.construction.internal.domain.ProjectMember;
 import com.timecontour.construction.internal.domain.ProjectRole;
-import com.timecontour.construction.internal.persistence.ProjectMemberRepository;
+import com.timecontour.construction.internal.application.port.out.ProjectMemberStore;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -12,9 +12,9 @@ import java.util.UUID;
 @Component
 public class ProjectMembershipPolicy {
 
-    private final ProjectMemberRepository projectMemberRepository;
+    private final ProjectMemberStore projectMemberRepository;
 
-    public ProjectMembershipPolicy(ProjectMemberRepository projectMemberRepository) {
+    public ProjectMembershipPolicy(ProjectMemberStore projectMemberRepository) {
         this.projectMemberRepository = projectMemberRepository;
     }
 
