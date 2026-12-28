@@ -79,19 +79,24 @@ public class DemoDataSeeder implements ApplicationRunner {
                 "Корпус А, этаж 2", "м²", "200", "200", today.minusDays(17), today.minusDays(11),
                 WorkStatus.ACCEPTED, foremanId, brigadierId, "Отделочники №1"));
         WorkItem tile = workItemRepository.save(work(project, "W-002", "Укладка плитки в коридоре",
-                "Корпус А, этаж 2", "м²", "200", "60", today.minusDays(5), today.plusDays(8),
+                "Корпус А, этаж 2", "м²", "200", "60", today.minusDays(5),
+                RiskCalculator.addWorkingDays(today, 5),
                 WorkStatus.IN_PROGRESS, foremanId, brigadierId, "Отделочники №1"));
         WorkItem cable = workItemRepository.save(work(project, "W-003", "Прокладка кабеля",
-                "Корпус А, этаж 3", "м", "600", "300", today.minusDays(3), today.plusDays(5),
+                "Корпус А, этаж 3", "м", "600", "300", today.minusDays(3),
+                RiskCalculator.addWorkingDays(today, 4),
                 WorkStatus.IN_PROGRESS, foremanId, brigadierId, "Электромонтажники №2"));
         WorkItem testing = workItemRepository.save(work(project, "W-004", "Испытания электрики",
-                "Корпус А, этаж 3", "компл.", "1", "0", today.plusDays(6), today.plusDays(12),
+                "Корпус А, этаж 3", "компл.", "1", "0",
+                RiskCalculator.addWorkingDays(today, 5), RiskCalculator.addWorkingDays(today, 10),
                 WorkStatus.PLANNED, foremanId, brigadierId, "Электромонтажники №2"));
         WorkItem ceiling = workItemRepository.save(work(project, "W-005", "Закрытие потолков",
-                "Корпус А, этаж 3", "компл.", "1", "0", today.plusDays(13), today.plusDays(20),
+                "Корпус А, этаж 3", "компл.", "1", "0",
+                RiskCalculator.addWorkingDays(today, 11), RiskCalculator.addWorkingDays(today, 17),
                 WorkStatus.PLANNED, foremanId, brigadierId, "Отделочники №2"));
         WorkItem ducts = workItemRepository.save(work(project, "W-006", "Монтаж воздуховодов",
-                "Корпус Б, этаж 2", "м", "150", "90", today.minusDays(4), today.plusDays(4),
+                "Корпус Б, этаж 2", "м", "150", "90", today.minusDays(4),
+                RiskCalculator.addWorkingDays(today, 4),
                 WorkStatus.IN_PROGRESS, foremanId, brigadierId, "Вентиляция №1"));
 
         addReports(tile, brigadierId, today, List.of("15", "15", "15", "15"));
@@ -106,18 +111,23 @@ public class DemoDataSeeder implements ApplicationRunner {
                 .project(project).predecessor(testing).successor(ceiling).lagDays(0).reserveDays(1).build());
 
         saveTask(project, preparation, "Подтвердить готовность основания", "Основание принято прорабом.",
-                today.minusDays(9), today.minusDays(9), DepartmentTaskStatus.COMPLETED, foremanId, Set.of(tile), null);
+                previousWorkingDay(today, 6), previousWorkingDay(today, 6),
+                DepartmentTaskStatus.COMPLETED, foremanId, Set.of(tile), null);
         saveTask(project, design, "Согласовать раскладку плитки", "Проверить раскладку и примыкания.",
-                today.minusDays(2), today.minusDays(1), DepartmentTaskStatus.COMPLETED, designerId, Set.of(tile), null);
+                previousWorkingDay(today, 2), previousWorkingDay(today, 1),
+                DepartmentTaskStatus.COMPLETED, designerId, Set.of(tile), null);
         saveTask(project, supply, "Доставить плитку и клей", "Подтвердить поставку материалов на этаж.",
-                today.plusDays(1), today.plusDays(2), DepartmentTaskStatus.BLOCKED, supplyId, Set.of(tile),
+                today, today, DepartmentTaskStatus.BLOCKED, supplyId, Set.of(tile),
                 "Поставка клея задерживается.");
         saveTask(project, design, "Выдать схему электрики", "Выдать согласованную схему трасс.",
-                today.plusDays(1), today.plusDays(1), DepartmentTaskStatus.IN_PROGRESS, designerId, Set.of(cable), null);
+                RiskCalculator.addWorkingDays(today, 1), RiskCalculator.addWorkingDays(today, 1),
+                DepartmentTaskStatus.IN_PROGRESS, designerId, Set.of(cable), null);
         saveTask(project, supply, "Подтвердить поставку кабеля", "Проверить наличие кабеля и крепежа.",
-                today.minusDays(1), today.minusDays(1), DepartmentTaskStatus.COMPLETED, supplyId, Set.of(cable), null);
+                previousWorkingDay(today, 1), previousWorkingDay(today, 1),
+                DepartmentTaskStatus.COMPLETED, supplyId, Set.of(cable), null);
         saveTask(project, finance, "Согласовать дополнительную поставку",
-                "Зафиксировать согласование дополнительных расходов.", today.plusDays(3), today.plusDays(3),
+                "Зафиксировать согласование дополнительных расходов.",
+                RiskCalculator.addWorkingDays(today, 3), RiskCalculator.addWorkingDays(today, 3),
                 DepartmentTaskStatus.OPEN, financeId, Set.of(cable), null);
     }
 
@@ -140,14 +150,14 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private void addReports(WorkItem work, UUID authorId, LocalDate today, List<String> volumes) {
-        LocalDate date = today.minusDays(volumes.size() + 1L);
-        for (String volume : volumes) {
-            date = nextWorkingDay(date);
+        LocalDate date = today;
+        for (int index = volumes.size() - 1; index >= 0; index--) {
+            date = previousWorkingDayOrSame(date);
             workReportRepository.save(WorkReport.builder().workItem(work).authorUserId(authorId)
-                    .reportDate(date).completedVolume(new BigDecimal(volume)).workerCount(3)
+                    .reportDate(date).completedVolume(new BigDecimal(volumes.get(index))).workerCount(3)
                     .downtimeHours(new BigDecimal("2.0")).downtimeReason("Ожидание материалов")
                     .comment("Демонстрационный сменный отчёт.").build());
-            date = date.plusDays(1);
+            date = date.minusDays(1);
         }
     }
 
@@ -159,11 +169,23 @@ public class DemoDataSeeder implements ApplicationRunner {
                 .status(status).assigneeUserId(assignee).workItems(works).blockerReason(blocker).build());
     }
 
-    private static LocalDate nextWorkingDay(LocalDate date) {
-        LocalDate next = date.plusDays(1);
-        while (next.getDayOfWeek().getValue() > 5) {
-            next = next.plusDays(1);
+    private static LocalDate previousWorkingDay(LocalDate date, int days) {
+        LocalDate result = date;
+        int remaining = days;
+        while (remaining > 0) {
+            result = result.minusDays(1);
+            if (result.getDayOfWeek().getValue() <= 5) {
+                remaining--;
+            }
         }
-        return next;
+        return result;
+    }
+
+    private static LocalDate previousWorkingDayOrSame(LocalDate date) {
+        LocalDate result = date;
+        while (result.getDayOfWeek().getValue() > 5) {
+            result = result.minusDays(1);
+        }
+        return result;
     }
 }
