@@ -104,11 +104,11 @@ class UserRepositoryTests {
         entityManager.detach(staleUser);
 
         User currentUser = userRepository.findWithCredentialsAndRolesById(staleUser.getId()).orElseThrow();
-        currentUser.setFirstName("Новое имя");
+        currentUser.updateProfile("Новое имя", currentUser.getLastName());
         entityManager.flush();
         entityManager.detach(currentUser);
 
-        staleUser.setFirstName("Устаревшее имя");
+        staleUser.updateProfile("Устаревшее имя", staleUser.getLastName());
 
         assertThrows(OptimisticLockException.class, () -> entityManager.merge(staleUser));
     }
@@ -124,11 +124,11 @@ class UserRepositoryTests {
         entityManager.clear();
 
         User currentUser = userRepository.findWithCredentialsAndRolesById(user.getId()).orElseThrow();
-        currentUser.getCredentials().setPasswordHash("current-hash");
+        currentUser.getCredentials().changePasswordHash("current-hash");
         entityManager.flush();
         entityManager.clear();
 
-        staleCredentials.setPasswordHash("stale-hash");
+        staleCredentials.changePasswordHash("stale-hash");
 
         assertThrows(OptimisticLockException.class, () -> entityManager.merge(staleCredentials));
     }
