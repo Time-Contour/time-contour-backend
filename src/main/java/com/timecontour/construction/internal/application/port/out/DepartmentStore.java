@@ -14,5 +14,5 @@ public interface DepartmentStore {
 
     Optional<Department> findByProjectIdAndCode(UUID projectId, String code);
 
-    Department save(Department department);
+    <S extends Department> S save(S department);
 }
