@@ -5,9 +5,11 @@ import com.timecontour.construction.internal.domain.ProjectMember;
 import com.timecontour.construction.internal.domain.RiskLevel;
 import com.timecontour.construction.internal.domain.WorkReport;
 import com.timecontour.construction.internal.domain.WorkStatus;
+import com.timecontour.construction.internal.dto.DepartmentTaskView;
 import com.timecontour.construction.internal.dto.DepartmentView;
 import com.timecontour.construction.internal.dto.OverviewView;
 import com.timecontour.construction.internal.dto.ProjectView;
+import com.timecontour.construction.internal.dto.ReportView;
 import com.timecontour.construction.internal.dto.ReportsView;
 import com.timecontour.construction.internal.dto.WorkView;
 import com.timecontour.construction.internal.persistence.DepartmentRepository;
@@ -52,17 +54,19 @@ public class ProjectQueryService {
     public OverviewView getOverview(UUID projectId) {
         ConstructionContext context = contextLoader.load(projectId);
         List<WorkView> workViews = viewMapper.toWorkViews(context);
-        var taskViews = context.tasks().stream().map(viewMapper::toDepartmentTaskView).toList();
+        List<DepartmentTaskView> taskViews = context.tasks().stream()
+                .map(viewMapper::toDepartmentTaskView)
+                .toList();
 
         List<WorkView> criticalWorks = workViews.stream()
                 .filter(work -> work.riskLevel() != RiskLevel.LOW)
                 .sorted(Comparator.comparingLong(WorkView::delayWorkingDays).reversed())
                 .limit(5)
                 .toList();
-        var urgentTasks = taskViews.stream()
+        List<DepartmentTaskView> urgentTasks = taskViews.stream()
                 .filter(task -> task.status() == DepartmentTaskStatus.BLOCKED
                         || task.status() == DepartmentTaskStatus.IN_PROGRESS)
-                .sorted(Comparator.comparing(task -> task.dueDate()))
+                .sorted(Comparator.comparing(DepartmentTaskView::dueDate))
                 .limit(5)
                 .toList();
 
@@ -110,7 +114,7 @@ public class ProjectQueryService {
                 .map(report -> report.getWorkItem().getId())
                 .distinct()
                 .count();
-        List<com.timecontour.construction.internal.dto.ReportView> latestReports = context.reports().stream()
+        List<ReportView> latestReports = context.reports().stream()
                 .sorted(Comparator.comparing(WorkReport::getReportDate).reversed())
                 .limit(12)
                 .map(viewMapper::toReportView)
