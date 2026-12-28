@@ -44,6 +44,10 @@ DTO запросов и ответов находятся в `construction.inter
 ### Infrastructure
 
 - `construction.internal.persistence` — Spring Data JPA адаптеры. Они реализуют application output ports.
+- `construction.internal.infrastructure.seed` — локальный seeder демонстрационных данных.
+- `construction.internal.infrastructure.events` — адаптер межмодульного события удаления пользователя.
+- `construction.internal.web.security` — Spring Security expression bean `ProjectAccess`, используемый контроллерами.
+- `identity.internal.infrastructure.seed` — реализация публичного контракта provisioner для локальных демо-аккаунтов.
 - `construction.internal.infrastructure.ai.deepseek` — внешний адаптер DeepSeek на Spring Cloud OpenFeign.
 - `construction.internal.infrastructure.ai.mock` — локальный и тестовый адаптер без сетевых вызовов.
 
