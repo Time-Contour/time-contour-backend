@@ -12,8 +12,8 @@ import com.timecontour.construction.internal.dto.ProjectView;
 import com.timecontour.construction.internal.dto.ReportView;
 import com.timecontour.construction.internal.dto.ReportsView;
 import com.timecontour.construction.internal.dto.WorkView;
-import com.timecontour.construction.internal.persistence.DepartmentRepository;
-import com.timecontour.construction.internal.persistence.ProjectMemberRepository;
+import com.timecontour.construction.internal.application.port.out.DepartmentStore;
+import com.timecontour.construction.internal.application.port.out.ProjectMemberStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,14 +28,14 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class ProjectQueryService {
 
-    private final ProjectMemberRepository projectMemberRepository;
-    private final DepartmentRepository departmentRepository;
+    private final ProjectMemberStore projectMemberRepository;
+    private final DepartmentStore departmentRepository;
     private final ConstructionContextLoader contextLoader;
     private final ConstructionViewMapper viewMapper;
 
     public ProjectQueryService(
-            ProjectMemberRepository projectMemberRepository,
-            DepartmentRepository departmentRepository,
+            ProjectMemberStore projectMemberRepository,
+            DepartmentStore departmentRepository,
             ConstructionContextLoader contextLoader,
             ConstructionViewMapper viewMapper
     ) {
