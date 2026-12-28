@@ -15,6 +15,7 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
     @EntityGraph(attributePaths = "project")
     List<ProjectMember> findByProjectId(UUID projectId);
 
+    @EntityGraph(attributePaths = "department")
     Optional<ProjectMember> findByProjectIdAndUserId(UUID projectId, UUID userId);
 
     boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
