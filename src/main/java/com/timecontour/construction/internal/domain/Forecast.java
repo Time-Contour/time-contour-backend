@@ -15,4 +15,9 @@ public record Forecast(
         List<String> reasons,
         boolean insufficientData
 ) {
+
+    public Forecast {
+        blockers = List.copyOf(blockers);
+        reasons = List.copyOf(reasons);
+    }
 }
