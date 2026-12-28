@@ -1,5 +1,6 @@
 package com.timecontour.construction.internal.persistence;
 
+import com.timecontour.construction.internal.application.port.out.ProjectMemberStore;
 import com.timecontour.construction.internal.domain.ProjectMember;
 import com.timecontour.construction.internal.domain.ProjectRole;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -12,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
+public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID>, ProjectMemberStore {
 
     @EntityGraph(attributePaths = {"project", "department"})
     List<ProjectMember> findByUserIdOrderByProject_NameAsc(UUID userId);
