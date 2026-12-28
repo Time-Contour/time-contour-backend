@@ -1,0 +1,131 @@
+package com.timecontour.construction.internal.application;
+
+import com.timecontour.construction.internal.domain.Department;
+import com.timecontour.construction.internal.domain.DepartmentTask;
+import com.timecontour.construction.internal.domain.DepartmentTaskStatus;
+import com.timecontour.construction.internal.domain.Project;
+import com.timecontour.construction.internal.domain.WorkItem;
+import com.timecontour.construction.internal.dto.DepartmentTaskCreateRequest;
+import com.timecontour.construction.internal.dto.DepartmentTaskUpdateRequest;
+import com.timecontour.construction.internal.dto.DepartmentTaskView;
+import com.timecontour.construction.internal.persistence.DepartmentRepository;
+import com.timecontour.construction.internal.persistence.DepartmentTaskRepository;
+import com.timecontour.construction.internal.persistence.WorkItemRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@Transactional(readOnly = true)
+public class DepartmentTaskApplicationService {
+
+    private final DepartmentRepository departmentRepository;
+    private final DepartmentTaskRepository departmentTaskRepository;
+    private final WorkItemRepository workItemRepository;
+    private final ConstructionContextLoader contextLoader;
+    private final ConstructionViewMapper viewMapper;
+    private final ProjectMembershipPolicy membershipPolicy;
+    private final AuditLogService auditLogService;
+
+    public DepartmentTaskApplicationService(
+            DepartmentRepository departmentRepository,
+            DepartmentTaskRepository departmentTaskRepository,
+            WorkItemRepository workItemRepository,
+            ConstructionContextLoader contextLoader,
+            ConstructionViewMapper viewMapper,
+            ProjectMembershipPolicy membershipPolicy,
+            AuditLogService auditLogService
+    ) {
+        this.departmentRepository = departmentRepository;
+        this.departmentTaskRepository = departmentTaskRepository;
+        this.workItemRepository = workItemRepository;
+        this.contextLoader = contextLoader;
+        this.viewMapper = viewMapper;
+        this.membershipPolicy = membershipPolicy;
+        this.auditLogService = auditLogService;
+    }
+
+    public List<DepartmentTaskView> listDepartmentTasks(UUID projectId) {
+        return contextLoader.load(projectId).tasks().stream()
+                .map(viewMapper::toDepartmentTaskView)
+                .toList();
+    }
+
+    @Transactional
+    public DepartmentTaskView createDepartmentTask(
+            UUID projectId,
+            UUID actorId,
+            DepartmentTaskCreateRequest request
+    ) {
+        Project project = contextLoader.requireProject(projectId);
+        Department department = departmentRepository.findByIdAndProjectId(request.departmentId(), projectId)
+                .orElseThrow(() -> new ConstructionNotFoundException("Отдел не найден."));
+
+        List<WorkItem> linkedWorks = workItemRepository.findAllById(request.workIds());
+        long distinctWorkIds = request.workIds().stream().distinct().count();
+        if (linkedWorks.size() != distinctWorkIds
+                || linkedWorks.stream().anyMatch(work -> !work.getProject().getId().equals(projectId))) {
+            throw new ConstructionValidationException("В списке есть работы из другого проекта или неизвестные работы.");
+        }
+
+        membershipPolicy.ensureMember(projectId, request.assigneeUserId());
+        membershipPolicy.assertDepartmentHeadOwns(projectId, actorId, department);
+
+        DepartmentTask task = DepartmentTask.builder()
+                .project(project)
+                .department(department)
+                .title(request.title().strip())
+                .description(trimToNull(request.description()))
+                .dueDate(request.dueDate())
+                .expectedReadyDate(request.expectedReadyDate())
+                .status(DepartmentTaskStatus.OPEN)
+                .assigneeUserId(request.assigneeUserId())
+                .workItems(new HashSet<>(linkedWorks))
+                .build();
+
+        departmentTaskRepository.saveAndFlush(task);
+        auditLogService.record(project, actorId, "DEPARTMENT_TASK", task.getId(), "CREATED", task.getTitle());
+        return viewMapper.toDepartmentTaskView(task);
+    }
+
+    @Transactional
+    public DepartmentTaskView updateDepartmentTask(
+            UUID projectId,
+            UUID taskId,
+            UUID actorId,
+            DepartmentTaskUpdateRequest request
+    ) {
+        DepartmentTask task = departmentTaskRepository.findByIdAndProjectId(taskId, projectId)
+                .orElseThrow(() -> new ConstructionNotFoundException("Задача отдела не найдена."));
+        membershipPolicy.assertTaskAssigneeOrSupervisor(projectId, actorId, task);
+
+        if (request.status() == DepartmentTaskStatus.BLOCKED
+                && (request.blockerReason() == null || request.blockerReason().isBlank())) {
+            throw new ConstructionValidationException("Укажите причину блокировки.");
+        }
+
+        task.setStatus(request.status());
+        task.setExpectedReadyDate(request.expectedReadyDate());
+        task.setBlockerReason(request.status() == DepartmentTaskStatus.BLOCKED
+                ? trimToNull(request.blockerReason())
+                : null);
+
+        departmentTaskRepository.save(task);
+        auditLogService.record(
+                task.getProject(),
+                actorId,
+                "DEPARTMENT_TASK",
+                taskId,
+                "STATUS_CHANGED",
+                request.status().name()
+        );
+        return viewMapper.toDepartmentTaskView(task);
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+}
