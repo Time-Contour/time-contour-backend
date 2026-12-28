@@ -2,7 +2,7 @@ package com.timecontour.identity.internal.application;
 
 import com.timecontour.identity.api.DemoUserProvisioner;
 import com.timecontour.identity.internal.domain.User;
-import com.timecontour.identity.internal.persistence.UserRepository;
+import com.timecontour.identity.internal.application.port.out.UserStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,7 +16,7 @@ import java.util.UUID;
 @Profile("local")
 @RequiredArgsConstructor
 class DemoUserProvisionerImpl implements DemoUserProvisioner {
-    private final UserRepository userRepository;
+    private final UserStore userRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
