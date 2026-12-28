@@ -1,10 +1,10 @@
 package com.timecontour.construction.internal.web;
 
 import com.timecontour.construction.internal.application.ConstructionService;
-import com.timecontour.construction.internal.dto.ConstructionDtos.RiskAnalysisView;
-import com.timecontour.construction.internal.dto.ConstructionDtos.RiskDecisionRequest;
-import com.timecontour.construction.internal.dto.ConstructionDtos.RiskDecisionView;
-import com.timecontour.construction.internal.dto.ConstructionDtos.WorkView;
+import com.timecontour.construction.internal.dto.RiskAnalysisView;
+import com.timecontour.construction.internal.dto.RiskDecisionRequest;
+import com.timecontour.construction.internal.dto.RiskDecisionView;
+import com.timecontour.construction.internal.dto.WorkView;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
