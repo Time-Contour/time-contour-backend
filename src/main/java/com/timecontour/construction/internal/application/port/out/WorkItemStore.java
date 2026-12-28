@@ -16,9 +16,9 @@ public interface WorkItemStore {
 
     List<WorkItem> findAllById(Iterable<UUID> workIds);
 
-    WorkItem save(WorkItem workItem);
+    <S extends WorkItem> S save(S workItem);
 
-    WorkItem saveAndFlush(WorkItem workItem);
+    <S extends WorkItem> S saveAndFlush(S workItem);
 
     int clearResponsibleAssignments(UUID userId);
 
