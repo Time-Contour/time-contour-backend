@@ -92,6 +92,9 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
     ) {
         this.objectMapper = objectMapper;
         this.clock = clock;
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("Для профиля prod необходимо задать переменную DEEPSEEK_API_KEY.");
+        }
         this.apiKey = apiKey;
         this.model = model;
         this.requestTimeout = requestTimeout;
