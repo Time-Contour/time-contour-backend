@@ -7,6 +7,7 @@ import com.timecontour.construction.internal.persistence.WorkItemRepository;
 import com.timecontour.identity.api.UserDeleted;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -19,8 +20,8 @@ class UserDeletedListener {
     private final DepartmentTaskRepository departmentTaskRepository;
     private final RiskDecisionRepository riskDecisionRepository;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = false)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onUserDeleted(UserDeleted event) {
         projectMemberRepository.deleteAllByUserId(event.userId());
         workItemRepository.clearResponsibleAssignments(event.userId());
