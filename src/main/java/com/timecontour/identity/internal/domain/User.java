@@ -1,6 +1,5 @@
 package com.timecontour.identity.internal.domain;
 
-import com.timecontour.identity.internal.domain.RoleName;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
@@ -48,7 +47,6 @@ public class User {
     @Column(length = 100)
     private String firstName;
 
-    @Setter
     @Column(length = 100)
     private String lastName;
 
