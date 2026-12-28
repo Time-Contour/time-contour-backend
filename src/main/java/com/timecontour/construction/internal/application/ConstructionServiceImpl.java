@@ -41,7 +41,8 @@ public class ConstructionServiceImpl implements ConstructionService {
     @Override
     public List<ProjectView> listProjects(UUID userId) {
         return projectMemberRepository.findByUserIdOrderByProject_NameAsc(userId).stream()
-                .map(member -> toProjectView(member.getProject(), member.getRole()))
+                .map(member -> toProjectView(member.getProject(), member.getRole(),
+                        member.getDepartment() == null ? null : member.getDepartment().getId()))
                 .toList();
     }
 
@@ -72,7 +73,7 @@ public class ConstructionServiceImpl implements ConstructionService {
                 ? RiskCalculator.countWorkingDays(project.getPlanEndDate().plusDays(1), forecastEnd) : 0;
 
         return new OverviewView(
-                toProjectView(project, null),
+                toProjectView(project, null, null),
                 context.works().size(),
                 context.works().stream().filter(work -> work.getStatus() != WorkStatus.ACCEPTED).count(),
                 views.stream().filter(work -> work.riskLevel() != RiskLevel.LOW).count(),
@@ -230,6 +231,7 @@ public class ConstructionServiceImpl implements ConstructionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "В списке есть работы из другого проекта.");
         }
         ensureProjectMember(projectId, request.assigneeUserId());
+        assertDepartmentHeadOwns(projectId, actorId, department);
         DepartmentTask task = DepartmentTask.builder()
                 .project(project).department(department).title(request.title().strip())
                 .description(trimToNull(request.description())).dueDate(request.dueDate())
@@ -390,9 +392,9 @@ public class ConstructionServiceImpl implements ConstructionService {
                 report.getAuthorUserId(), report.getCreatedAt());
     }
 
-    private static ProjectView toProjectView(Project project, ProjectRole role) {
+    private static ProjectView toProjectView(Project project, ProjectRole role, UUID departmentId) {
         return new ProjectView(project.getId(), project.getCode(), project.getName(), project.getLocation(),
-                project.getPlanStartDate(), project.getPlanEndDate(), role);
+                project.getPlanStartDate(), project.getPlanEndDate(), role, departmentId);
     }
 
     private static List<WeeklyProgress> weeklyProgress(List<WorkReport> reports) {
@@ -436,6 +438,15 @@ public class ConstructionServiceImpl implements ConstructionService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         if (role != ProjectRole.PROJECT_MANAGER && role != ProjectRole.FOREMAN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Нет доступа к назначенной работе.");
+        }
+    }
+
+    private void assertDepartmentHeadOwns(UUID projectId, UUID actorId, Department department) {
+        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, actorId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        if (member.getRole() == ProjectRole.DEPARTMENT_HEAD
+                && (member.getDepartment() == null || !member.getDepartment().getId().equals(department.getId()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Нельзя создавать задачи для другого отдела.");
         }
     }
 
