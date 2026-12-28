@@ -6,6 +6,7 @@ import com.timecontour.construction.internal.domain.ProjectMember;
 import com.timecontour.construction.internal.domain.RiskLevel;
 import com.timecontour.construction.internal.domain.WorkReport;
 import com.timecontour.construction.internal.domain.WorkStatus;
+import com.timecontour.construction.internal.domain.service.RiskCalculator;
 import com.timecontour.construction.internal.dto.DepartmentTaskView;
 import com.timecontour.construction.internal.dto.DepartmentView;
 import com.timecontour.construction.internal.dto.OverviewView;
