@@ -6,7 +6,7 @@ import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SpecificationVersion;
-import com.timecontour.construction.internal.dto.ConstructionDtos.RecommendedAction;
+import com.timecontour.construction.internal.dto.RecommendedAction;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
