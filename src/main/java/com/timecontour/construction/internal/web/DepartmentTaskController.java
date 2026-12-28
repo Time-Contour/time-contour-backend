@@ -1,9 +1,9 @@
 package com.timecontour.construction.internal.web;
 
 import com.timecontour.construction.internal.application.ConstructionService;
-import com.timecontour.construction.internal.dto.ConstructionDtos.DepartmentTaskCreateRequest;
-import com.timecontour.construction.internal.dto.ConstructionDtos.DepartmentTaskUpdateRequest;
-import com.timecontour.construction.internal.dto.ConstructionDtos.DepartmentTaskView;
+import com.timecontour.construction.internal.dto.DepartmentTaskCreateRequest;
+import com.timecontour.construction.internal.dto.DepartmentTaskUpdateRequest;
+import com.timecontour.construction.internal.dto.DepartmentTaskView;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
