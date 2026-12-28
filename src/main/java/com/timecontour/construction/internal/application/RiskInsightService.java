@@ -27,7 +27,8 @@ public class RiskInsightService {
         try {
             return provider.explain(context);
         } catch (RuntimeException exception) {
-            log.warn("Risk explanation provider failed; using deterministic fallback.", exception);
+            log.warn("Risk explanation provider failed ({}); using deterministic fallback.",
+                    exception.getClass().getSimpleName());
             return fallback(context);
         }
     }
