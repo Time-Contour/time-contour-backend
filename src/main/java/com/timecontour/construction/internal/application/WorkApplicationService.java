@@ -104,17 +104,6 @@ public class WorkApplicationService implements WorkUseCases {
         WorkItem work = contextLoader.requireWork(projectId, workId);
         membershipPolicy.assertAssignedOrSupervisor(projectId, actorId, work.getBrigadierUserId());
 
-        if (work.getStatus() == WorkStatus.ON_REVIEW || work.getStatus() == WorkStatus.ACCEPTED) {
-            throw new ConstructionConflictException("Нельзя добавлять отчёт после передачи работы на приёмку.");
-        }
-
-        BigDecimal updatedCompletedVolume = work.getCompletedVolume().add(request.completedVolume());
-        if (updatedCompletedVolume.compareTo(work.getPlannedVolume()) > 0) {
-            throw new ConstructionValidationException(
-                    "Объём отчёта превышает оставшийся объём работы."
-            );
-        }
-
         WorkReport report = WorkReport.builder()
                 .workItem(work)
                 .authorUserId(actorId)
@@ -126,8 +115,7 @@ public class WorkApplicationService implements WorkUseCases {
                 .comment(trimToNull(request.comment()))
                 .build();
 
-        work.setCompletedVolume(updatedCompletedVolume);
-        work.setStatus(WorkStatus.IN_PROGRESS);
+        work.recordProgress(request.completedVolume());
         workItemRepository.save(work);
         workReportRepository.save(report);
         auditLogService.record(
@@ -147,14 +135,7 @@ public class WorkApplicationService implements WorkUseCases {
         WorkItem work = contextLoader.requireWork(projectId, workId);
         membershipPolicy.assertAssignedOrSupervisor(projectId, actorId, work.getBrigadierUserId());
 
-        if (work.getCompletedVolume().compareTo(work.getPlannedVolume()) < 0) {
-            throw new ConstructionConflictException("Нельзя передать на приёмку незавершённый объём.");
-        }
-        if (work.getStatus() == WorkStatus.ACCEPTED || work.getStatus() == WorkStatus.ON_REVIEW) {
-            throw new ConstructionConflictException("Работа уже передана на приёмку или принята.");
-        }
-
-        work.setStatus(WorkStatus.ON_REVIEW);
+        work.submitForReview();
         workItemRepository.save(work);
         auditLogService.record(work.getProject(), actorId, "WORK", workId, "SUBMITTED_FOR_REVIEW", work.getCode());
     }
@@ -162,12 +143,7 @@ public class WorkApplicationService implements WorkUseCases {
     @Transactional
     public void acceptWork(UUID projectId, UUID workId, UUID actorId) {
         WorkItem work = contextLoader.requireWork(projectId, workId);
-        if (work.getStatus() != WorkStatus.ON_REVIEW) {
-            throw new ConstructionConflictException("Работа не находится на приёмке.");
-        }
-
-        work.setStatus(WorkStatus.ACCEPTED);
-        work.setReviewComment(null);
+        work.accept();
         workItemRepository.save(work);
         auditLogService.record(work.getProject(), actorId, "WORK", workId, "ACCEPTED", work.getCode());
     }
@@ -175,12 +151,7 @@ public class WorkApplicationService implements WorkUseCases {
     @Transactional
     public void returnWork(UUID projectId, UUID workId, UUID actorId, String comment) {
         WorkItem work = contextLoader.requireWork(projectId, workId);
-        if (work.getStatus() != WorkStatus.ON_REVIEW) {
-            throw new ConstructionConflictException("Работа не находится на приёмке.");
-        }
-
-        work.setStatus(WorkStatus.IN_PROGRESS);
-        work.setReviewComment(trimToNull(comment));
+        work.returnForRevision(comment);
         workItemRepository.save(work);
         auditLogService.record(work.getProject(), actorId, "WORK", workId, "RETURNED_FOR_REVISION", trimToNull(comment));
     }
