@@ -259,7 +259,7 @@ class LocalAuthTests {
     void passwordChangeKeepsExistingTokenValidAndRejectsWrongCurrentPassword() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
         var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
-        user.getCredentials().setPasswordHash(passwordEncoder.encode("correct-password"));
+        user.getCredentials().changePasswordHash(passwordEncoder.encode("correct-password"));
         when(userRepository.findWithCredentialsAndRolesById(user.getId())).thenReturn(Optional.of(user));
         String oldToken = tokenService.issue(user).accessToken();
 
