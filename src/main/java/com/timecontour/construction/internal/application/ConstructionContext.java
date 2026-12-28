@@ -19,4 +19,12 @@ public record ConstructionContext(
         List<WorkDependency> dependencies,
         Map<UUID, Forecast> forecasts
 ) {
+
+    public ConstructionContext {
+        works = List.copyOf(works);
+        reports = List.copyOf(reports);
+        tasks = List.copyOf(tasks);
+        dependencies = List.copyOf(dependencies);
+        forecasts = Map.copyOf(forecasts);
+    }
 }
