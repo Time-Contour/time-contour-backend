@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.infrastructure.ai.deepseek;
 
-import tools.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
