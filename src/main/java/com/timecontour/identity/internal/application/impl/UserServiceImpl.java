@@ -36,8 +36,7 @@ public class UserServiceImpl implements UserService {
     public UserResponseDto updateProfile(UUID id, ProfileUpdateRequest request) {
         var user = userRepository.findById(id)
                 .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
-        user.setFirstName(request.firstName().strip());
-        user.setLastName(request.lastName().strip());
+        user.updateProfile(request.firstName(), request.lastName());
         userRepository.save(user);
         return userMapper.toDto(user);
     }
