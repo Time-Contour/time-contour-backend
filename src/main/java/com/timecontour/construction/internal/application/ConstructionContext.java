@@ -1,0 +1,21 @@
+package com.timecontour.construction.internal.application;
+
+import com.timecontour.construction.internal.domain.DepartmentTask;
+import com.timecontour.construction.internal.domain.Project;
+import com.timecontour.construction.internal.domain.WorkDependency;
+import com.timecontour.construction.internal.domain.WorkItem;
+import com.timecontour.construction.internal.domain.WorkReport;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public record ConstructionContext(
+        Project project,
+        List<WorkItem> works,
+        List<WorkReport> reports,
+        List<DepartmentTask> tasks,
+        List<WorkDependency> dependencies,
+        Map<UUID, Forecast> forecasts
+) {
+}
