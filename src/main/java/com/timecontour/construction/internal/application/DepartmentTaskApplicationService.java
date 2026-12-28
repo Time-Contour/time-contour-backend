@@ -1,5 +1,6 @@
 package com.timecontour.construction.internal.application;
 
+import com.timecontour.construction.internal.application.port.in.DepartmentTaskUseCases;
 import com.timecontour.construction.internal.domain.Department;
 import com.timecontour.construction.internal.domain.DepartmentTask;
 import com.timecontour.construction.internal.domain.DepartmentTaskStatus;
@@ -20,7 +21,7 @@ import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
-public class DepartmentTaskApplicationService {
+public class DepartmentTaskApplicationService implements DepartmentTaskUseCases {
 
     private final DepartmentStore departmentRepository;
     private final DepartmentTaskStore departmentTaskRepository;
