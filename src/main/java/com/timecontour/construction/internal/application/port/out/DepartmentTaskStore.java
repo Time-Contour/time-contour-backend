@@ -12,9 +12,9 @@ public interface DepartmentTaskStore {
 
     Optional<DepartmentTask> findByIdAndProjectId(UUID taskId, UUID projectId);
 
-    DepartmentTask save(DepartmentTask task);
+    <S extends DepartmentTask> S save(S task);
 
-    DepartmentTask saveAndFlush(DepartmentTask task);
+    <S extends DepartmentTask> S saveAndFlush(S task);
 
     int clearAssignees(UUID userId);
 }
