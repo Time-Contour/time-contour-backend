@@ -7,6 +7,7 @@ import com.timecontour.identity.internal.persistence.UserRepository;
 import com.timecontour.identity.internal.application.AuthService;
 import com.timecontour.identity.internal.application.TokenService;
 import com.timecontour.identity.internal.application.exception.AccountException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,7 +95,11 @@ public class AuthServiceImpl implements AuthService {
                 .lastName(request.lastName().strip())
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .build();
-        userRepository.save(user);
+        try {
+            userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException exception) {
+            throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
+        }
         return tokenService.issue(user);
     }
 
@@ -124,6 +129,10 @@ public class AuthServiceImpl implements AuthService {
             throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
         }
         user.setEmail(email);
-        userRepository.save(user);
+        try {
+            userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException exception) {
+            throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
+        }
     }
 }
