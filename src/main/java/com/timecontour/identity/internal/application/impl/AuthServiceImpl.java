@@ -123,7 +123,6 @@ public class AuthServiceImpl implements AuthService {
         if (userRepository.findByEmail(email).filter(other -> !other.getId().equals(id)).isPresent()) {
             throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
         }
-        String previousEmail = user.getEmail();
         user.setEmail(email);
         userRepository.save(user);
     }
