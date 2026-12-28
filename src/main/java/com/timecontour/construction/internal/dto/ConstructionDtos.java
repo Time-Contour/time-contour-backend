@@ -58,9 +58,9 @@ public final class ConstructionDtos {
                                     @Size(max = 300) String downtimeReason,
                                     @Size(max = 1200) String comment) {}
 
-    public record ReportView(UUID id, LocalDate reportDate, BigDecimal completedVolume, Integer workerCount,
-                             BigDecimal downtimeHours, String downtimeReason, String comment,
-                             UUID authorUserId, Instant createdAt) {}
+    public record ReportView(UUID id, String workCode, String workTitle, LocalDate reportDate,
+                             BigDecimal completedVolume, Integer workerCount, BigDecimal downtimeHours,
+                             String downtimeReason, String comment, UUID authorUserId, Instant createdAt) {}
 
     public record DepartmentView(UUID id, String code, String name) {}
 
@@ -83,6 +83,8 @@ public final class ConstructionDtos {
 
     public record RiskAnalysisView(WorkView work, String summary, List<String> causes,
                                    List<RecommendedAction> recommendedActions, String source, Instant analyzedAt) {}
+
+    public record ReturnWorkRequest(@Size(max = 1000) String comment) {}
 
     public record RiskDecisionRequest(@NotBlank @Size(max = 500) String decision,
                                       @NotBlank @Size(max = 1000) String action,
