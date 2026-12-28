@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.web;
 
-import com.timecontour.construction.internal.application.ConstructionService;
+import com.timecontour.construction.internal.application.port.in.ProjectQueries;
 import com.timecontour.construction.internal.dto.DepartmentView;
 import com.timecontour.construction.internal.dto.OverviewView;
 import com.timecontour.construction.internal.dto.ProjectView;
@@ -21,29 +21,29 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/projects")
 public class ProjectController {
-    private final ConstructionService constructionService;
+    private final ProjectQueries projectQueries;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<List<ProjectView>> projects(@AuthenticationPrincipal UUID userId) {
-        return ResponseEntity.ok(constructionService.listProjects(userId));
+        return ResponseEntity.ok(projectQueries.listProjects(userId));
     }
 
     @GetMapping("/{projectId}/overview")
     @PreAuthorize("@projectAccess.canRead(#p0, authentication)")
     public ResponseEntity<OverviewView> overview(@PathVariable UUID projectId) {
-        return ResponseEntity.ok(constructionService.getOverview(projectId));
+        return ResponseEntity.ok(projectQueries.getOverview(projectId));
     }
 
     @GetMapping("/{projectId}/departments")
     @PreAuthorize("@projectAccess.canRead(#p0, authentication)")
     public ResponseEntity<List<DepartmentView>> departments(@PathVariable UUID projectId) {
-        return ResponseEntity.ok(constructionService.listDepartments(projectId));
+        return ResponseEntity.ok(projectQueries.listDepartments(projectId));
     }
 
     @GetMapping("/{projectId}/reports")
     @PreAuthorize("@projectAccess.canRead(#p0, authentication)")
     public ResponseEntity<ReportsView> reports(@PathVariable UUID projectId) {
-        return ResponseEntity.ok(constructionService.getReports(projectId));
+        return ResponseEntity.ok(projectQueries.getReports(projectId));
     }
 }
