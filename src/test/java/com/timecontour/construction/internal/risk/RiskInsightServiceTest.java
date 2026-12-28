@@ -1,5 +1,7 @@
 package com.timecontour.construction.internal.risk;
 
+import com.timecontour.construction.internal.application.RiskInsightService;
+import com.timecontour.construction.internal.application.port.out.RiskExplanationProvider;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
