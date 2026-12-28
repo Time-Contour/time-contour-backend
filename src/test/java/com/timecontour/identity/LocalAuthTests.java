@@ -201,7 +201,7 @@ class LocalAuthTests {
             return savedUser;
         });
 
-        var response = authService.register(new AuthRequests.Register(
+        var response = authService.register(new RegistrationRequest(
                 "NEW@Example.Test", "correct-password", " Анна ", " Иванова "
         ));
         var userCaptor = ArgumentCaptor.forClass(User.class);
@@ -224,7 +224,7 @@ class LocalAuthTests {
         var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokens);
 
         assertThrows(AccountException.class, () -> authService.login(
-                new AuthRequests.Login("unknown@example.test", "wrong-password")
+                new LoginRequest("unknown@example.test", "wrong-password")
         ));
 
         verify(passwordEncoder).matches("wrong-password", "dummy-hash");
@@ -238,19 +238,19 @@ class LocalAuthTests {
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
 
         assertEquals(AccountException.Reason.EMAIL_ALREADY_USED, assertThrows(AccountException.class, () -> authService.register(
-                new AuthRequests.Register(user.getEmail(), "correct-password", "Иван", "Иванов")
+                new RegistrationRequest(user.getEmail(), "correct-password", "Иван", "Иванов")
         )).getReason());
 
         user.getCredentials().setPasswordHash(passwordEncoder.encode("correct-password"));
 
         assertEquals(AccountException.Reason.UNAUTHENTICATED, assertThrows(AccountException.class, () -> authService.login(
-                new AuthRequests.Login(user.getEmail(), "wrong-password")
+                new LoginRequest(user.getEmail(), "wrong-password")
         )).getReason());
 
         ReflectionTestUtils.setField(user, "credentials", null);
 
         assertEquals(AccountException.Reason.UNAUTHENTICATED, assertThrows(AccountException.class, () -> authService.login(
-                new AuthRequests.Login(user.getEmail(), "correct-password")
+                new LoginRequest(user.getEmail(), "correct-password")
         )).getReason());
         verify(userRepository, never()).save(any());
     }
@@ -264,13 +264,13 @@ class LocalAuthTests {
         String oldToken = tokenService.issue(user).accessToken();
 
         assertEquals(AccountException.Reason.INVALID_INPUT, assertThrows(AccountException.class, () -> authService.changePassword(
-                user.getId(), new AuthRequests.PasswordChange("wrong", "new-password-strong")
+                user.getId(), new PasswordChangeRequest("wrong", "new-password-strong")
         )).getReason());
         assertEquals(AccountException.Reason.INVALID_INPUT, assertThrows(AccountException.class, () -> authService.changeEmail(
-                user.getId(), new AuthRequests.EmailChange("new@example.test", "wrong")
+                user.getId(), new EmailChangeRequest("new@example.test", "wrong")
         )).getReason());
 
-        var response = authService.changePassword(user.getId(), new AuthRequests.PasswordChange(
+        var response = authService.changePassword(user.getId(), new PasswordChangeRequest(
                 "correct-password", "new-password-strong"
         ));
 
@@ -286,13 +286,13 @@ class LocalAuthTests {
         );
 
         assertThrows(AccountException.class, () -> authService.register(
-                new AuthRequests.Register("new@example.test", "short", "Иван", "Иванов")
+                new RegistrationRequest("new@example.test", "short", "Иван", "Иванов")
         ));
         assertThrows(AccountException.class, () -> authService.register(
-                new AuthRequests.Register("new@example.test", "я".repeat(37), "Иван", "Иванов")
+                new RegistrationRequest("new@example.test", "я".repeat(37), "Иван", "Иванов")
         ));
         assertDoesNotThrow(() -> authService.register(
-                new AuthRequests.Register("new@example.test", "я".repeat(36), "Иван", "Иванов")
+                new RegistrationRequest("new@example.test", "я".repeat(36), "Иван", "Иванов")
         ));
     }
 }
