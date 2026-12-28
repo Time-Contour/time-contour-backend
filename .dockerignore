@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+.vscode
+target
+.env
+.env.*
+!.env.example
+*deepseek*.txt
+time-contour-api-key*.txt
