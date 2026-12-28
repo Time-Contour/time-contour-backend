@@ -1,7 +1,7 @@
 package com.timecontour.construction.internal.application;
 
 import com.timecontour.construction.internal.domain.*;
-import com.timecontour.construction.internal.persistence.*;
+import com.timecontour.construction.internal.application.port.out.*;
 import com.timecontour.identity.api.DemoUserProvisioner;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
@@ -25,13 +25,13 @@ public class DemoDataSeeder implements ApplicationRunner {
     private static final String PROJECT_CODE = "ZHK-SEVERNY";
 
     private final DemoUserProvisioner userProvisioner;
-    private final ProjectRepository projectRepository;
-    private final ProjectMemberRepository projectMemberRepository;
-    private final DepartmentRepository departmentRepository;
-    private final WorkItemRepository workItemRepository;
-    private final WorkReportRepository workReportRepository;
-    private final WorkDependencyRepository workDependencyRepository;
-    private final DepartmentTaskRepository departmentTaskRepository;
+    private final ProjectStore projectRepository;
+    private final ProjectMemberStore projectMemberRepository;
+    private final DepartmentStore departmentRepository;
+    private final WorkItemStore workItemRepository;
+    private final WorkReportStore workReportRepository;
+    private final WorkDependencyStore workDependencyRepository;
+    private final DepartmentTaskStore departmentTaskRepository;
     private final Clock clock;
 
     @Override
