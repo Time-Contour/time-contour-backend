@@ -1,9 +1,9 @@
 package com.timecontour.construction.internal.application;
 
-import com.timecontour.construction.internal.persistence.DepartmentTaskRepository;
-import com.timecontour.construction.internal.persistence.ProjectMemberRepository;
-import com.timecontour.construction.internal.persistence.RiskDecisionRepository;
-import com.timecontour.construction.internal.persistence.WorkItemRepository;
+import com.timecontour.construction.internal.application.port.out.DepartmentTaskStore;
+import com.timecontour.construction.internal.application.port.out.ProjectMemberStore;
+import com.timecontour.construction.internal.application.port.out.RiskDecisionStore;
+import com.timecontour.construction.internal.application.port.out.WorkItemStore;
 import com.timecontour.identity.api.UserDeleted;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -15,10 +15,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 class UserDeletedListener {
-    private final ProjectMemberRepository projectMemberRepository;
-    private final WorkItemRepository workItemRepository;
-    private final DepartmentTaskRepository departmentTaskRepository;
-    private final RiskDecisionRepository riskDecisionRepository;
+    private final ProjectMemberStore projectMemberRepository;
+    private final WorkItemStore workItemRepository;
+    private final DepartmentTaskStore departmentTaskRepository;
+    private final RiskDecisionStore riskDecisionRepository;
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = false)
     @Transactional(propagation = Propagation.MANDATORY)
