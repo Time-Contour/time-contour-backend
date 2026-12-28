@@ -1,5 +1,6 @@
 package com.timecontour.construction.internal.application;
 
+import com.timecontour.construction.internal.domain.service.RiskCalculator;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
