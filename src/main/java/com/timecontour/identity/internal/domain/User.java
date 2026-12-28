@@ -18,7 +18,6 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -42,11 +41,9 @@ public class User {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Setter
     @Column(nullable = false)
     private String email;
 
-    @Setter
     @Column(length = 100)
     private String firstName;
 
@@ -85,6 +82,21 @@ public class User {
                 .map(UserRole::getName)
                 .map(RoleName::name)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public void changeEmail(String normalizedEmail) {
+        if (normalizedEmail == null || normalizedEmail.isBlank()) {
+            throw new IllegalArgumentException("Email не может быть пустым.");
+        }
+        this.email = normalizedEmail;
+    }
+
+    public void updateProfile(String firstName, String lastName) {
+        if (firstName == null || firstName.isBlank() || lastName == null || lastName.isBlank()) {
+            throw new IllegalArgumentException("Имя и фамилия обязательны.");
+        }
+        this.firstName = firstName.strip();
+        this.lastName = lastName.strip();
     }
 
     public void addRole(RoleName name) {
