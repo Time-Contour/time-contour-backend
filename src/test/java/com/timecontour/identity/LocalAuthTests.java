@@ -4,7 +4,7 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.timecontour.identity.internal.config.JwtConfig;
-import com.timecontour.identity.internal.dto.AuthRequests;
+import com.timecontour.identity.internal.dto.*;
 import com.timecontour.identity.internal.domain.User;
 import com.timecontour.identity.internal.domain.RoleName;
 import com.timecontour.identity.internal.persistence.UserRepository;
@@ -18,7 +18,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
@@ -56,12 +55,10 @@ class LocalAuthTests {
     private TokenService tokenService;
     private TokenService verificationService;
     private User user;
-    private ApplicationEventPublisher events;
 
     @BeforeEach
     void setup() {
         userRepository = mock(UserRepository.class);
-        events = mock(ApplicationEventPublisher.class);
         jwtConfig = new JwtConfig();
         var jwtSecretKey = jwtConfig.jwtSecretKey(TEST_SECRET);
         var clock = Clock.fixed(NOW, ZoneOffset.UTC);
@@ -197,7 +194,7 @@ class LocalAuthTests {
     @Test
     void registrationNormalizesEmailHashesPasswordAndAssignsOnlyUser() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService, events);
+        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
             User savedUser = invocation.getArgument(0);
             ReflectionTestUtils.setField(savedUser, "id", UUID.randomUUID());
@@ -224,7 +221,7 @@ class LocalAuthTests {
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         TokenService tokens = mock(TokenService.class);
         when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
-        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokens, events);
+        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokens);
 
         assertThrows(AccountException.class, () -> authService.login(
                 new AuthRequests.Login("unknown@example.test", "wrong-password")
@@ -237,7 +234,7 @@ class LocalAuthTests {
     @Test
     void duplicateEmailAndWrongPasswordsAreRejectedWithoutIssuingTokens() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService, events);
+        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
 
         assertEquals(AccountException.Reason.EMAIL_ALREADY_USED, assertThrows(AccountException.class, () -> authService.register(
@@ -261,7 +258,7 @@ class LocalAuthTests {
     @Test
     void passwordChangeKeepsExistingTokenValidAndRejectsWrongCurrentPassword() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService, events);
+        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         user.getCredentials().setPasswordHash(passwordEncoder.encode("correct-password"));
         when(userRepository.findWithCredentialsAndRolesById(user.getId())).thenReturn(Optional.of(user));
         String oldToken = tokenService.issue(user).accessToken();
