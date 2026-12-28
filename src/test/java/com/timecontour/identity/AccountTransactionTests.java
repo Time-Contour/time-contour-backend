@@ -110,7 +110,7 @@ class AccountTransactionTests {
         long roles = count("user_roles");
         failTokenIssuanceAfterFlush();
 
-        assertThrows(IllegalStateException.class, () -> authService.register(new AuthRequests.Register(
+        assertThrows(IllegalStateException.class, () -> authService.register(new RegistrationRequest(
                 UUID.randomUUID() + "@example.test", "correct-password", "Анна", "Иванова"
         )));
 
@@ -130,7 +130,7 @@ class AccountTransactionTests {
         failTokenIssuanceAfterFlush();
 
         assertThrows(IllegalStateException.class, () -> authService.changePassword(
-                user.getId(), new AuthRequests.PasswordChange("correct-password", "new-password-strong")
+                user.getId(), new PasswordChangeRequest("correct-password", "new-password-strong")
         ));
 
         assertEquals(oldHash, jdbcTemplate.queryForObject(
@@ -147,7 +147,7 @@ class AccountTransactionTests {
         when(tokenService.issue(any(User.class)))
                 .thenReturn(new AuthResponse("test-token", "Bearer", Instant.now().plusSeconds(7200)));
 
-        authService.register(new AuthRequests.Register(
+        authService.register(new RegistrationRequest(
                 " " + email.toUpperCase(Locale.ROOT) + " ", "correct-password", "Анна", "Иванова"
         ));
 
@@ -170,13 +170,13 @@ class AccountTransactionTests {
         AuthResponse response = new AuthResponse("test-token", "Bearer", Instant.now().plusSeconds(7200));
         when(tokenService.issue(any(User.class))).thenReturn(response);
 
-        authService.changeEmail(user.getId(), new AuthRequests.EmailChange(
+        authService.changeEmail(user.getId(), new EmailChangeRequest(
                 " " + newEmail.toUpperCase(Locale.ROOT) + " ", "correct-password"
         ));
 
         assertTrue(userRepository.findByEmail(oldEmail).isEmpty());
         assertEquals(user.getId(), userRepository.findByEmail(newEmail).orElseThrow().getId());
-        assertEquals(response, authService.login(new AuthRequests.Login(
+        assertEquals(response, authService.login(new LoginRequest(
                 " " + newEmail.toUpperCase(Locale.ROOT) + " ", "correct-password"
         )));
         assertTrue(committedAccountEvents.events.isEmpty());
@@ -190,7 +190,7 @@ class AccountTransactionTests {
                 .passwordHash(passwordEncoder.encode("correct-password"))
                 .build());
 
-        authService.changeEmail(user.getId(), new AuthRequests.EmailChange(
+        authService.changeEmail(user.getId(), new EmailChangeRequest(
                 email.toUpperCase(Locale.ROOT), "correct-password"
         ));
 
