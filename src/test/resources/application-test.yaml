@@ -2,3 +2,10 @@ spring:
   ai:
     model:
       chat: none
+  datasource:
+    username: sa
+    password: ""
+app:
+  jwt:
+    secret: dGltZS1jb250b3VyLXRlc3Qtc2lnbmluZy1rZXktMzItYnl0ZXM=
+    issuer: time-contour-test
