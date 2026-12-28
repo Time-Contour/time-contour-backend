@@ -1,36 +1,29 @@
 package com.timecontour.construction.internal.risk;
 
+import com.timecontour.construction.internal.application.port.out.RiskExplanationProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import tools.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+@SpringBootTest
+@ActiveProfiles("prod")
+@EnabledIfEnvironmentVariable(named = "DEEPSEEK_API_KEY", matches = ".+")
 class DeepSeekIntegrationTest {
 
+    @Autowired
+    private RiskExplanationProvider provider;
+
     @Test
-    @EnabledIfEnvironmentVariable(named = "DEEPSEEK_API_KEY", matches = ".+")
     void productionProviderReturnsSchemaValidatedJson() {
-        String apiKey = System.getenv("DEEPSEEK_API_KEY");
-        String baseUrl = System.getenv().getOrDefault("DEEPSEEK_BASE_URL", "https://api.deepseek.com");
-        String model = System.getenv().getOrDefault("DEEPSEEK_MODEL", "deepseek-flash");
-
-        DeepSeekRiskExplanationProvider provider = new DeepSeekRiskExplanationProvider(
-                new ObjectMapper(),
-                Clock.systemUTC(),
-                baseUrl,
-                apiKey,
-                model,
-                Duration.ofSeconds(35)
-        );
-
         RiskContext context = new RiskContext(
                 "TEST-001",
                 "Прокладка кабеля",
