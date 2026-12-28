@@ -1,6 +1,9 @@
 package com.timecontour.construction.internal.application;
 
 import com.timecontour.construction.internal.application.port.in.WorkUseCases;
+import com.timecontour.construction.internal.application.port.in.RiskUseCases;
+import com.timecontour.construction.internal.application.port.out.ProjectMemberStore;
+import com.timecontour.notifications.api.NotificationCommands;
 import com.timecontour.construction.internal.domain.Project;
 import com.timecontour.construction.internal.domain.WorkItem;
 import com.timecontour.construction.internal.domain.WorkReport;
@@ -30,6 +33,9 @@ public class WorkApplicationService implements WorkUseCases {
     private final ConstructionViewMapper viewMapper;
     private final ProjectMembershipPolicy membershipPolicy;
     private final AuditLogService auditLogService;
+    private final RiskUseCases riskUseCases;
+    private final ProjectMemberStore projectMemberStore;
+    private final NotificationCommands notificationCommands;
 
     public WorkApplicationService(
             WorkItemStore workItemRepository,
@@ -37,7 +43,10 @@ public class WorkApplicationService implements WorkUseCases {
             ConstructionContextLoader contextLoader,
             ConstructionViewMapper viewMapper,
             ProjectMembershipPolicy membershipPolicy,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            RiskUseCases riskUseCases,
+            ProjectMemberStore projectMemberStore,
+            NotificationCommands notificationCommands
     ) {
         this.workItemRepository = workItemRepository;
         this.workReportRepository = workReportRepository;
@@ -45,6 +54,9 @@ public class WorkApplicationService implements WorkUseCases {
         this.viewMapper = viewMapper;
         this.membershipPolicy = membershipPolicy;
         this.auditLogService = auditLogService;
+        this.riskUseCases = riskUseCases;
+        this.projectMemberStore = projectMemberStore;
+        this.notificationCommands = notificationCommands;
     }
 
     @Override
@@ -107,6 +119,8 @@ public class WorkApplicationService implements WorkUseCases {
     public ReportView addReport(UUID projectId, UUID workId, UUID actorId, WorkReportRequest request) {
         WorkItem work = contextLoader.requireWork(projectId, workId);
         membershipPolicy.assertAssignedOrSupervisor(projectId, actorId, work.getBrigadierUserId());
+        boolean wasAtRisk = riskUseCases.listRisks(projectId).stream()
+                .anyMatch(item -> item.id().equals(workId));
 
         WorkReport report = WorkReport.builder()
                 .workItem(work)
@@ -130,6 +144,16 @@ public class WorkApplicationService implements WorkUseCases {
                 "CREATED",
                 "Сменный отчёт по работе " + work.getCode()
         );
+
+        boolean isAtRisk = riskUseCases.listRisks(projectId).stream()
+                .anyMatch(item -> item.id().equals(workId));
+        if (!wasAtRisk && isAtRisk) {
+            String message = "Обнаружен новый риск по работе «" + work.getCode() + " — " + work.getTitle() + "». Проверьте причины и прогноз.";
+            projectMemberStore.findByProjectId(projectId).stream()
+                    .map(member -> member.getUserId())
+                    .filter(memberId -> !memberId.equals(actorId))
+                    .forEach(memberId -> notificationCommands.notifyUser(memberId, message, "error"));
+        }
 
         return viewMapper.toReportView(report);
     }
