@@ -2,6 +2,8 @@ server:
   port: 8080
 
 spring:
+  profiles:
+    default: local
   application:
     name: timecontour
   threads:
@@ -17,7 +19,7 @@ spring:
       minimum-idle: 5
       connection-timeout: 5000
   jpa:
-    show-sql: true
+    show-sql: false
     open-in-view: false
     hibernate:
       ddl-auto: validate
@@ -33,7 +35,7 @@ app:
   cors:
     allowed-origins: ${FRONTEND_ORIGINS:http://localhost:5173}
   jwt:
-    # Development fallback only. Docker requires JWT_SECRET explicitly in .env.
+    # Development fallback only. Production must provide a strong JWT_SECRET.
     secret: ${JWT_SECRET:dGltZS1jb250b3VyLWxvY2FsLWRldmVsb3BtZW50LXNpZ25pbmcta2V5LW9ubHk=}
     issuer: ${JWT_ISSUER:time-contour-local}
 
