@@ -19,6 +19,6 @@ public interface DepartmentTaskRepository extends JpaRepository<DepartmentTask, 
     Optional<DepartmentTask> findByIdAndProjectId(UUID id, UUID projectId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update DepartmentTask task set task.assigneeUserId = null where task.assigneeUserId = :userId")
+    @Query("update DepartmentTask task set task.assigneeUserId = null, task.version = task.version + 1 where task.assigneeUserId = :userId")
     int clearAssignees(@Param("userId") UUID userId);
 }
