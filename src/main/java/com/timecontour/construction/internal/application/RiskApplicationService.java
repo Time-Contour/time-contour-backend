@@ -14,6 +14,7 @@ import com.timecontour.construction.internal.risk.RiskContext;
 import com.timecontour.construction.internal.risk.RiskInsight;
 import com.timecontour.construction.internal.application.port.out.RiskDecisionStore;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -57,6 +58,7 @@ public class RiskApplicationService implements RiskUseCases {
     }
 
     @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public RiskAnalysisView analyzeRisk(UUID projectId, UUID workId) {
         ConstructionContext context = contextLoader.load(projectId);
         WorkItem work = context.works().stream()
