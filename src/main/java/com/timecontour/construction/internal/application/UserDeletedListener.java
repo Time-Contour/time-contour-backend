@@ -20,8 +20,8 @@ class UserDeletedListener {
     private final DepartmentTaskRepository departmentTaskRepository;
     private final RiskDecisionRepository riskDecisionRepository;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = false)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = false)
+    @Transactional(propagation = Propagation.MANDATORY)
     public void onUserDeleted(UserDeleted event) {
         projectMemberRepository.deleteAllByUserId(event.userId());
         workItemRepository.clearResponsibleAssignments(event.userId());
