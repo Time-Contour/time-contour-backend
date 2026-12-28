@@ -65,6 +65,17 @@ AI получает обезличенный JSON-контекст: код и н
 
 Не кладите ключ в репозиторий и не добавляйте его в Docker image. Файл с ключом, лежащий рядом с проектом, автоматически не читается — Compose передаёт только переменные окружения.
 
+Реальный smoke-test провайдера можно запустить локально из PowerShell в папке backend:
+
+~~~powershell
+$env:DEEPSEEK_API_KEY = (Get-Content '..\time-contour-api-key-deepseek-flush.txt' -Raw).Trim()
+$env:DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
+$env:DEEPSEEK_MODEL = 'deepseek-flash'
+.\mvnw.cmd -Dtest=DeepSeekIntegrationTest test
+~~~
+
+Тест отправляет обезличенный тестовый JSON в DeepSeek и проверяет, что ответ соответствует JSON Schema. Для запуска через GitHub Actions добавьте ключ в Repository Settings → Secrets and variables → Actions → New repository secret с именем DEEPSEEK_API_KEY и вручную запустите Backend CI (workflow_dispatch). Без ключа smoke-test пропускается.
+
 ## Запуск локально
 
 ~~~bash
