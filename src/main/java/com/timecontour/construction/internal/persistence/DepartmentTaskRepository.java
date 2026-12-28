@@ -3,6 +3,9 @@ package com.timecontour.construction.internal.persistence;
 import com.timecontour.construction.internal.domain.DepartmentTask;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -14,4 +17,8 @@ public interface DepartmentTaskRepository extends JpaRepository<DepartmentTask, 
 
     @EntityGraph(attributePaths = {"department", "workItems"})
     Optional<DepartmentTask> findByIdAndProjectId(UUID id, UUID projectId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update DepartmentTask task set task.assigneeUserId = null where task.assigneeUserId = :userId")
+    int clearAssignees(@Param("userId") UUID userId);
 }
