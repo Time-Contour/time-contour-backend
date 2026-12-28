@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.infrastructure.ai.deepseek;
 
-import tools.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record DeepSeekRecommendedAction(
