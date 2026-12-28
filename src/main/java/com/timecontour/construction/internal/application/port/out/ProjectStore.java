@@ -11,5 +11,5 @@ public interface ProjectStore {
 
     Optional<Project> findByCode(String code);
 
-    Project save(Project project);
+    <S extends Project> S save(S project);
 }
