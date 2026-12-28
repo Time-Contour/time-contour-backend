@@ -49,6 +49,7 @@ public class DepartmentTaskApplicationService implements DepartmentTaskUseCases 
         this.auditLogService = auditLogService;
     }
 
+    @Override
     public List<DepartmentTaskView> listDepartmentTasks(UUID projectId) {
         return contextLoader.load(projectId).tasks().stream()
                 .map(viewMapper::toDepartmentTaskView)
@@ -56,6 +57,7 @@ public class DepartmentTaskApplicationService implements DepartmentTaskUseCases 
     }
 
     @Transactional
+    @Override
     public DepartmentTaskView createDepartmentTask(
             UUID projectId,
             UUID actorId,
@@ -93,6 +95,7 @@ public class DepartmentTaskApplicationService implements DepartmentTaskUseCases 
     }
 
     @Transactional
+    @Override
     public DepartmentTaskView updateDepartmentTask(
             UUID projectId,
             UUID taskId,
