@@ -50,6 +50,7 @@ public class RiskApplicationService implements RiskUseCases {
         this.riskInsightService = riskInsightService;
     }
 
+    @Override
     public List<WorkView> listRisks(UUID projectId) {
         return viewMapper.toWorkViews(contextLoader.load(projectId)).stream()
                 .filter(work -> work.riskLevel() != RiskLevel.LOW)
@@ -57,6 +58,7 @@ public class RiskApplicationService implements RiskUseCases {
                 .toList();
     }
 
+    @Override
     public RiskAnalysisView analyzeRisk(UUID projectId, UUID workId) {
         ConstructionContext context = contextLoader.load(projectId);
         WorkItem work = context.works().stream()
@@ -115,6 +117,7 @@ public class RiskApplicationService implements RiskUseCases {
     }
 
     @Transactional
+    @Override
     public RiskDecisionView createRiskDecision(
             UUID projectId,
             UUID workId,
