@@ -1,6 +1,47 @@
+server:
+  port: ${SERVER_PORT}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: timecontour
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX}
+      minimum-idle: ${DB_POOL_MIN}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS}
+  jpa:
+    show-sql: false
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  cloud.openfeign.client.config.deepseek:
+    connectTimeout: ${AI_CONNECT_TIMEOUT_MS}
+    readTimeout: ${AI_READ_TIMEOUT_MS}
+    loggerLevel: none
+
 app:
-  ai:
-    deepseek:
-      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
-      api-key: ${DEEPSEEK_API_KEY:}
-      model: ${DEEPSEEK_MODEL:deepseek-flash}
+  ai.deepseek:
+    base-url: ${DEEPSEEK_BASE_URL}
+    api-key: ${DEEPSEEK_API_KEY}
+    model: ${DEEPSEEK_MODEL}
+  cors.allowed-origins: ${FRONTEND_ORIGINS}
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER}
+
+logging:
+  level:
+    com.timecontour: ${APP_LOG_LEVEL}
