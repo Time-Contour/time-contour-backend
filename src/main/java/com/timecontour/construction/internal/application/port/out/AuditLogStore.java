@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public interface AuditLogStore {
 
-    AuditLog save(AuditLog auditLog);
+    <S extends AuditLog> S save(S auditLog);
 
     List<AuditLog> findTop100ByProjectIdOrderByCreatedAtDesc(UUID projectId);
 }
