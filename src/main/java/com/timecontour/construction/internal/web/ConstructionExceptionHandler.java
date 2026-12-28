@@ -4,6 +4,7 @@ import com.timecontour.construction.internal.application.ConstructionConflictExc
 import com.timecontour.construction.internal.application.ConstructionForbiddenException;
 import com.timecontour.construction.internal.application.ConstructionNotFoundException;
 import com.timecontour.construction.internal.application.ConstructionValidationException;
+import com.timecontour.construction.internal.domain.ConstructionRuleViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -28,6 +29,11 @@ public class ConstructionExceptionHandler {
     @ExceptionHandler(ConstructionValidationException.class)
     public ResponseEntity<ProblemDetail> handleValidation(ConstructionValidationException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    @ExceptionHandler(ConstructionRuleViolationException.class)
+    public ResponseEntity<ProblemDetail> handleDomainRuleViolation(ConstructionRuleViolationException exception) {
+        return problem(HttpStatus.CONFLICT, exception.getMessage());
     }
 
     @ExceptionHandler({
