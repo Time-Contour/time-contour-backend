@@ -195,7 +195,7 @@ class LocalAuthTests {
     void registrationNormalizesEmailHashesPasswordAndAssignsOnlyUser() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
         var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
             User savedUser = invocation.getArgument(0);
             ReflectionTestUtils.setField(savedUser, "id", UUID.randomUUID());
             return savedUser;
@@ -205,7 +205,7 @@ class LocalAuthTests {
                 "NEW@Example.Test", "correct-password", " Анна ", " Иванова "
         ));
         var userCaptor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(userCaptor.capture());
+        verify(userRepository).saveAndFlush(userCaptor.capture());
         User savedUser = userCaptor.getValue();
 
         assertEquals("new@example.test", savedUser.getEmail());
