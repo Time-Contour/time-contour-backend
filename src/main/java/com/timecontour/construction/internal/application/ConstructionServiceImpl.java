@@ -432,8 +432,7 @@ public class ConstructionServiceImpl implements ConstructionService {
         if (actorId != null && actorId.equals(assignedUserId)) {
             return;
         }
-        ProjectRole role = projectMemberRepository.findByProjectIdAndUserId(projectId, actorId)
-                .map(ProjectMember::getRole)
+        ProjectRole role = projectMemberRepository.findRoleByProjectIdAndUserId(projectId, actorId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         if (role != ProjectRole.PROJECT_MANAGER && role != ProjectRole.FOREMAN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Нет доступа к назначенной работе.");
