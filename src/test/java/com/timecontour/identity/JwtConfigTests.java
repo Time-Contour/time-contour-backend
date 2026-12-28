@@ -63,7 +63,7 @@ class JwtConfigTests {
         SpringApplication application = new SpringApplication(JwtConfig.class);
         application.setEnvironment(environment);
         application.setDefaultProperties(Map.of(
-                "spring.config.location", configDirectory.resolve("application.yaml").toUri().toString(),
+                "spring.config.location", configDirectory.resolve("application-local.yaml").toUri().toString(),
                 "spring.main.web-application-type", "none",
                 "spring.main.banner-mode", "off"
         ));
