@@ -8,7 +8,9 @@ import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:construction-schema;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE ALIAS IF NOT EXISTS GEN_RANDOM_UUID FOR 'java.util.UUID.randomUUID'"
+})
 @ActiveProfiles("test")
 class ConstructionSchemaTests {
     @Autowired
