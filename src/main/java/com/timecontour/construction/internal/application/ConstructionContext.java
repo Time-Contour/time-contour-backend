@@ -1,6 +1,7 @@
 package com.timecontour.construction.internal.application;
 
 import com.timecontour.construction.internal.domain.DepartmentTask;
+import com.timecontour.construction.internal.domain.Forecast;
 import com.timecontour.construction.internal.domain.Project;
 import com.timecontour.construction.internal.domain.WorkDependency;
 import com.timecontour.construction.internal.domain.WorkItem;
