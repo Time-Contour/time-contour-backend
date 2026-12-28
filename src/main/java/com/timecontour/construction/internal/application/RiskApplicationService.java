@@ -12,13 +12,11 @@ import com.timecontour.construction.internal.dto.RiskDecisionView;
 import com.timecontour.construction.internal.dto.WorkView;
 import com.timecontour.construction.internal.risk.RiskContext;
 import com.timecontour.construction.internal.risk.RiskInsight;
-import com.timecontour.construction.internal.application.RiskInsightService;
 import com.timecontour.construction.internal.application.port.out.RiskDecisionStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
