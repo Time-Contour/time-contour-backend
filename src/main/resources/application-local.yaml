@@ -2,6 +2,15 @@ server:
   port: 8080
 
 spring:
+  ai:
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY:local-development-key}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      chat:
+        model: ${DEEPSEEK_MODEL:deepseek-flash}
+        temperature: 0.3
+    retry:
+      max-attempts: 2
   application:
     name: timecontour
   threads:
