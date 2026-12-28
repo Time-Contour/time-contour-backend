@@ -22,4 +22,6 @@ public interface ProjectMemberStore {
     int deleteAllByUserId(UUID userId);
 
     <S extends ProjectMember> S save(S member);
+
+    <S extends ProjectMember> S saveAndFlush(S member);
 }
