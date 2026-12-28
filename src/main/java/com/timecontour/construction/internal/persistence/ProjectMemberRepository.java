@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
-    @EntityGraph(attributePaths = "project")
+    @EntityGraph(attributePaths = {"project", "department"})
     List<ProjectMember> findByUserIdOrderByProject_NameAsc(UUID userId);
 
     @EntityGraph(attributePaths = "project")
