@@ -282,7 +282,7 @@ class LocalAuthTests {
     @Test
     void passwordLimitIsUtf8BytesNotOnlyCharacters() {
         var authService = new AuthServiceImpl(
-                userRepository, new BCryptPasswordEncoder(4), mock(TokenService.class), events
+                userRepository, new BCryptPasswordEncoder(4), mock(TokenService.class)
         );
 
         assertThrows(AccountException.class, () -> authService.register(
