@@ -9,5 +9,5 @@ public interface WorkDependencyStore {
 
     List<WorkDependency> findByProjectId(UUID projectId);
 
-    WorkDependency save(WorkDependency dependency);
+    <S extends WorkDependency> S save(S dependency);
 }
