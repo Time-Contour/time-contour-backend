@@ -1,6 +1,7 @@
 package com.timecontour.construction.internal.application;
 
 import com.timecontour.construction.internal.domain.Project;
+import com.timecontour.construction.internal.domain.service.RiskCalculator;
 import com.timecontour.construction.internal.domain.WorkItem;
 import com.timecontour.construction.internal.domain.WorkReport;
 import com.timecontour.construction.internal.application.port.out.DepartmentTaskStore;
