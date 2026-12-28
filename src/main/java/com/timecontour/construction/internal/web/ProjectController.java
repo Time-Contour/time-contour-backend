@@ -1,10 +1,10 @@
 package com.timecontour.construction.internal.web;
 
 import com.timecontour.construction.internal.application.ConstructionService;
-import com.timecontour.construction.internal.dto.ConstructionDtos.DepartmentView;
-import com.timecontour.construction.internal.dto.ConstructionDtos.OverviewView;
-import com.timecontour.construction.internal.dto.ConstructionDtos.ProjectView;
-import com.timecontour.construction.internal.dto.ConstructionDtos.ReportsView;
+import com.timecontour.construction.internal.dto.DepartmentView;
+import com.timecontour.construction.internal.dto.OverviewView;
+import com.timecontour.construction.internal.dto.ProjectView;
+import com.timecontour.construction.internal.dto.ReportsView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
