@@ -10,6 +10,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -86,6 +87,10 @@ public class DepartmentTask {
         if (workItems != null) {
             this.workItems.addAll(workItems);
         }
+    }
+
+    public Set<WorkItem> getWorkItems() {
+        return Collections.unmodifiableSet(workItems);
     }
 
     public void updateStatus(DepartmentTaskStatus newStatus, LocalDate expectedReadyDate, String blockerReason) {
