@@ -3,12 +3,14 @@ package com.timecontour.assistant.internal.application;
 import com.timecontour.assistant.api.AssistantChatRequest;
 import com.timecontour.assistant.api.ChatTurn;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Service
+@ConditionalOnBean(ChatClient.Builder.class)
 public class AssistantChatService {
     private static final String SYSTEM_PROMPT = """
             Ты — AI-ассистент системы «Контур сроков», предназначенной для управления строительным проектом.
