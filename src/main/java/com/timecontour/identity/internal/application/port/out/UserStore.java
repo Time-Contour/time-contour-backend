@@ -13,9 +13,9 @@ public interface UserStore {
 
     Optional<User> findWithCredentialsAndRolesById(UUID userId);
 
-    User save(User user);
+    <S extends User> S save(S user);
 
-    User saveAndFlush(User user);
+    <S extends User> S saveAndFlush(S user);
 
     void delete(User user);
 }
