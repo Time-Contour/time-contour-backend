@@ -1,5 +1,6 @@
 package com.timecontour.construction.internal.application;
 
+import com.timecontour.construction.internal.application.port.in.ProjectQueries;
 import com.timecontour.construction.internal.domain.DepartmentTaskStatus;
 import com.timecontour.construction.internal.domain.ProjectMember;
 import com.timecontour.construction.internal.domain.RiskLevel;
@@ -26,7 +27,7 @@ import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
-public class ProjectQueryService {
+public class ProjectQueryService implements ProjectQueries {
 
     private final ProjectMemberStore projectMemberRepository;
     private final DepartmentStore departmentRepository;
