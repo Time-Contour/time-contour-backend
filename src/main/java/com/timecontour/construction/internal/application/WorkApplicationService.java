@@ -9,8 +9,8 @@ import com.timecontour.construction.internal.dto.WorkCreateRequest;
 import com.timecontour.construction.internal.dto.WorkDetailView;
 import com.timecontour.construction.internal.dto.WorkReportRequest;
 import com.timecontour.construction.internal.dto.WorkView;
-import com.timecontour.construction.internal.persistence.WorkItemRepository;
-import com.timecontour.construction.internal.persistence.WorkReportRepository;
+import com.timecontour.construction.internal.application.port.out.WorkItemStore;
+import com.timecontour.construction.internal.application.port.out.WorkReportStore;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,16 +23,16 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class WorkApplicationService {
 
-    private final WorkItemRepository workItemRepository;
-    private final WorkReportRepository workReportRepository;
+    private final WorkItemStore workItemRepository;
+    private final WorkReportStore workReportRepository;
     private final ConstructionContextLoader contextLoader;
     private final ConstructionViewMapper viewMapper;
     private final ProjectMembershipPolicy membershipPolicy;
     private final AuditLogService auditLogService;
 
     public WorkApplicationService(
-            WorkItemRepository workItemRepository,
-            WorkReportRepository workReportRepository,
+            WorkItemStore workItemRepository,
+            WorkReportStore workReportRepository,
             ConstructionContextLoader contextLoader,
             ConstructionViewMapper viewMapper,
             ProjectMembershipPolicy membershipPolicy,
