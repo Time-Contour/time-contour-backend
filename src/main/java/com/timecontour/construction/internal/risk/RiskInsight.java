@@ -10,4 +10,9 @@ public record RiskInsight(
         String source,
         Instant analyzedAt
 ) {
+
+    public RiskInsight {
+        causes = List.copyOf(causes);
+        recommendedActions = List.copyOf(recommendedActions);
+    }
 }
