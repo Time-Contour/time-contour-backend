@@ -5,7 +5,6 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -16,7 +15,6 @@ import java.util.Set;
 import java.util.UUID;
 
 @Getter
-@Setter
 @Entity
 @Table(name = "department_tasks")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -88,5 +86,18 @@ public class DepartmentTask {
         if (workItems != null) {
             this.workItems.addAll(workItems);
         }
+    }
+
+    public void updateStatus(DepartmentTaskStatus newStatus, LocalDate expectedReadyDate, String blockerReason) {
+        if (newStatus == null) {
+            throw new ConstructionRuleViolationException("Статус задачи обязателен.");
+        }
+        if (newStatus == DepartmentTaskStatus.BLOCKED
+                && (blockerReason == null || blockerReason.isBlank())) {
+            throw new ConstructionRuleViolationException("Для заблокированной задачи укажите причину.");
+        }
+        this.status = newStatus;
+        this.expectedReadyDate = expectedReadyDate;
+        this.blockerReason = newStatus == DepartmentTaskStatus.BLOCKED ? blockerReason.strip() : null;
     }
 }
