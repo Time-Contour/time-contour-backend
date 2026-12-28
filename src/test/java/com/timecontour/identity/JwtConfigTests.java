@@ -1,14 +1,12 @@
 package com.timecontour.identity;
 
 import com.timecontour.identity.internal.config.JwtConfig;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.SpringApplication;
 import org.springframework.core.env.StandardEnvironment;
 
 import javax.crypto.SecretKey;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
@@ -25,17 +23,6 @@ class JwtConfigTests {
     @TempDir
     private Path configDirectory;
 
-    @BeforeEach
-    void prepareConfig() throws IOException {
-        try (var config = getClass().getResourceAsStream("/application-local.yaml")) {
-            String yaml = new String(config.readAllBytes(), StandardCharsets.UTF_8);
-            yaml = yaml.replace("${JWT_SECRET:dGltZS1jb250b3VyLWxvY2FsLWRldmVsb3BtZW50LXNpZ25pbmcta2V5LW9ubHk=}",
-                    "dGltZS1jb250b3VyLWxvY2FsLWRldmVsb3BtZW50LXNpZ25pbmcta2V5LW9ubHk=");
-            yaml = yaml.replace("${JWT_ISSUER:time-contour-local}", "time-contour-local");
-            Files.writeString(configDirectory.resolve("application-local.yaml"), yaml, StandardCharsets.UTF_8);
-        }
-    }
-
     @Test
     void localStartupUsesFallbackWithoutAdditionalEnvFiles() {
         try (var applicationContext = application().run()) {
@@ -49,8 +36,8 @@ class JwtConfigTests {
     void injectedDockerValuesOverrideDevelopmentFallback() {
         String dockerSecret = Base64.getEncoder().encodeToString(new byte[32]);
         try (var applicationContext = application().run(
-                "--JWT_SECRET=" + dockerSecret,
-                "--JWT_ISSUER=time-contour"
+                "--app.jwt.secret=" + dockerSecret,
+                "--app.jwt.issuer=time-contour"
         )) {
             assertArrayEquals(
                     Base64.getDecoder().decode(dockerSecret),
@@ -68,7 +55,8 @@ class JwtConfigTests {
         SpringApplication application = new SpringApplication(JwtConfig.class);
         application.setEnvironment(environment);
         application.setDefaultProperties(Map.of(
-                "spring.config.location", configDirectory.resolve("application-local.yaml").toUri().toString(),
+                "app.jwt.secret", "dGltZS1jb250b3VyLWxvY2FsLWRldmVsb3BtZW50LXNpZ25pbmcta2V5LW9ubHk=",
+                "app.jwt.issuer", "time-contour-local",
                 "spring.main.web-application-type", "none",
                 "spring.main.banner-mode", "off"
         ));
