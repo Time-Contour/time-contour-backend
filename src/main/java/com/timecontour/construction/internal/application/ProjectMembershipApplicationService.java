@@ -9,6 +9,7 @@ import com.timecontour.construction.internal.domain.ProjectMember;
 import com.timecontour.construction.internal.domain.ProjectRole;
 import com.timecontour.construction.internal.dto.ProjectMemberCreateRequest;
 import com.timecontour.notifications.api.NotificationCommands;
+import com.timecontour.identity.api.UserDirectory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,22 +23,28 @@ public class ProjectMembershipApplicationService {
     private final DepartmentStore departmentStore;
     private final AuditLogService auditLogService;
     private final NotificationCommands notificationCommands;
+    private final UserDirectory userDirectory;
 
     public ProjectMembershipApplicationService(ProjectStore projectStore,
                                                 ProjectMemberStore projectMemberStore,
                                                 DepartmentStore departmentStore,
                                                 AuditLogService auditLogService,
-                                                NotificationCommands notificationCommands) {
+                                                NotificationCommands notificationCommands,
+                                                UserDirectory userDirectory) {
         this.projectStore = projectStore;
         this.projectMemberStore = projectMemberStore;
         this.departmentStore = departmentStore;
         this.auditLogService = auditLogService;
         this.notificationCommands = notificationCommands;
+        this.userDirectory = userDirectory;
     }
 
     public void addMember(UUID projectId, UUID actorId, ProjectMemberCreateRequest request) {
         Project project = projectStore.findById(projectId)
                 .orElseThrow(() -> new ConstructionNotFoundException("Проект не найден."));
+        if (!userDirectory.exists(request.userId())) {
+            throw new ConstructionValidationException("Пользователь не найден.");
+        }
         if (projectMemberStore.existsByProjectIdAndUserId(projectId, request.userId())) {
             throw new ConstructionConflictException("Пользователь уже состоит в проекте.");
         }
