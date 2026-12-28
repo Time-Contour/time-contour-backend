@@ -25,4 +25,4 @@ jobs:
           java-version: "25"
           cache: maven
       - name: Verify
-        run: ./mvnw -B clean verify
+        run: bash ./mvnw -B clean verify
