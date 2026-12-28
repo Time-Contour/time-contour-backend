@@ -29,14 +29,15 @@ public class ProjectMember {
     @Column(nullable = false, length = 32)
     private ProjectRole role;
 
-    @Column(name = "department_id")
-    private UUID departmentId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id")
+    private Department department;
 
     @Builder
-    private ProjectMember(Project project, UUID userId, ProjectRole role, UUID departmentId) {
+    private ProjectMember(Project project, UUID userId, ProjectRole role, Department department) {
         this.project = project;
         this.userId = userId;
         this.role = role;
-        this.departmentId = departmentId;
+        this.department = department;
     }
 }
