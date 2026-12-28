@@ -9,9 +9,9 @@ public interface RiskDecisionStore {
 
     List<RiskDecision> findByProjectIdOrderByCreatedAtDesc(UUID projectId);
 
-    RiskDecision save(RiskDecision decision);
+    <S extends RiskDecision> S save(S decision);
 
-    RiskDecision saveAndFlush(RiskDecision decision);
+    <S extends RiskDecision> S saveAndFlush(S decision);
 
     int clearResponsibleAssignments(UUID userId);
 }
