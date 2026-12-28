@@ -29,8 +29,8 @@ public class ProjectAccess {
         if (userId == null) {
             return false;
         }
-        return memberRepository.findByProjectIdAndUserId(projectId, userId)
-                .map(member -> Arrays.stream(roles).anyMatch(role -> member.getRole().name().equals(role)))
+        return memberRepository.findRoleByProjectIdAndUserId(projectId, userId)
+                .map(role -> Arrays.stream(roles).anyMatch(roleName -> role.name().equals(roleName)))
                 .orElse(false);
     }
 
