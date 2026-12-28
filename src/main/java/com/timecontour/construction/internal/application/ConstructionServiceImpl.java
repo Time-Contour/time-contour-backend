@@ -451,8 +451,8 @@ public class ConstructionServiceImpl implements ConstructionService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Нет доступа к задаче отдела.");
         }
         if (member.getRole() == ProjectRole.DEPARTMENT_HEAD
-                && member.getDepartmentId() != null
-                && !member.getDepartmentId().equals(task.getDepartment().getId())) {
+                && member.getDepartment() != null
+                && !member.getDepartment().getId().equals(task.getDepartment().getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Задача относится к другому отделу.");
         }
     }
