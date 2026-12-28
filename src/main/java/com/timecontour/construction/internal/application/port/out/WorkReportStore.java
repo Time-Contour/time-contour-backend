@@ -12,5 +12,5 @@ public interface WorkReportStore {
 
     List<WorkReport> findByWorkItemIdOrderByReportDateAsc(UUID workItemId);
 
-    WorkReport save(WorkReport report);
+    <S extends WorkReport> S save(S report);
 }
