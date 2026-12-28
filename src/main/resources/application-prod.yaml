@@ -3,6 +3,15 @@ server:
   forward-headers-strategy: framework
 
 spring:
+  ai:
+    deepseek:
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: ${DEEPSEEK_BASE_URL}
+      chat:
+        model: ${DEEPSEEK_MODEL}
+        temperature: ${DEEPSEEK_TEMPERATURE}
+    retry:
+      max-attempts: ${AI_RETRY_MAX_ATTEMPTS}
   application:
     name: timecontour
   threads:
