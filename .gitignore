@@ -35,3 +35,5 @@ build/
 .env
 .env.*
 !.env.example
+*deepseek*.txt
+time-contour-api-key*.txt
