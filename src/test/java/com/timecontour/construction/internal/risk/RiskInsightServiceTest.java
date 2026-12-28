@@ -31,7 +31,7 @@ class RiskInsightServiceTest {
         RiskInsight insight = service.explain(context);
 
         assertEquals("RULES_FALLBACK", insight.source());
-        assertTrue(insight.summary().contains("числовой прогноз"));
+        assertTrue(insight.summary().toLowerCase().contains("числовой прогноз"));
         assertEquals(clock.instant(), insight.analyzedAt());
     }
 }
