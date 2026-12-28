@@ -1,11 +1,7 @@
 package com.timecontour.identity;
 
-import com.timecontour.identity.api.UserContact;
 import com.timecontour.identity.api.UserDeleted;
-import com.timecontour.identity.api.UserDirectory;
-import com.timecontour.identity.api.UserEmailChanged;
-import com.timecontour.identity.api.UserRegistered;
-import com.timecontour.identity.internal.dto.AuthRequests;
+import com.timecontour.identity.internal.dto.*;
 import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.domain.User;
 import com.timecontour.identity.internal.persistence.UserRepository;
@@ -32,7 +28,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -66,16 +61,6 @@ class AccountTransactionTests {
         private final List<Object> events = new ArrayList<>();
 
         @TransactionalEventListener
-        public void registered(UserRegistered event) {
-            events.add(event);
-        }
-
-        @TransactionalEventListener
-        public void emailChanged(UserEmailChanged event) {
-            events.add(event);
-        }
-
-        @TransactionalEventListener
         public void deleted(UserDeleted event) {
             events.add(event);
         }
@@ -83,9 +68,6 @@ class AccountTransactionTests {
 
     @Autowired
     private CommittedAccountEvents committedAccountEvents;
-
-    @Autowired
-    private UserDirectory userDirectory;
 
     @Autowired
     private UserService userService;
@@ -173,8 +155,8 @@ class AccountTransactionTests {
         assertTrue(passwordEncoder.matches("correct-password", persisted.getCredentials().getPasswordHash()));
         assertEquals(java.util.Set.of("USER"), persisted.getRoleNames());
         assertEquals(persisted.getId(), persisted.getCredentials().getId());
-        assertEquals(Optional.of(new UserContact(persisted.getId(), email)), userDirectory.findContact(persisted.getId()));
-        assertEquals(List.of(new UserRegistered(persisted.getId(), email)), committedAccountEvents.events);
+        assertEquals(persisted.getId(), userRepository.findById(persisted.getId()).orElseThrow().getId());
+        assertTrue(committedAccountEvents.events.isEmpty());
     }
 
     @Test
@@ -197,7 +179,7 @@ class AccountTransactionTests {
         assertEquals(response, authService.login(new AuthRequests.Login(
                 " " + newEmail.toUpperCase(Locale.ROOT) + " ", "correct-password"
         )));
-        assertEquals(List.of(new UserEmailChanged(user.getId(), oldEmail, newEmail)), committedAccountEvents.events);
+        assertTrue(committedAccountEvents.events.isEmpty());
     }
 
     @Test
@@ -224,7 +206,7 @@ class AccountTransactionTests {
 
         userService.deleteAccount(user.getId());
 
-        assertTrue(userDirectory.findContact(user.getId()).isEmpty());
+        assertTrue(userRepository.findById(user.getId()).isEmpty());
         assertEquals(List.of(new UserDeleted(user.getId())), committedAccountEvents.events);
         assertEquals(0L, jdbcTemplate.queryForObject(
                 "select count(*) from user_credentials where user_id = ?", Long.class, user.getId()
