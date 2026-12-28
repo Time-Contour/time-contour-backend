@@ -26,6 +26,7 @@ services:
       timeout: 5s
       retries: 10
     networks: [timecontour-network]
+
   backend:
     build:
       context: .
@@ -34,7 +35,7 @@ services:
     container_name: timecontour-backend
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: docker
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-timecontour}
@@ -43,14 +44,19 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dGltZS1jb250b3VyLWxvY2FsLWRldmVsb3BtZW50LXNpZ25pbmcta2V5LW9ubHk=}
       JWT_ISSUER: ${JWT_ISSUER:-time-contour}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:5173}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
     networks: [timecontour-network]
+
 volumes:
   postgres-data:
+
 networks:
   timecontour-network:
     driver: bridge
