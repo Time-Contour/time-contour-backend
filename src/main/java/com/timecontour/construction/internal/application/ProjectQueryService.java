@@ -47,12 +47,14 @@ public class ProjectQueryService implements ProjectQueries {
         this.viewMapper = viewMapper;
     }
 
+    @Override
     public List<ProjectView> listProjects(UUID userId) {
         return projectMemberRepository.findByUserIdOrderByProject_NameAsc(userId).stream()
                 .map(this::toProjectView)
                 .toList();
     }
 
+    @Override
     public OverviewView getOverview(UUID projectId) {
         ConstructionContext context = contextLoader.load(projectId);
         List<WorkView> workViews = viewMapper.toWorkViews(context);
@@ -97,6 +99,7 @@ public class ProjectQueryService implements ProjectQueries {
         );
     }
 
+    @Override
     public List<DepartmentView> listDepartments(UUID projectId) {
         contextLoader.requireProject(projectId);
         return departmentRepository.findByProjectIdOrderByNameAsc(projectId).stream()
@@ -104,6 +107,7 @@ public class ProjectQueryService implements ProjectQueries {
                 .toList();
     }
 
+    @Override
     public ReportsView getReports(UUID projectId) {
         ConstructionContext context = contextLoader.load(projectId);
         BigDecimal completedVolume = context.reports().stream()
