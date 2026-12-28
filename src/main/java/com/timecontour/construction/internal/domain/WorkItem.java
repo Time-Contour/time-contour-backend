@@ -5,7 +5,6 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -15,7 +14,6 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Getter
-@Setter
 @Entity
 @Table(name = "work_items", uniqueConstraints = @UniqueConstraint(
         name = "work_items_project_code_uq", columnNames = {"project_id", "code"}))
@@ -102,5 +100,47 @@ public class WorkItem {
         this.responsibleUserId = responsibleUserId;
         this.brigadierUserId = brigadierUserId;
         this.crewName = crewName;
+    }
+
+    public void recordProgress(BigDecimal additionalVolume) {
+        if (additionalVolume == null || additionalVolume.signum() <= 0) {
+            throw new ConstructionRuleViolationException("Объём сменного отчёта должен быть больше нуля.");
+        }
+        if (status == WorkStatus.ON_REVIEW || status == WorkStatus.ACCEPTED) {
+            throw new ConstructionRuleViolationException("Нельзя менять объём работы после передачи на приёмку.");
+        }
+
+        BigDecimal updatedVolume = completedVolume.add(additionalVolume);
+        if (updatedVolume.compareTo(plannedVolume) > 0) {
+            throw new ConstructionRuleViolationException("Фактический объём не может превышать плановый.");
+        }
+        completedVolume = updatedVolume;
+        status = WorkStatus.IN_PROGRESS;
+    }
+
+    public void submitForReview() {
+        if (status == WorkStatus.ACCEPTED || status == WorkStatus.ON_REVIEW) {
+            throw new ConstructionRuleViolationException("Работа уже передана на приёмку или принята.");
+        }
+        if (completedVolume.compareTo(plannedVolume) < 0) {
+            throw new ConstructionRuleViolationException("Нельзя передать на приёмку незавершённый объём.");
+        }
+        status = WorkStatus.ON_REVIEW;
+    }
+
+    public void accept() {
+        if (status != WorkStatus.ON_REVIEW) {
+            throw new ConstructionRuleViolationException("Работа не находится на приёмке.");
+        }
+        status = WorkStatus.ACCEPTED;
+        reviewComment = null;
+    }
+
+    public void returnForRevision(String comment) {
+        if (status != WorkStatus.ON_REVIEW) {
+            throw new ConstructionRuleViolationException("Работа не находится на приёмке.");
+        }
+        status = WorkStatus.IN_PROGRESS;
+        reviewComment = comment == null || comment.isBlank() ? null : comment.strip();
     }
 }
