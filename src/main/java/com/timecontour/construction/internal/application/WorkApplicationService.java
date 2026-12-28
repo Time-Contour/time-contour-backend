@@ -47,10 +47,12 @@ public class WorkApplicationService implements WorkUseCases {
         this.auditLogService = auditLogService;
     }
 
+    @Override
     public List<WorkView> listWorks(UUID projectId) {
         return viewMapper.toWorkViews(contextLoader.load(projectId));
     }
 
+    @Override
     public WorkDetailView getWork(UUID projectId, UUID workId) {
         ConstructionContext context = contextLoader.load(projectId);
         WorkItem work = context.works().stream()
@@ -61,6 +63,7 @@ public class WorkApplicationService implements WorkUseCases {
     }
 
     @Transactional
+    @Override
     public WorkView createWork(UUID projectId, UUID actorId, WorkCreateRequest request) {
         Project project = contextLoader.requireProject(projectId);
         validateDates(request);
@@ -100,6 +103,7 @@ public class WorkApplicationService implements WorkUseCases {
     }
 
     @Transactional
+    @Override
     public ReportView addReport(UUID projectId, UUID workId, UUID actorId, WorkReportRequest request) {
         WorkItem work = contextLoader.requireWork(projectId, workId);
         membershipPolicy.assertAssignedOrSupervisor(projectId, actorId, work.getBrigadierUserId());
@@ -131,6 +135,7 @@ public class WorkApplicationService implements WorkUseCases {
     }
 
     @Transactional
+    @Override
     public void submitForReview(UUID projectId, UUID workId, UUID actorId) {
         WorkItem work = contextLoader.requireWork(projectId, workId);
         membershipPolicy.assertAssignedOrSupervisor(projectId, actorId, work.getBrigadierUserId());
@@ -141,6 +146,7 @@ public class WorkApplicationService implements WorkUseCases {
     }
 
     @Transactional
+    @Override
     public void acceptWork(UUID projectId, UUID workId, UUID actorId) {
         WorkItem work = contextLoader.requireWork(projectId, workId);
         work.accept();
@@ -149,6 +155,7 @@ public class WorkApplicationService implements WorkUseCases {
     }
 
     @Transactional
+    @Override
     public void returnWork(UUID projectId, UUID workId, UUID actorId, String comment) {
         WorkItem work = contextLoader.requireWork(projectId, workId);
         work.returnForRevision(comment);
