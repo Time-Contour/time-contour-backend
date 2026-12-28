@@ -21,10 +21,10 @@ public interface WorkItemRepository extends JpaRepository<WorkItem, UUID> {
     Optional<WorkItem> findByProjectIdAndCode(UUID projectId, String code);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update WorkItem work set work.responsibleUserId = null where work.responsibleUserId = :userId")
+    @Query("update WorkItem work set work.responsibleUserId = null, work.version = work.version + 1 where work.responsibleUserId = :userId")
     int clearResponsibleAssignments(@Param("userId") UUID userId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update WorkItem work set work.brigadierUserId = null where work.brigadierUserId = :userId")
+    @Query("update WorkItem work set work.brigadierUserId = null, work.version = work.version + 1 where work.brigadierUserId = :userId")
     int clearBrigadierAssignments(@Param("userId") UUID userId);
 }
