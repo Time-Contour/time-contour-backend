@@ -8,9 +8,9 @@ import com.timecontour.construction.internal.domain.WorkItem;
 import com.timecontour.construction.internal.dto.DepartmentTaskCreateRequest;
 import com.timecontour.construction.internal.dto.DepartmentTaskUpdateRequest;
 import com.timecontour.construction.internal.dto.DepartmentTaskView;
-import com.timecontour.construction.internal.persistence.DepartmentRepository;
-import com.timecontour.construction.internal.persistence.DepartmentTaskRepository;
-import com.timecontour.construction.internal.persistence.WorkItemRepository;
+import com.timecontour.construction.internal.application.port.out.DepartmentStore;
+import com.timecontour.construction.internal.application.port.out.DepartmentTaskStore;
+import com.timecontour.construction.internal.application.port.out.WorkItemStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,18 +22,18 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class DepartmentTaskApplicationService {
 
-    private final DepartmentRepository departmentRepository;
-    private final DepartmentTaskRepository departmentTaskRepository;
-    private final WorkItemRepository workItemRepository;
+    private final DepartmentStore departmentRepository;
+    private final DepartmentTaskStore departmentTaskRepository;
+    private final WorkItemStore workItemRepository;
     private final ConstructionContextLoader contextLoader;
     private final ConstructionViewMapper viewMapper;
     private final ProjectMembershipPolicy membershipPolicy;
     private final AuditLogService auditLogService;
 
     public DepartmentTaskApplicationService(
-            DepartmentRepository departmentRepository,
-            DepartmentTaskRepository departmentTaskRepository,
-            WorkItemRepository workItemRepository,
+            DepartmentStore departmentRepository,
+            DepartmentTaskStore departmentTaskRepository,
+            WorkItemStore workItemRepository,
             ConstructionContextLoader contextLoader,
             ConstructionViewMapper viewMapper,
             ProjectMembershipPolicy membershipPolicy,
