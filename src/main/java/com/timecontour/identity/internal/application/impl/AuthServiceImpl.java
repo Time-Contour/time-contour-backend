@@ -110,7 +110,7 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         verifyCurrentPassword(user, request.currentPassword());
         validatePassword(request.newPassword());
-        user.getCredentials().setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.getCredentials().changePasswordHash(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
         return tokenService.issue(user);
     }
@@ -128,7 +128,7 @@ public class AuthServiceImpl implements AuthService {
         if (userRepository.findByEmail(email).filter(other -> !other.getId().equals(id)).isPresent()) {
             throw new AccountException(EMAIL_ALREADY_USED, "Этот адрес уже используется.");
         }
-        user.setEmail(email);
+        user.changeEmail(email);
         try {
             userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException exception) {
