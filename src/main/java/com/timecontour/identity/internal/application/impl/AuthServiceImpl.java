@@ -1,6 +1,6 @@
 package com.timecontour.identity.internal.application.impl;
 
-import com.timecontour.identity.internal.dto.AuthRequests;
+import com.timecontour.identity.internal.dto.*;
 import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.domain.User;
 import com.timecontour.identity.internal.persistence.UserRepository;
@@ -68,7 +68,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional(readOnly = true)
-    public AuthResponse login(AuthRequests.Login request) {
+    public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(normalizeEmail(request.email())).orElse(null);
         if (user == null) {
             String candidate = request.password().getBytes(StandardCharsets.UTF_8).length > 72
@@ -82,7 +82,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public AuthResponse register(AuthRequests.Register request) {
+    public AuthResponse register(RegistrationRequest request) {
         validatePassword(request.password());
         String email = normalizeEmail(request.email());
         if (userRepository.findByEmail(email).isPresent()) {
@@ -100,7 +100,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public AuthResponse changePassword(UUID id, AuthRequests.PasswordChange request) {
+    public AuthResponse changePassword(UUID id, PasswordChangeRequest request) {
         User user = userRepository.findWithCredentialsAndRolesById(id)
                 .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         verifyCurrentPassword(user, request.currentPassword());
@@ -112,7 +112,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public void changeEmail(UUID id, AuthRequests.EmailChange request) {
+    public void changeEmail(UUID id, EmailChangeRequest request) {
         User user = userRepository.findWithCredentialsAndRolesById(id)
                 .orElseThrow(() -> new AccountException(UNAUTHENTICATED, "Требуется авторизация."));
         verifyCurrentPassword(user, request.currentPassword());
