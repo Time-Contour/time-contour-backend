@@ -241,7 +241,7 @@ class LocalAuthTests {
                 new RegistrationRequest(user.getEmail(), "correct-password", "Иван", "Иванов")
         )).getReason());
 
-        user.getCredentials().setPasswordHash(passwordEncoder.encode("correct-password"));
+        user.getCredentials().changePasswordHash(passwordEncoder.encode("correct-password"));
 
         assertEquals(AccountException.Reason.UNAUTHENTICATED, assertThrows(AccountException.class, () -> authService.login(
                 new LoginRequest(user.getEmail(), "wrong-password")
