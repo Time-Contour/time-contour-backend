@@ -103,16 +103,7 @@ public class DepartmentTaskApplicationService implements DepartmentTaskUseCases 
                 .orElseThrow(() -> new ConstructionNotFoundException("Задача отдела не найдена."));
         membershipPolicy.assertTaskAssigneeOrSupervisor(projectId, actorId, task);
 
-        if (request.status() == DepartmentTaskStatus.BLOCKED
-                && (request.blockerReason() == null || request.blockerReason().isBlank())) {
-            throw new ConstructionValidationException("Укажите причину блокировки.");
-        }
-
-        task.setStatus(request.status());
-        task.setExpectedReadyDate(request.expectedReadyDate());
-        task.setBlockerReason(request.status() == DepartmentTaskStatus.BLOCKED
-                ? trimToNull(request.blockerReason())
-                : null);
+        task.updateStatus(request.status(), request.expectedReadyDate(), request.blockerReason());
 
         departmentTaskRepository.save(task);
         auditLogService.record(
