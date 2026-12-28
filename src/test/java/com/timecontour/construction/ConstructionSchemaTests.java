@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
         "spring.datasource.url=jdbc:postgresql://localhost:5432/timecontour",
         "spring.datasource.username=timecontour",
         "spring.datasource.password=password"
-)
+})
 @ActiveProfiles("test")
 class ConstructionSchemaTests {
     @Autowired
