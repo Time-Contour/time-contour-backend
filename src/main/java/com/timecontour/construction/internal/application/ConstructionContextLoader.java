@@ -3,11 +3,11 @@ package com.timecontour.construction.internal.application;
 import com.timecontour.construction.internal.domain.Project;
 import com.timecontour.construction.internal.domain.WorkItem;
 import com.timecontour.construction.internal.domain.WorkReport;
-import com.timecontour.construction.internal.persistence.DepartmentTaskRepository;
-import com.timecontour.construction.internal.persistence.ProjectRepository;
-import com.timecontour.construction.internal.persistence.WorkDependencyRepository;
-import com.timecontour.construction.internal.persistence.WorkItemRepository;
-import com.timecontour.construction.internal.persistence.WorkReportRepository;
+import com.timecontour.construction.internal.application.port.out.DepartmentTaskStore;
+import com.timecontour.construction.internal.application.port.out.ProjectStore;
+import com.timecontour.construction.internal.application.port.out.WorkDependencyStore;
+import com.timecontour.construction.internal.application.port.out.WorkItemStore;
+import com.timecontour.construction.internal.application.port.out.WorkReportStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,19 +18,19 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class ConstructionContextLoader {
 
-    private final ProjectRepository projectRepository;
-    private final WorkItemRepository workItemRepository;
-    private final WorkReportRepository workReportRepository;
-    private final DepartmentTaskRepository departmentTaskRepository;
-    private final WorkDependencyRepository workDependencyRepository;
+    private final ProjectStore projectRepository;
+    private final WorkItemStore workItemRepository;
+    private final WorkReportStore workReportRepository;
+    private final DepartmentTaskStore departmentTaskRepository;
+    private final WorkDependencyStore workDependencyRepository;
     private final RiskCalculator riskCalculator;
 
     public ConstructionContextLoader(
-            ProjectRepository projectRepository,
-            WorkItemRepository workItemRepository,
-            WorkReportRepository workReportRepository,
-            DepartmentTaskRepository departmentTaskRepository,
-            WorkDependencyRepository workDependencyRepository,
+            ProjectStore projectRepository,
+            WorkItemStore workItemRepository,
+            WorkReportStore workReportRepository,
+            DepartmentTaskStore departmentTaskRepository,
+            WorkDependencyStore workDependencyRepository,
             RiskCalculator riskCalculator
     ) {
         this.projectRepository = projectRepository;
