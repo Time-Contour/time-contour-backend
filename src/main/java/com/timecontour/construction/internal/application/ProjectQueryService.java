@@ -1,0 +1,136 @@
+package com.timecontour.construction.internal.application;
+
+import com.timecontour.construction.internal.domain.DepartmentTaskStatus;
+import com.timecontour.construction.internal.domain.ProjectMember;
+import com.timecontour.construction.internal.domain.RiskLevel;
+import com.timecontour.construction.internal.domain.WorkReport;
+import com.timecontour.construction.internal.domain.WorkStatus;
+import com.timecontour.construction.internal.dto.DepartmentView;
+import com.timecontour.construction.internal.dto.OverviewView;
+import com.timecontour.construction.internal.dto.ProjectView;
+import com.timecontour.construction.internal.dto.ReportsView;
+import com.timecontour.construction.internal.dto.WorkView;
+import com.timecontour.construction.internal.persistence.DepartmentRepository;
+import com.timecontour.construction.internal.persistence.ProjectMemberRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+@Service
+@Transactional(readOnly = true)
+public class ProjectQueryService {
+
+    private final ProjectMemberRepository projectMemberRepository;
+    private final DepartmentRepository departmentRepository;
+    private final ConstructionContextLoader contextLoader;
+    private final ConstructionViewMapper viewMapper;
+
+    public ProjectQueryService(
+            ProjectMemberRepository projectMemberRepository,
+            DepartmentRepository departmentRepository,
+            ConstructionContextLoader contextLoader,
+            ConstructionViewMapper viewMapper
+    ) {
+        this.projectMemberRepository = projectMemberRepository;
+        this.departmentRepository = departmentRepository;
+        this.contextLoader = contextLoader;
+        this.viewMapper = viewMapper;
+    }
+
+    public List<ProjectView> listProjects(UUID userId) {
+        return projectMemberRepository.findByUserIdOrderByProject_NameAsc(userId).stream()
+                .map(this::toProjectView)
+                .toList();
+    }
+
+    public OverviewView getOverview(UUID projectId) {
+        ConstructionContext context = contextLoader.load(projectId);
+        List<WorkView> workViews = viewMapper.toWorkViews(context);
+        var taskViews = context.tasks().stream().map(viewMapper::toDepartmentTaskView).toList();
+
+        List<WorkView> criticalWorks = workViews.stream()
+                .filter(work -> work.riskLevel() != RiskLevel.LOW)
+                .sorted(Comparator.comparingLong(WorkView::delayWorkingDays).reversed())
+                .limit(5)
+                .toList();
+        var urgentTasks = taskViews.stream()
+                .filter(task -> task.status() == DepartmentTaskStatus.BLOCKED
+                        || task.status() == DepartmentTaskStatus.IN_PROGRESS)
+                .sorted(Comparator.comparing(task -> task.dueDate()))
+                .limit(5)
+                .toList();
+
+        var terminalWorkIds = viewMapper.terminalWorkIds(context.works(), context.dependencies());
+        LocalDate forecastEndDate = context.works().stream()
+                .filter(work -> terminalWorkIds.contains(work.getId()))
+                .map(work -> context.forecasts().get(work.getId()).forecastEndDate())
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .orElse(context.project().getPlanEndDate());
+        long projectedDelay = forecastEndDate.isAfter(context.project().getPlanEndDate())
+                ? RiskCalculator.countWorkingDays(context.project().getPlanEndDate().plusDays(1), forecastEndDate)
+                : 0;
+
+        return new OverviewView(
+                viewMapper.toProjectView(context.project(), null, null),
+                context.works().size(),
+                context.works().stream().filter(work -> work.getStatus() != WorkStatus.ACCEPTED).count(),
+                workViews.stream().filter(work -> work.riskLevel() != RiskLevel.LOW).count(),
+                context.tasks().stream().filter(task -> task.getStatus() == DepartmentTaskStatus.BLOCKED).count(),
+                forecastEndDate,
+                projectedDelay,
+                criticalWorks,
+                urgentTasks,
+                viewMapper.toWeeklyProgress(context.reports())
+        );
+    }
+
+    public List<DepartmentView> listDepartments(UUID projectId) {
+        contextLoader.requireProject(projectId);
+        return departmentRepository.findByProjectIdOrderByNameAsc(projectId).stream()
+                .map(department -> new DepartmentView(department.getId(), department.getCode(), department.getName()))
+                .toList();
+    }
+
+    public ReportsView getReports(UUID projectId) {
+        ConstructionContext context = contextLoader.load(projectId);
+        BigDecimal completedVolume = context.reports().stream()
+                .map(WorkReport::getCompletedVolume)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal downtimeHours = context.reports().stream()
+                .map(WorkReport::getDowntimeHours)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        long reportedWorkCount = context.reports().stream()
+                .map(report -> report.getWorkItem().getId())
+                .distinct()
+                .count();
+        List<com.timecontour.construction.internal.dto.ReportView> latestReports = context.reports().stream()
+                .sorted(Comparator.comparing(WorkReport::getReportDate).reversed())
+                .limit(12)
+                .map(viewMapper::toReportView)
+                .toList();
+
+        return new ReportsView(
+                context.reports().size(),
+                completedVolume,
+                downtimeHours,
+                reportedWorkCount,
+                latestReports,
+                viewMapper.toWeeklyProgress(context.reports())
+        );
+    }
+
+    private ProjectView toProjectView(ProjectMember member) {
+        return viewMapper.toProjectView(
+                member.getProject(),
+                member.getRole(),
+                member.getDepartment() == null ? null : member.getDepartment().getId()
+        );
+    }
+}
