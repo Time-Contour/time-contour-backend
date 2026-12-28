@@ -10,6 +10,18 @@ import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID>, UserStore {
 
+    @Override
+    Optional<User> findById(UUID id);
+
+    @Override
+    <S extends User> S save(S user);
+
+    @Override
+    <S extends User> S saveAndFlush(S user);
+
+    @Override
+    void delete(User user);
+
     @EntityGraph(attributePaths = {"credentials", "roles"})
     Optional<User> findWithCredentialsAndRolesById(UUID id);
 
