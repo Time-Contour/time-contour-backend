@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.web;
 
-import com.timecontour.construction.internal.application.ConstructionService;
+import com.timecontour.construction.internal.application.port.in.DepartmentTaskUseCases;
 import com.timecontour.construction.internal.dto.DepartmentTaskCreateRequest;
 import com.timecontour.construction.internal.dto.DepartmentTaskUpdateRequest;
 import com.timecontour.construction.internal.dto.DepartmentTaskView;
@@ -19,12 +19,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/projects/{projectId}/department-tasks")
 public class DepartmentTaskController {
-    private final ConstructionService constructionService;
+    private final DepartmentTaskUseCases departmentTaskUseCases;
 
     @GetMapping
     @PreAuthorize("@projectAccess.canRead(#p0, authentication)")
     public ResponseEntity<List<DepartmentTaskView>> tasks(@PathVariable UUID projectId) {
-        return ResponseEntity.ok(constructionService.listDepartmentTasks(projectId));
+        return ResponseEntity.ok(departmentTaskUseCases.listDepartmentTasks(projectId));
     }
 
     @PostMapping
@@ -33,7 +33,7 @@ public class DepartmentTaskController {
                                                      @AuthenticationPrincipal UUID userId,
                                                      @Valid @RequestBody DepartmentTaskCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(constructionService.createDepartmentTask(projectId, userId, request));
+                .body(departmentTaskUseCases.createDepartmentTask(projectId, userId, request));
     }
 
     @PatchMapping("/{taskId}")
@@ -41,6 +41,6 @@ public class DepartmentTaskController {
     public ResponseEntity<DepartmentTaskView> update(@PathVariable UUID projectId, @PathVariable UUID taskId,
                                                      @AuthenticationPrincipal UUID userId,
                                                      @Valid @RequestBody DepartmentTaskUpdateRequest request) {
-        return ResponseEntity.ok(constructionService.updateDepartmentTask(projectId, taskId, userId, request));
+        return ResponseEntity.ok(departmentTaskUseCases.updateDepartmentTask(projectId, taskId, userId, request));
     }
 }
