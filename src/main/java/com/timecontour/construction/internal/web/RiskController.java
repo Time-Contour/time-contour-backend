@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.web;
 
-import com.timecontour.construction.internal.application.ConstructionService;
+import com.timecontour.construction.internal.application.port.in.RiskUseCases;
 import com.timecontour.construction.internal.dto.RiskAnalysisView;
 import com.timecontour.construction.internal.dto.RiskDecisionRequest;
 import com.timecontour.construction.internal.dto.RiskDecisionView;
@@ -20,18 +20,18 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/projects/{projectId}/risks")
 public class RiskController {
-    private final ConstructionService constructionService;
+    private final RiskUseCases riskUseCases;
 
     @GetMapping
     @PreAuthorize("@projectAccess.canRead(#p0, authentication)")
     public ResponseEntity<List<WorkView>> risks(@PathVariable UUID projectId) {
-        return ResponseEntity.ok(constructionService.listRisks(projectId));
+        return ResponseEntity.ok(riskUseCases.listRisks(projectId));
     }
 
     @PostMapping("/{workId}/analysis")
     @PreAuthorize("@projectAccess.canRead(#p0, authentication)")
     public ResponseEntity<RiskAnalysisView> analyze(@PathVariable UUID projectId, @PathVariable UUID workId) {
-        return ResponseEntity.ok(constructionService.analyzeRisk(projectId, workId));
+        return ResponseEntity.ok(riskUseCases.analyzeRisk(projectId, workId));
     }
 
     @PostMapping("/{workId}/decisions")
@@ -40,6 +40,6 @@ public class RiskController {
                                                      @AuthenticationPrincipal UUID userId,
                                                      @Valid @RequestBody RiskDecisionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(constructionService.createRiskDecision(projectId, workId, userId, request));
+                .body(riskUseCases.createRiskDecision(projectId, workId, userId, request));
     }
 }
