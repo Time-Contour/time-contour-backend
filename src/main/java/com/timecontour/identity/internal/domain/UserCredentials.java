@@ -12,7 +12,6 @@ import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.util.UUID;
 
@@ -30,7 +29,6 @@ public class UserCredentials {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Setter
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
@@ -39,6 +37,13 @@ public class UserCredentials {
 
     public UserCredentials(User user, String passwordHash) {
         this.user = user;
+        this.passwordHash = passwordHash;
+    }
+
+    public void changePasswordHash(String passwordHash) {
+        if (passwordHash == null || passwordHash.isBlank()) {
+            throw new IllegalArgumentException("Хэш пароля обязателен.");
+        }
         this.passwordHash = passwordHash;
     }
 }
