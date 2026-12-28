@@ -1,5 +1,6 @@
 package com.timecontour.construction.internal.application;
 
+import com.timecontour.construction.internal.application.port.in.WorkUseCases;
 import com.timecontour.construction.internal.domain.Project;
 import com.timecontour.construction.internal.domain.WorkItem;
 import com.timecontour.construction.internal.domain.WorkReport;
@@ -21,7 +22,7 @@ import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
-public class WorkApplicationService {
+public class WorkApplicationService implements WorkUseCases {
 
     private final WorkItemStore workItemRepository;
     private final WorkReportStore workReportRepository;
