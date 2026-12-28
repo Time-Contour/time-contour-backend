@@ -13,7 +13,10 @@ public class TimecontourApplication {
 
     public static void main(String[] args) {
         SpringApplication application = new SpringApplication(TimecontourApplication.class);
-        application.setDefaultProperties(Map.of("spring.profiles.default", "local"));
+        application.setDefaultProperties(Map.of(
+                "spring.profiles.default", "local",
+                "spring.ai.model.chat", "none"
+        ));
         application.run(args);
     }
 }
