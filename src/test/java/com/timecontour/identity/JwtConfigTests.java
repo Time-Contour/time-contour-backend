@@ -26,8 +26,8 @@ class JwtConfigTests {
 
     @BeforeEach
     void prepareConfig() throws IOException {
-        try (var config = getClass().getResourceAsStream("/application.yaml")) {
-            Files.write(configDirectory.resolve("application.yaml"), config.readAllBytes());
+        try (var config = getClass().getResourceAsStream("/application-local.yaml")) {
+            Files.write(configDirectory.resolve("application-local.yaml"), config.readAllBytes());
         }
     }
 
