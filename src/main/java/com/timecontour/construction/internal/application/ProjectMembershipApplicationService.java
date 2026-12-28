@@ -57,7 +57,7 @@ public class ProjectMembershipApplicationService {
                 .department(department)
                 .build();
         try {
-            projectMemberStore.save(member);
+            projectMemberStore.saveAndFlush(member);
         } catch (DataIntegrityViolationException exception) {
             throw new ConstructionConflictException("Пользователь уже состоит в проекте.", exception);
         }
