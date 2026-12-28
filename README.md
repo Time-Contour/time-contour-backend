@@ -1,162 +1,102 @@
 # Контур сроков — backend
 
-Java 25, Spring Boot, Spring Security, Nimbus JOSE + JWT, PostgreSQL и Liquibase.
-Приложение само выдаёт и проверяет JWT. OAuth2, Keycloak, Kafka и ZooKeeper не используются.
-`UserDetailsServiceAutoConfiguration` отключена: стандартный пользователь Spring Security
-и его случайный пароль не создаются. Доступ к API проверяется существующей JWT-конфигурацией.
+Модульный монолит для мониторинга строительных работ и прогнозирования отклонений сроков.
 
-## Модульный монолит
+## Стек
 
-Одно Spring Boot-приложение, один Maven-модуль и одна БД. Бизнес-модули выделены пакетами:
+- Java 25, Spring Boot 4.2.
+- Spring Security и собственный JWT (access token, 2 часа).
+- PostgreSQL 17 и Liquibase.
+- React + TypeScript на frontend.
+- DeepSeek API для объяснения причин риска; числовой прогноз всегда рассчитывает backend.
 
-- `identity` — пользователи, профиль, credentials, роли и авторизация; реализация в `internal`.
-- `emailverification` — контракт будущей проверки почты, без реализации и HTTP-эндпоинтов.
-- `notifications` — контракт отправки писем, без SMTP-адаптера и фиктивного отправителя.
-- `shared` — общая техническая конфигурация времени.
+## Модули
 
-Другие модули используют только `identity.api`: `UserDirectory` возвращает снимок контакта,
-а `UserRegistered`, `UserEmailChanged` и `UserDeleted` описывают жизненный цикл аккаунта.
-Сущности JPA, репозитории и хеши паролей остаются внутри `identity`.
-Spring Modulith проверяет отсутствие циклов и доступ только к разрешённым API в `ModularityTests`.
-Подробные правила и следующий шаг с верификацией описаны в [docs/modular-monolith.md](docs/modular-monolith.md).
+- identity — регистрация, вход, профиль и JWT.
+- construction — проекты, участники и проектные роли, отделы, работы, зависимости, сменные отчёты, задачи обеспечения, приёмка, прогноз рисков и журнал решений.
+- shared — общая инфраструктура, включая Clock.
 
-## Docker
+Вызовы между модулями проходят через публичные API. Доступ к проекту проверяется по членству и проектной роли; @PreAuthorize расположен в контроллерах. В сервисах остаётся бизнес-валидация назначений: бригадир может отчитываться только по назначенной работе, сотрудник отдела — по своей задаче/отделу.
 
-Единственный файл окружения — `.env` для Docker Compose. В нём задан `JWT_SECRET`,
-который исключён из Git. В текущей рабочей папке реальный ключ уже создан.
-В новом клоне используйте `.env.example` и задайте собственный случайный Base64-секрет
-минимум из 32 байтов. Например:
+## Что намеренно не используется
 
-```shell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
-```
+- Интеграция с почтой и SMTP — не подключена. Смена email в аккаунте остаётся обычной операцией API без отправки писем.
+- Redis — не нужен для текущего MVP.
+- MinIO / S3 — не разворачивается.
+- Kafka и Keycloak — не используются.
 
-Запуск:
+В Compose только PostgreSQL и backend. Фотоотчёты и объектное хранилище не входят в этот этап; их можно добавить отдельно, когда появится необходимость.
 
-```shell
-docker compose up -d --build --remove-orphans
-```
+## Прогнозирование
 
-Compose запускает PostgreSQL и backend, требует `JWT_SECRET` в `.env` и передаёт его
-в приложение вместе с issuer `time-contour`. API: http://localhost:8080.
-Основной том PostgreSQL сохраняется; удалять тома для перехода не требуется.
+Backend рассчитывает оставшийся объём, средний фактический темп по сменным отчётам, требуемый темп, рабочие дни, зависимости, резерв и ожидаемую готовность задач отделов. Календарь MVP учитывает рабочие дни с понедельника по пятницу; официальные праздничные дни и индивидуальные графики смен пока не настроены.
 
-## Локальная разработка
+Уровни LOW / MEDIUM / HIGH / CRITICAL — это результат правил, а не статистическая вероятность. Если нет достаточного количества фактических отчётов, возвращается INSUFFICIENT_DATA.
 
-Дополнительных файлов окружения, профиля `local` и PowerShell-скриптов нет.
-Запустите приложение из IDE либо через Maven:
+AI получает обезличенный JSON-контекст: код и название работы, даты, объём, темп, причины простоев и связанные работы. Имена, email и пользовательские ID в DeepSeek не отправляются. AI формулирует причины и варианты действий, но не пересчитывает прогноз и не меняет график. Ответ запрашивается в JSON-режиме и проверяется JSON Schema. При ошибке провайдера API продолжает работать с детерминированным объяснением.
 
-```shell
-mvn spring-boot:run
-```
+## Профили
 
-В `application.yaml` используются `${ПЕРЕМЕННАЯ:локальное-значение}`.
-Без переданного `JWT_SECRET` выбирается фиксированный ключ разработки и issuer
-`time-contour-local`. Для Docker секрет обязательно передаётся из `.env`, заменяя
-этот fallback. Локальный ключ предназначен только для разработки.
+### local (по умолчанию)
 
-Значения БД по умолчанию: localhost:5432, база/пользователь `timecontour`, пароль `password`.
-PostgreSQL можно запустить командой `docker compose up -d postgres`.
-Spring при запуске вне Compose не импортирует `.env` автоматически.
+- AI провайдер — локальная заглушка, никаких внешних запросов к DeepSeek.
+- На первом запуске создаётся демонстрационный проект «ЖК Северный» с отделами, работами, зависимостями, задачами обеспечения и сменными отчётами.
+- Demo-пользователи создаются только в профиле local.
 
-## Модель данных
+Учётные данные:
+- manager@time-contour.local
+- foreman@time-contour.local
+- brigadier@time-contour.local
+- design@time-contour.local
+- supply@time-contour.local
+- finance@time-contour.local
 
-Миграция `002-local-auth.yaml` создаёт пустые таблицы с префиксом `app_`.
-Миграция `004-rename-auth-tables.yaml` переименовывает их без потери данных:
+Пароль для всех: DemoPassword!2026.
 
-- `users` — пользователь, профиль и версия оптимистической блокировки.
-- `user_credentials` — хеш пароля, связь `OneToOne` с общим идентификатором пользователя.
-- `user_roles` — назначения ролей, связь `OneToMany` от пользователя и `ManyToOne` к нему.
+### prod
 
-Старые пользователи не копируются и не получают новые роли/пароли. Миграция
-`003-drop-legacy-users.yaml` удаляет историческую таблицу `users` вместе с её данными.
-Удаление выполняется с `RESTRICT`: неожиданные зависимости остановят миграцию.
-Пользователи регистрируются заново; прежние email не мешают регистрации.
-После удаления старой таблицы миграция `004` присваивает имя `users` таблице новой авторизации.
-Она также убирает префикс `app_` из имён индексов и ограничений.
-Миграции описаны в YAML Liquibase. Для добавления CHECK-ограничения и переименования
-ограничений/индекса используются SQL-блоки внутри YAML.
-История предыдущих SQL-миграций сохранена через `logicalFilePath`, прежние `id`/`author`
-и точные `validCheckSum`: уже выполненные миграции не запускаются повторно.
-Сценария установки паролей старым аккаунтам больше нет.
+Используется реальный DeepSeek API. Перед запуском задайте переменные окружения:
 
-Пароль хранится только как BCrypt-хеш strength 12 в сущности `UserCredentials`.
-Минимум 12 символов, максимум 72 байта UTF-8. `UserRole` содержит роль из enum `RoleName`;
-регистрация назначает только USER. Публичного назначения ADMIN нет.
+- SPRING_PROFILES_ACTIVE=prod
+- DEEPSEEK_API_KEY — ключ DeepSeek.
+- DEEPSEEK_MODEL=deepseek-flash (можно переопределить).
+- DEEPSEEK_BASE_URL=https://api.deepseek.com.
+- Сильный JWT_SECRET, DB_PASSWORD и корректный FRONTEND_ORIGINS.
 
-Email нормализуется в сервисе перед регистрацией, входом и сменой почты.
-Миграция `005-normalized-user-email.yaml` заменяет индекс по выражению на `UNIQUE(email)`
-и добавляет CHECK `email = lower(trim(email))`. Существующие данные не изменяются.
-Поиск почты выполняется по прямому равенству через `findByEmail`.
+Не кладите ключ в репозиторий и не добавляйте его в Docker image. Файл с ключом, лежащий рядом с проектом, автоматически не читается — Compose передаёт только переменные окружения.
 
-Запросы репозитория `findWithCredentialsAndRolesById` и `findByEmail` загружают
-credentials и roles через `EntityGraph`. Тесты H2 подтверждают один SELECT без
-дополнительных запросов при доступе к этим связям.
-В сервисах используется `save`, без принудительного `flush`; запись завершается
-в конце транзакции. `@Version` обнаруживает конкурирующие изменения и возвращает 409.
+## Запуск локально
 
-## API
+~~~bash
+docker compose up -d --build
+~~~
 
-Все контроллеры возвращают `ResponseEntity` с явно указанным типом.
+По умолчанию Compose использует профиль local. API: http://localhost:8080. PostgreSQL доступен на localhost:5432. Отдельные сервисы Redis/MinIO не нужны.
 
-| Метод | Путь                        | Результат                                               |
-| ----- | --------------------------- | ------------------------------------------------------- |
-| POST  | `/api/v1/auth/register`     | 201; email, password, firstName, lastName → accessToken |
-| POST  | `/api/v1/auth/login`        | 200; email, password → accessToken                      |
-| GET   | `/api/v1/users/me`          | 200; id, email, firstName, lastName, createdAt          |
-| PATCH | `/api/v1/users/me`          | 200; firstName, lastName → обновлённый профиль          |
-| DELETE | `/api/v1/users/me`         | 204; удаление аккаунта и связанных credentials/ролей   |
-| PUT   | `/api/v1/users/me/email`    | 204; email, currentPassword                             |
-| PUT   | `/api/v1/users/me/password` | 200; currentPassword, newPassword → новый accessToken   |
+Проверка:
 
-Профиль не содержит список ролей, credentials или хеш пароля. Ответ авторизации:
-`{ accessToken, tokenType: "Bearer", expiresAt }`, с Cache-Control no-store.
-Идентификатор для операций над профилем берётся из проверенного principal UUID.
-`@PreAuthorize` используется в контроллерном слое; сервисы отвечают за бизнес-логику
-и транзакции. Дополнительные URL-правила находятся в `SecurityConfig`.
-
-## JWT
-
-Интерфейсы `AuthService` и `TokenService` описывают операции авторизации и JWT.
-Реализации `AuthServiceImpl` и `TokenServiceImpl` находятся в `identity/internal/application/impl`.
-`TokenServiceImpl` выдаёт и проверяет JWT через Nimbus. `JwtAuthenticationFilter` извлекает
-Bearer-токен из запроса и устанавливает UUID/authorities в SecurityContext.
-
-Подпись HS256. Claims: `sub` — UUID пользователя, `roles`, `iat`, `exp`, `iss`, `aud`, `jti`.
-Срок ровно 7200 секунд. Refresh-токенов нет. Проверяются подпись, алгоритм, тип токена,
-срок, issuer/audience, UUID в sub и допустимые роли из подписанного токена.
-Смена пароля возвращает новый токен для текущего клиента. Ранее выданные токены продолжают действовать до истечения срока.
-
-Обычный выход удаляет токен с фронтенда. Его ранее скопированная копия остаётся действительной
-до истечения срока. Удаление пользователя, смена пароля и изменение ролей не отзывают уже выданные токены. Отдельного blacklist нет.
-Проверка JWT не обращается в БД и не открывает транзакцию. Контроллеры и фильтр используют ID и роли из JWT; загрузка профиля и изменение данных обращаются в БД в соответствующих сервисах.
-
-Cookie-сессий нет, CSRF для Bearer API отключён. CORS разрешает FRONTEND_ORIGINS.
-Вход и регистрация ограничены 20 запросами за минуту на IP; память ограничена.
-За reverse proxy настройте распределённый лимит на нём: встроенный рассчитан на один backend.
-Письма не отправляются. Для публикации нужны HTTPS и отдельные секреты окружения.
-
-## Оформление и проверки
-
-Java использует 4 пробела, YAML — 2; правила сохранены в `.editorconfig`.
-Аннотации, методы и поля разделены; импорты явные, длинные выражения перенесены.
-Поля зависимостей названы `userRepository`, `authService`, `tokenService`, `passwordEncoder` и т. п.
-
-```shell
+~~~bash
 mvn clean test
-```
+~~~
 
-Проверяются JWT, регистрация, смена пароля, HTTP-контракты, `@PreAuthorize`, CORS,
-лимиты входа, JPA-связи, количество SELECT, оптимистическая блокировка и настройки секрета.
-Тестовые классы используют отдельные фикстуры; реальные пользовательские секреты в них не читаются.
-Интеграционные тесты на H2 проверяют фиксацию регистрации целиком и откат пользователя,
-credentials и ролей при ошибке выдачи токена после `flush`, а также откат смены пароля.
-Проверяется отклонение устаревших обновлений профиля и credentials через `@Version`.
-Бизнес-сервисы возвращают `AccountException`; HTTP-статусы назначает `ApiExceptionHandler`.
-Тесты также проверяют API чтения контакта, события после commit и отсутствие события регистрации
-для откатившейся транзакции. Проверка модулей выполняется командой `mvn -Dtest=ModularityTests test`.
+## API MVP
 
-В ограниченной сессии проверка выполняется доступными в кеше инструментами:
-compiler 3.16.0, surefire 3.5.4, JUnit 6.0.3 и H2 2.4.240 через параметры Maven.
-Версии проекта не понижались. Тесты H2 не заменяют проверку SQL-миграции в PostgreSQL.
-Docker Engine из сессии недоступен; контейнерный запуск и PostgreSQL-миграция не проверены.
+- GET /api/v1/projects
+- GET /api/v1/projects/{projectId}/overview
+- GET /api/v1/projects/{projectId}/departments
+- GET /api/v1/projects/{projectId}/works
+- POST /api/v1/projects/{projectId}/works
+- GET /api/v1/projects/{projectId}/works/{workId}
+- POST /api/v1/projects/{projectId}/works/{workId}/reports
+- POST /api/v1/projects/{projectId}/works/{workId}/submit-review
+- POST /api/v1/projects/{projectId}/works/{workId}/accept
+- POST /api/v1/projects/{projectId}/works/{workId}/return
+- GET /api/v1/projects/{projectId}/department-tasks
+- POST /api/v1/projects/{projectId}/department-tasks
+- PATCH /api/v1/projects/{projectId}/department-tasks/{taskId}
+- GET /api/v1/projects/{projectId}/risks
+- POST /api/v1/projects/{projectId}/risks/{workId}/analysis
+- POST /api/v1/projects/{projectId}/risks/{workId}/decisions
+- GET /api/v1/projects/{projectId}/reports
+
+Изменения статусов, отчёты и решения записываются в журнал аудита.
