@@ -1,6 +1,6 @@
 package com.timecontour.construction.internal.web;
 
-import com.timecontour.construction.internal.application.ConstructionService;
+import com.timecontour.construction.internal.application.port.in.WorkUseCases;
 import com.timecontour.construction.internal.dto.ReportView;
 import com.timecontour.construction.internal.dto.ReturnWorkRequest;
 import com.timecontour.construction.internal.dto.WorkCreateRequest;
@@ -22,12 +22,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/projects/{projectId}/works")
 public class WorkController {
-    private final ConstructionService constructionService;
+    private final WorkUseCases workUseCases;
 
     @GetMapping
     @PreAuthorize("@projectAccess.canRead(#p0, authentication)")
     public ResponseEntity<List<WorkView>> works(@PathVariable UUID projectId) {
-        return ResponseEntity.ok(constructionService.listWorks(projectId));
+        return ResponseEntity.ok(workUseCases.listWorks(projectId));
     }
 
     @PostMapping
@@ -36,13 +36,13 @@ public class WorkController {
                                            @AuthenticationPrincipal UUID userId,
                                            @Valid @RequestBody WorkCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(constructionService.createWork(projectId, userId, request));
+                .body(workUseCases.createWork(projectId, userId, request));
     }
 
     @GetMapping("/{workId}")
     @PreAuthorize("@projectAccess.canRead(#p0, authentication)")
     public ResponseEntity<WorkDetailView> work(@PathVariable UUID projectId, @PathVariable UUID workId) {
-        return ResponseEntity.ok(constructionService.getWork(projectId, workId));
+        return ResponseEntity.ok(workUseCases.getWork(projectId, workId));
     }
 
     @PostMapping("/{workId}/reports")
@@ -51,14 +51,14 @@ public class WorkController {
                                              @AuthenticationPrincipal UUID userId,
                                              @Valid @RequestBody WorkReportRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(constructionService.addReport(projectId, workId, userId, request));
+                .body(workUseCases.addReport(projectId, workId, userId, request));
     }
 
     @PostMapping("/{workId}/submit-review")
     @PreAuthorize("@projectAccess.hasAnyRole(#p0, authentication, 'PROJECT_MANAGER', 'FOREMAN', 'BRIGADIER')")
     public ResponseEntity<Void> submitForReview(@PathVariable UUID projectId, @PathVariable UUID workId,
                                                 @AuthenticationPrincipal UUID userId) {
-        constructionService.submitForReview(projectId, workId, userId);
+        workUseCases.submitForReview(projectId, workId, userId);
         return ResponseEntity.noContent().build();
     }
 
@@ -66,7 +66,7 @@ public class WorkController {
     @PreAuthorize("@projectAccess.hasAnyRole(#p0, authentication, 'PROJECT_MANAGER', 'FOREMAN')")
     public ResponseEntity<Void> accept(@PathVariable UUID projectId, @PathVariable UUID workId,
                                        @AuthenticationPrincipal UUID userId) {
-        constructionService.acceptWork(projectId, workId, userId);
+        workUseCases.acceptWork(projectId, workId, userId);
         return ResponseEntity.noContent().build();
     }
 
@@ -75,7 +75,7 @@ public class WorkController {
     public ResponseEntity<Void> returnForRevision(@PathVariable UUID projectId, @PathVariable UUID workId,
                                                   @AuthenticationPrincipal UUID userId,
                                                   @RequestBody(required = false) ReturnWorkRequest request) {
-        constructionService.returnWork(projectId, workId, userId, request == null ? null : request.comment());
+        workUseCases.returnWork(projectId, workId, userId, request == null ? null : request.comment());
         return ResponseEntity.noContent().build();
     }
 }
