@@ -1,5 +1,6 @@
 package com.timecontour.construction.internal.application;
 
+import com.timecontour.construction.internal.application.port.in.RiskUseCases;
 import com.timecontour.construction.internal.domain.RiskLevel;
 import com.timecontour.construction.internal.domain.RiskDecision;
 import com.timecontour.construction.internal.domain.WorkItem;
@@ -24,7 +25,7 @@ import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
-public class RiskApplicationService {
+public class RiskApplicationService implements RiskUseCases {
 
     private final RiskDecisionStore riskDecisionRepository;
     private final ConstructionContextLoader contextLoader;
