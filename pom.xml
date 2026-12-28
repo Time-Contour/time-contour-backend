@@ -18,8 +18,20 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
         <spring-modulith.version>2.0.5</spring-modulith.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
     </properties>
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <dependencies>
         <dependency>
             <groupId>org.springframework.modulith</groupId>
@@ -66,6 +78,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
         <dependency>
             <groupId>org.mapstruct</groupId>
