@@ -2,6 +2,7 @@ package com.timecontour.construction.internal.web;
 
 import com.timecontour.construction.internal.application.ConstructionService;
 import com.timecontour.construction.internal.dto.ConstructionDtos.ReportView;
+import com.timecontour.construction.internal.dto.ConstructionDtos.ReturnWorkRequest;
 import com.timecontour.construction.internal.dto.ConstructionDtos.WorkCreateRequest;
 import com.timecontour.construction.internal.dto.ConstructionDtos.WorkDetailView;
 import com.timecontour.construction.internal.dto.ConstructionDtos.WorkReportRequest;
@@ -73,8 +74,8 @@ public class WorkController {
     @PreAuthorize("@projectAccess.hasAnyRole(#p0, authentication, 'PROJECT_MANAGER', 'FOREMAN')")
     public ResponseEntity<Void> returnForRevision(@PathVariable UUID projectId, @PathVariable UUID workId,
                                                   @AuthenticationPrincipal UUID userId,
-                                                  @RequestBody(required = false) String comment) {
-        constructionService.returnWork(projectId, workId, userId, comment);
+                                                  @RequestBody(required = false) ReturnWorkRequest request) {
+        constructionService.returnWork(projectId, workId, userId, request == null ? null : request.comment());
         return ResponseEntity.noContent().build();
     }
 }
