@@ -12,7 +12,7 @@ import com.timecontour.construction.internal.dto.WorkView;
 import com.timecontour.construction.internal.risk.RiskContext;
 import com.timecontour.construction.internal.risk.RiskInsight;
 import com.timecontour.construction.internal.application.RiskInsightService;
-import com.timecontour.construction.internal.persistence.RiskDecisionRepository;
+import com.timecontour.construction.internal.application.port.out.RiskDecisionStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,7 +26,7 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class RiskApplicationService {
 
-    private final RiskDecisionRepository riskDecisionRepository;
+    private final RiskDecisionStore riskDecisionRepository;
     private final ConstructionContextLoader contextLoader;
     private final ConstructionViewMapper viewMapper;
     private final ProjectMembershipPolicy membershipPolicy;
@@ -34,7 +34,7 @@ public class RiskApplicationService {
     private final RiskInsightService riskInsightService;
 
     public RiskApplicationService(
-            RiskDecisionRepository riskDecisionRepository,
+            RiskDecisionStore riskDecisionRepository,
             ConstructionContextLoader contextLoader,
             ConstructionViewMapper viewMapper,
             ProjectMembershipPolicy membershipPolicy,
