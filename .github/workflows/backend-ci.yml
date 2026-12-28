@@ -15,6 +15,26 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: timecontour
+          POSTGRES_USER: timecontour
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U timecontour -d timecontour"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: timecontour
+      DB_USERNAME: timecontour
+      DB_PASSWORD: password
     steps:
       - name: Checkout
         uses: actions/checkout@v4
