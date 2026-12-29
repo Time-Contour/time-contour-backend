@@ -3,6 +3,7 @@ package com.timecontour;
 import jakarta.persistence.EntityManager;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
 import liquibase.changelog.ChangeSet;
@@ -130,6 +131,64 @@ class ConstructionSchemaTests {
                     or conname = 'notifications_user_id_fk' and contype = 'f'
                     and confrelid = 'users'::regclass and confdeltype = 'c')
             """));
+    }
+
+    @Test
+    void renameNotificationsSupportsPreviousSqlMigration() throws Exception {
+        // В отдельной схеме воспроизводим имя внешнего ключа, созданное старой SQL-миграцией 009.
+        String schema = "notification_legacy_test";
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("create schema " + schema);
+        }
+        try {
+            try (Connection connection = DriverManager.getConnection("jdbc:postgresql://localhost:5432/timecontour_ci",
+                "timecontour", "password");
+                 ClassLoaderResourceAccessor resources = new ClassLoaderResourceAccessor()) {
+                connection.setSchema(schema);
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("""
+                        create table users (id uuid primary key);
+                        create table user_notifications (
+                            id uuid primary key,
+                            user_id uuid not null references users(id) on delete cascade,
+                            created_at timestamptz not null default current_timestamp
+                        );
+                        create index user_notifications_user_created_idx on user_notifications(user_id, created_at desc);
+                        insert into users(id) values(md5('legacy-user')::uuid);
+                        insert into user_notifications(id, user_id)
+                        values(md5('legacy-notification')::uuid, md5('legacy-user')::uuid);
+                        """);
+                }
+                PostgresDatabase database = new PostgresDatabase();
+                database.setConnection(new JdbcConnection(connection));
+                database.setDefaultSchemaName(schema);
+                database.setLiquibaseSchemaName(schema);
+                try (liquibase.Liquibase migrations = new liquibase.Liquibase(
+                    "db/changelog/migrations/010-rename-notifications.yaml", resources, database)) {
+                    migrations.update(new liquibase.Contexts(), new liquibase.LabelExpression());
+                    try (Statement statement = connection.createStatement(); ResultSet resultSet = statement.executeQuery("""
+                        select count(*) from pg_constraint
+                        where conrelid = 'notifications'::regclass
+                            and conname = 'notifications_user_id_fk' and contype = 'f'
+                            and confrelid = 'users'::regclass and confdeltype = 'c'
+                        """)) {
+                        Assertions.assertTrue(resultSet.next());
+                        Assertions.assertEquals(1, resultSet.getInt(1));
+                    }
+                    try (Statement statement = connection.createStatement(); ResultSet resultSet = statement.executeQuery("""
+                        select count(*) from notifications where id = md5('legacy-notification')::uuid
+                            and user_id = md5('legacy-user')::uuid
+                        """)) {
+                        Assertions.assertTrue(resultSet.next());
+                        Assertions.assertEquals(1, resultSet.getInt(1));
+                    }
+                }
+            }
+        } finally {
+            try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+                statement.execute("drop schema " + schema + " cascade");
+            }
+        }
     }
 
     @Test
