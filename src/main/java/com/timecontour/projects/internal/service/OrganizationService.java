@@ -18,77 +18,77 @@ import static com.timecontour.shared.Checks.*;
 
 public interface OrganizationService {
     /**
-     * Checks whether the project code is already in use.
+     * Проверяет, используется ли код проекта.
      */
     boolean hasCode(String code);
 
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     List<ProjectView> list(UUID user);
 
     /**
-     * Creates the requested resource after validating its input and permissions.
+     * Создаёт запрошенный ресурс после проверки данных и полномочий.
      */
     UUID create(UUID user, ProjectCreateRequest input);
 
     /**
-     * Returns departments belonging to the selected project.
+     * Возвращает отделы выбранного проекта.
      */
     List<TeamDepartment> units(UUID user, UUID id);
 
     /**
-     * Creates a department after validating the project management permissions.
+     * Создаёт отдел после проверки полномочий управления проектом.
      */
     UUID addUnit(UUID user, UUID id, DepartmentRequest input);
 
     /**
-     * Updates the department's editable fields.
+     * Обновляет редактируемые поля отдела.
      */
     void rename(UUID user, UUID id, UUID unit, DepartmentRequest input);
 
     /**
-     * Removes a department only if no dependent assignments remain.
+     * Удаляет отдел только при отсутствии зависимых назначений.
      */
     void removeUnit(UUID user, UUID id, UUID unit);
 
     /**
-     * Returns project departments, membership hierarchy and management permissions.
+     * Возвращает отделы проекта, иерархию участников и полномочия управления.
      */
     OrganizationTree tree(UUID user, UUID id);
 
     /**
-     * Searches the user directory for authorized administrators.
+     * Выполняет поиск пользователей для уполномоченных администраторов.
      */
     List<Person> directory(UUID user, String q, Integer page);
 
     /**
-     * Returns the eligible candidates subject to the supplied filters.
+     * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     List<CandidateView> candidates(UUID user, UUID id, String q, Integer page);
 
     /**
-     * Returns eligible supervisors for the selected department and role.
+     * Возвращает допустимых руководителей для выбранного отдела и роли.
      */
     List<UUID> supervisors(UUID user, UUID id, Role role, UUID departmentId);
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     UUID assign(UUID user, UUID id, MemberAssignmentRequest input);
 
     /**
-     * Applies the requested change after checking permissions and current state.
+     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
      */
     void change(UUID user, UUID id, UUID member, MemberAssignmentRequest input);
 
     /**
-     * Replaces the project manager and preserves permitted reporting relationships.
+     * Заменяет руководителя проекта и сохраняет допустимые связи подчинённости.
      */
     void replace(UUID user, UUID id, MemberAssignmentRequest input);
 
     /**
-     * Removes an authorized project member or resource.
+     * Удаляет участника или ресурс проекта после проверки полномочий.
      */
     void remove(UUID user, UUID id, UUID member);
 }

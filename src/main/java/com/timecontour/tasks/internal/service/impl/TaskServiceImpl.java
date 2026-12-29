@@ -47,7 +47,7 @@ public class TaskServiceImpl implements TaskService {
     private final Clock clock;
 
     /**
-     * Prevents membership changes while dependent tasks are still assigned.
+     * Запрещает изменения состава участников при наличии зависимых назначений на задачи.
      */
     @EventListener
     public void checkTransfer(BeforeTransfer event) {
@@ -56,7 +56,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Loads the task and checks whether the actor may perform the requested action.
+     * Загружает задачу и проверяет право пользователя на запрошенное действие.
      */
     private Task authorize(Team t, UUID task, String action) {
         Task row = query.readable(t, task);
@@ -65,14 +65,14 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Rejects updates based on an outdated entity version.
+     * Отклоняет обновления, основанные на устаревшей версии сущности.
      */
     private void checkVersion(Task row, Long version) {
         conflict(version != null && version == row.getVersion(), "Задача изменилась. Обновите страницу.");
     }
 
     /**
-     * Creates the requested resource after validating its input and permissions.
+     * Создаёт запрошенный ресурс после проверки данных и полномочий.
      */
     @Transactional
     public UUID create(UUID user, UUID id, TaskInput input) {
@@ -91,7 +91,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Applies the validated update with authorization and version checks.
+     * Применяет проверенное обновление с контролем полномочий и версии.
      */
     public void update(UUID user, UUID id, UUID task, TaskInput input) {
         Team t = access.write(id, user);
@@ -105,7 +105,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Removes a resource after checking permissions and dependent data.
+     * Удаляет ресурс после проверки полномочий и зависимых данных.
      */
     public void delete(UUID user, UUID id, UUID task) {
         Team t = access.write(id, user);
@@ -116,7 +116,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     public void assign(UUID user, UUID id, UUID task, TaskAssignmentRequest input) {
         Team t = access.write(id, user);
@@ -127,7 +127,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     private void assign(Team t, Task row, UUID member) {
         if (member != null && !Objects.equals(member, row.getAssigneeMemberId())) {
@@ -146,14 +146,14 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Checks whether the supplied values describe the same resource.
+     * Проверяет, описывают ли переданные значения один и тот же ресурс.
      */
     private static boolean same(BigDecimal left, BigDecimal right) {
         return left == null ? right == null : right != null && left.compareTo(right) == 0;
     }
 
     /**
-     * Records an idempotent task comment and any valid shift progress.
+     * Идемпотентно сохраняет комментарий задачи и допустимые данные о выполнении работ за смену.
      */
     public UUID comment(UUID user, UUID id, UUID task, TaskCommentRequest input) {
         Team t = access.write(id, user);
@@ -189,7 +189,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Creates a validated relationship between two tasks.
+     * Создаёт проверенную связь между двумя задачами.
      */
     public void link(UUID user, UUID id, UUID task, TaskRelationRequest input) {
         Team t = access.write(id, user);
@@ -197,7 +197,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Removes the specified task relationship.
+     * Удаляет указанную связь между задачами.
      */
     public void unlink(UUID user, UUID id, UUID task, UUID other) {
         Team t = access.write(id, user);
@@ -205,7 +205,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Validates and persists a relationship between two distinct tasks.
+     * Проверяет и сохраняет связь между двумя различными задачами.
      */
     private void connect(Team t, Task row, UUID other, boolean add) {
         require(!row.getId().equals(other), "Задача не может ссылаться на себя.");
@@ -223,7 +223,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Validates and applies the requested status transition.
+     * Проверяет и применяет запрошенный переход статуса.
      */
     public void status(UUID user, UUID id, UUID task, TaskStatusRequest input) {
         Team t = access.write(id, user);
@@ -233,21 +233,21 @@ public class TaskServiceImpl implements TaskService {
     }
 
     /**
-     * Submits completed work for review.
+     * Отправляет завершённую работу на проверку.
      */
     public void submit(UUID user, UUID id, UUID task) {
         authorize(access.write(id, user), task, "submit").review("submit", null, clock.instant());
     }
 
     /**
-     * Accepts completed construction work after checking the review permissions.
+     * Принимает завершённую строительную работу после проверки полномочий приёмки.
      */
     public void accept(UUID user, UUID id, UUID task) {
         authorize(access.write(id, user), task, "review").review("accept", null, clock.instant());
     }
 
     /**
-     * Returns work for correction with the review comment.
+     * Возвращает работу на доработку с комментарием проверяющего.
      */
     public void revise(UUID user, UUID id, UUID task, TaskReviewRequest input) {
         authorize(access.write(id, user), task, "review").review("return", input.comment(), clock.instant());

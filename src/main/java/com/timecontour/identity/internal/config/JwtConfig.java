@@ -13,7 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class JwtConfig {
 
     /**
-     * Creates the password encoder used for account credentials.
+     * Создаёт кодировщик паролей учётных записей.
      */
     @Bean
     public PasswordEncoder passwordEncoder() {

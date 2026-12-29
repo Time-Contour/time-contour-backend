@@ -56,14 +56,14 @@ public class OrganizationServiceImpl implements OrganizationService {
     private final Clock clock;
 
     /**
-     * Checks whether the project code is already in use.
+     * Проверяет, используется ли код проекта.
      */
     public boolean hasCode(String code) {
         return projectRepository.existsByCode(code);
     }
 
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     public List<ProjectView> list(UUID user) {
         boolean admin = users.admin(user);
@@ -81,7 +81,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Creates the requested resource after validating its input and permissions.
+     * Создаёт запрошенный ресурс после проверки данных и полномочий.
      */
     @Transactional
     public UUID create(UUID user, ProjectCreateRequest input) {
@@ -98,7 +98,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Loads the project with write access and checks management permissions.
+     * Загружает проект с правом записи и проверяет полномочия управления.
      */
     private Team manage(UUID id, UUID user) {
         Team t = access.write(id, user);
@@ -107,14 +107,14 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Returns departments belonging to the selected project.
+     * Возвращает отделы выбранного проекта.
      */
     public List<TeamDepartment> units(UUID user, UUID id) {
         return access.read(id, user).departments();
     }
 
     /**
-     * Creates a department after validating the project management permissions.
+     * Создаёт отдел после проверки полномочий управления проектом.
      */
     @Transactional
     public UUID addUnit(UUID user, UUID id, DepartmentRequest input) {
@@ -123,7 +123,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Updates the department's editable fields.
+     * Обновляет редактируемые поля отдела.
      */
     @Transactional
     public void rename(UUID user, UUID id, UUID unit, DepartmentRequest input) {
@@ -133,7 +133,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Removes a department only if no dependent assignments remain.
+     * Удаляет отдел только при отсутствии зависимых назначений.
      */
     @Transactional
     public void removeUnit(UUID user, UUID id, UUID unit) {
@@ -145,7 +145,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Returns project departments, membership hierarchy and management permissions.
+     * Возвращает отделы проекта, иерархию участников и полномочия управления.
      */
     public OrganizationTree tree(UUID user, UUID id) {
         Team t = access.read(id, user);
@@ -159,7 +159,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Returns a bounded page of directory matches.
+     * Возвращает страницу результатов поиска пользователей с ограниченным размером.
      */
     private List<Person> search(String q, Integer page) {
         require((q == null || q.length() <= 255) && (page == null || page >= 0 && page < 100000), "Проверьте поиск.");
@@ -167,7 +167,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Searches the user directory for authorized administrators.
+     * Выполняет поиск пользователей для уполномоченных администраторов.
      */
     public List<Person> directory(UUID user, String q, Integer page) {
         allow(users.admin(user));
@@ -175,7 +175,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Returns the eligible candidates subject to the supplied filters.
+     * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     public List<CandidateView> candidates(UUID user, UUID id, String q, Integer page) {
         Team t = access.read(id, user);
@@ -185,7 +185,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Returns eligible supervisors for the selected department and role.
+     * Возвращает допустимых руководителей для выбранного отдела и роли.
      */
     public List<UUID> supervisors(UUID user, UUID id, Role role, UUID departmentId) {
         require(role != null, "Выберите должность.");
@@ -193,7 +193,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     @Transactional
     public UUID assign(UUID user, UUID id, MemberAssignmentRequest input) {
@@ -201,7 +201,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Applies the requested change after checking permissions and current state.
+     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
      */
     @Transactional
     public void change(UUID user, UUID id, UUID member, MemberAssignmentRequest input) {
@@ -209,7 +209,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Persists the validated resource within the current transaction.
+     * Сохраняет проверенный ресурс в текущей транзакции.
      */
     private UUID save(UUID user, Team t, UUID member, MemberAssignmentRequest input) {
         TeamMember old = member == null ? null : t.member(member);
@@ -242,7 +242,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Publishes notifications after a project membership change.
+     * Публикует уведомления после изменения состава участников проекта.
      */
     private void changed(UUID actor, TeamMember old, ProjectMember row) {
         log.info("membership actor={} project={} before={} after={}", actor, row.getProjectId(), old, ProjectMapper.member(row));
@@ -251,7 +251,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Replaces the project manager and preserves permitted reporting relationships.
+     * Заменяет руководителя проекта и сохраняет допустимые связи подчинённости.
      */
     @Transactional
     public void replace(UUID user, UUID id, MemberAssignmentRequest input) {
@@ -270,7 +270,7 @@ public class OrganizationServiceImpl implements OrganizationService {
         require(users.exists(input.userId()), "Аккаунт не найден.");
         ProjectMember next = existing == null ? new ProjectMember(id, input.userId()) : projectMemberRepository.findById(existing.id()).orElseThrow();
         List<ProjectMember> children = projectMemberRepository.findByProjectId(id).stream().filter(m -> prev.id().equals(m.getSupervisorMemberId())).toList();
-        // Detach direct reports only inside this transaction to satisfy the unique manager index.
+        // Временно отвязываем непосредственных подчинённых в пределах транзакции, чтобы не нарушить уникальность руководителя проекта.
         for (ProjectMember child : children) {
             child.assign(child.getRole(), child.getDepartmentId(), null);
         }
@@ -287,7 +287,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Checks that no dependent assignments prevent removing the membership.
+     * Проверяет отсутствие зависимых назначений, препятствующих удалению участника.
      */
     private void detachable(Team t, UUID member) {
         conflict(t.members().values().stream().noneMatch(m -> member.equals(m.supervisorMemberId())),
@@ -296,7 +296,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Removes an authorized project member or resource.
+     * Удаляет участника или ресурс проекта после проверки полномочий.
      */
     @Transactional
     public void remove(UUID user, UUID id, UUID member) {

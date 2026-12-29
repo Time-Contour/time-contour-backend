@@ -31,21 +31,21 @@ public class ProjectAccessImpl implements ProjectAccess {
     private final UserDirectory users;
 
     /**
-     * Checks membership in the selected project.
+     * Проверяет участие пользователя в выбранном проекте.
      */
     public boolean participant(UUID project, UUID user) {
         return projectMemberRepository.existsByProjectIdAndUserId(project, user);
     }
 
     /**
-     * Returns the identifiers of projects eligible for background processing.
+     * Возвращает идентификаторы проектов, доступных для фоновой обработки.
      */
     public List<UUID> projectIds() {
         return projectRepository.ids();
     }
 
     /**
-     * Acquires the project database lock inside the current transaction.
+     * Устанавливает блокировку проекта в базе данных в текущей транзакции.
      */
     @Transactional
     public void lock(UUID id) {
@@ -53,21 +53,21 @@ public class ProjectAccessImpl implements ProjectAccess {
     }
 
     /**
-     * Returns the configured project time zone.
+     * Возвращает настроенный часовой пояс проекта.
      */
     public String timezone(UUID project) {
         return projectRepository.findById(project).orElseThrow(Checks::missing).getTimezone();
     }
 
     /**
-     * Loads a consistent snapshot for the project or task group.
+     * Загружает согласованный снимок данных проекта или группы задач.
      */
     public Team snapshot(UUID project) {
         return load(project, null, false);
     }
 
     /**
-     * Atomically reserves quota or rejects the operation when the daily limit is reached.
+     * Атомарно резервирует генерацию или отклоняет запрос при исчерпании суточного лимита.
      */
     @Transactional
     public boolean reserve(UUID project, Instant now) {
@@ -76,14 +76,14 @@ public class ProjectAccessImpl implements ProjectAccess {
     }
 
     /**
-     * Loads project context after checking read access.
+     * Загружает контекст проекта после проверки права на чтение.
      */
     public Team read(UUID project, UUID user) {
         return load(project, Objects.requireNonNull(user), false);
     }
 
     /**
-     * Loads the project under a database lock after checking access.
+     * Загружает проект с блокировкой в базе данных после проверки доступа.
      */
     @Transactional
     public Team write(UUID project, UUID user) {
@@ -91,7 +91,7 @@ public class ProjectAccessImpl implements ProjectAccess {
     }
 
     /**
-     * Loads project data and checks the actor's access.
+     * Загружает данные проекта и проверяет доступ пользователя.
      */
     private Team load(UUID id, UUID user, boolean lock) {
         Project p = (lock ? projectRepository.lock(id) : projectRepository.findById(id)).orElseThrow(Checks::missing);

@@ -8,7 +8,7 @@ public final class Checks {
     }
 
     /**
-     * Rejects an operation when its access condition is false.
+     * Отклоняет операцию, если условие доступа не выполнено.
      */
     public static void allow(boolean ok) {
         if (!ok) {
@@ -17,7 +17,7 @@ public final class Checks {
     }
 
     /**
-     * Rejects invalid input when the supplied validation condition is false.
+     * Отклоняет входные данные, не удовлетворяющие условию проверки.
      */
     public static void require(boolean ok, String message) {
         if (!ok) {
@@ -26,7 +26,7 @@ public final class Checks {
     }
 
     /**
-     * Rejects operations that conflict with the current resource state.
+     * Отклоняет операцию, несовместимую с текущим состоянием ресурса.
      */
     public static void conflict(boolean ok, String message) {
         if (!ok) {
@@ -35,7 +35,7 @@ public final class Checks {
     }
 
     /**
-     * Creates an HTTP error for a missing resource.
+     * Формирует HTTP-ошибку для отсутствующего ресурса.
      */
     public static ResponseStatusException missing() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Запись не найдена.");

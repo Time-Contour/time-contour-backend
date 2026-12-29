@@ -11,17 +11,17 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface NotificationRepository extends JpaRepository<UserNotification, UUID> {
     /**
-     * Counts notifications owned by the account.
+     * Подсчитывает уведомления пользователя.
      */
     long countByUserId(UUID userId);
 
     /**
-     * Returns up to fifty latest entries for the supplied user.
+     * Возвращает до пятидесяти последних записей указанного пользователя.
      */
     List<UserNotification> findTop50ByUserIdOrderByCreatedAtDesc(UUID userId);
 
     /**
-     * Finds records by id and user id.
+     * Находит запись по идентификатору и идентификатору пользователя.
      */
     Optional<UserNotification> findByIdAndUserId(UUID id, UUID userId);
 

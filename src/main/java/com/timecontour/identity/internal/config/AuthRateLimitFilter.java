@@ -11,7 +11,7 @@ import java.util.Map;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Bounded single-instance protection. A deployment proxy should enforce distributed limits.
+ * Защита с ограниченным числом записей для одного экземпляра приложения. Распределённые ограничения следует применять на прокси.
  */
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
@@ -36,7 +36,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Determines the remaining delay before another attempt.
+     * Определяет оставшееся время ожидания перед следующей попыткой.
      */
     private synchronized long retryAfter(String address) {
         long now = clock.millis();
@@ -56,7 +56,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Determines whether the request should bypass this filter.
+     * Определяет, должен ли запрос обойти данный фильтр.
      */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -66,7 +66,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Validates authentication or request limits before continuing the servlet filter chain.
+     * Проверяет аутентификацию или лимиты запросов перед продолжением цепочки фильтров сервлетов.
      */
     @Override
     protected void doFilterInternal(

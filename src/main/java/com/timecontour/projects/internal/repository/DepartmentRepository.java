@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface DepartmentRepository extends JpaRepository<Department, UUID> {
     /**
-     * Finds records by project id order by code.
+     * Находит отделы проекта с сортировкой по коду.
      */
     List<Department> findByProjectIdOrderByCode(UUID id);
 }

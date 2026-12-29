@@ -143,7 +143,7 @@ public final class RiskSchema {
         builder -> builder.schemas(Map.of(ID, DEFINITION))).getSchema(SchemaLocation.of(ID));
 
     /**
-     * Validates input against the applicable constraints.
+     * Проверяет соответствие входных данных установленным ограничениям.
      */
     public static void validate(String content) {
         if (content == null || content.length() > 64000 || !SCHEMA.validate(content, InputFormat.JSON).isEmpty()) {

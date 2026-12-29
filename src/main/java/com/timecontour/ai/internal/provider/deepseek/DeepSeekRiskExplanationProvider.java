@@ -27,14 +27,14 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
     }
 
     /**
-     * Returns the configured AI provider identifier.
+     * Возвращает идентификатор настроенного AI-провайдера.
      */
     public String name() {
         return "DEEPSEEK";
     }
 
     /**
-     * Generates a structured AI risk result for the task context.
+     * Формирует структурированный результат анализа рисков по контексту задачи.
      */
     public RiskAnalysisResult explain(RiskContext context) {
         NetworkGuard.check();

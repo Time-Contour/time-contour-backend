@@ -12,7 +12,7 @@ import static com.timecontour.projects.api.Role.*;
 import static com.timecontour.shared.Checks.require;
 
 /**
- * The loaded project membership and permissions of the current actor.
+ * Загруженные сведения об участниках проекта и правах текущего пользователя.
  */
 public record Team(UUID projectId, String name, String timezone, List<TeamDepartment> departments,
                    Map<UUID, TeamMember> members, TeamMember actor, boolean admin) {
@@ -20,7 +20,7 @@ public record Team(UUID projectId, String name, String timezone, List<TeamDepart
     private static final int MAX_REPORTING_DEPTH = 4;
 
     /**
-     * Finds a department within the selected project.
+     * Находит отдел в выбранном проекте.
      */
     public TeamDepartment department(UUID departmentId) {
         for (TeamDepartment department : departments) {
@@ -32,7 +32,7 @@ public record Team(UUID projectId, String name, String timezone, List<TeamDepart
     }
 
     /**
-     * Resolves a member within the selected project or rejects the request.
+     * Находит участника выбранного проекта или отклоняет запрос.
      */
     public TeamMember member(UUID memberId) {
         require(memberId != null && members.containsKey(memberId), "Выберите участника этого проекта.");
@@ -40,21 +40,21 @@ public record Team(UUID projectId, String name, String timezone, List<TeamDepart
     }
 
     /**
-     * Returns the actor's project role; an administrator may have no membership.
+     * Возвращает проектную роль пользователя; администратор может не состоять в проекте.
      */
     public Role role() {
         return actor == null ? null : actor.role();
     }
 
     /**
-     * Indicates whether the actor is the project manager.
+     * Проверяет, является ли пользователь руководителем проекта.
      */
     public boolean manager() {
         return role() == PROJECT_MANAGER;
     }
 
     /**
-     * Checks whether the target is the actor or reports to the actor through the hierarchy.
+     * Проверяет, является ли участник самим пользователем или его подчинённым по иерархии.
      */
     public boolean owns(TeamMember target) {
         if (target == null || actor == null) {
@@ -75,7 +75,7 @@ public record Team(UUID projectId, String name, String timezone, List<TeamDepart
     }
 
     /**
-     * Checks whether the actor manages the project or leads the specified department.
+     * Проверяет, управляет ли пользователь проектом или указанным отделом.
      */
     public boolean leads(UUID departmentId) {
         if (manager()) {

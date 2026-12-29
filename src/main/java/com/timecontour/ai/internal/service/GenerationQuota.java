@@ -6,17 +6,17 @@ import java.util.UUID;
 
 public interface GenerationQuota {
     /**
-     * Returns the user's remaining daily generation quota.
+     * Возвращает остаток суточной квоты генераций пользователя.
      */
     GenerationUsage get(UUID userId);
 
     /**
-     * Atomically reserves quota or rejects the operation when the daily limit is reached.
+     * Атомарно резервирует генерацию или отклоняет запрос при исчерпании суточного лимита.
      */
     LocalDate reserve(UUID userId);
 
     /**
-     * Restores one generation reservation for the matching usage day.
+     * Возвращает одну зарезервированную генерацию в квоту за соответствующий день.
      */
     void refund(UUID userId, LocalDate day);
 }

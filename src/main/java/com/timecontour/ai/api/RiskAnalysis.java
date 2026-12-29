@@ -6,12 +6,12 @@ import java.util.*;
 public interface RiskAnalysis {
 
     /**
-     * Obtains and validates a risk analysis for the supplied task facts.
+     * Получает и проверяет результат анализа рисков по переданным данным задач.
      */
     RiskAnalysisResult analyze(RiskContext context);
 
     /**
-     * Returns the configured risk-analysis provider.
+     * Возвращает настроенный провайдер анализа рисков.
      */
     String provider();
 }

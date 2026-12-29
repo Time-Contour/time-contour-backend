@@ -41,7 +41,7 @@ public class RiskTransactionsImpl implements RiskTransactions {
     private final ObjectMapper json;
 
     /**
-     * Computes a stable SHA-256 digest for analysis input.
+     * Вычисляет стабильный хеш SHA-256 входных данных анализа.
      */
     private String digest(String text) {
         try {
@@ -53,14 +53,14 @@ public class RiskTransactionsImpl implements RiskTransactions {
     }
 
     /**
-     * Builds a bounded, validated context for the AI provider.
+     * Формирует проверенный контекст ограниченного размера для AI-провайдера.
      */
     private RiskContext context(Team team, TaskClaim claim) {
         return metrics.context(team, claim.group(), LocalDate.now(clock.withZone(ZoneId.of(team.timezone()))));
     }
 
     /**
-     * Reserves the project analysis budget and prepares a consistent input snapshot.
+     * Резервирует лимит анализа проекта и формирует согласованный снимок входных данных.
      */
     public RiskJob prepare(UUID project, UUID task) {
         TaskClaim claim = tasks.claim(project, task);
@@ -73,14 +73,14 @@ public class RiskTransactionsImpl implements RiskTransactions {
             return null;
         }
         if (!access.reserve(project, clock.instant())) {
-            // Roll back the lease as well. This project will be checked on the next hourly tick.
+            // Отменяем также резервирование анализа. Проект будет проверен при следующем запуске планировщика.
             throw new BudgetExhausted();
         }
         return new RiskJob(claim, input, hash);
     }
 
     /**
-     * Stores validated analysis results only if the underlying task facts are still current.
+     * Сохраняет проверенные результаты анализа, только если исходные данные задач ещё актуальны.
      */
     public void commit(RiskJob job, RiskAnalysisResult result) {
         TaskClaim claim = job.claim();
@@ -114,7 +114,7 @@ public class RiskTransactionsImpl implements RiskTransactions {
     }
 
     /**
-     * Publishes notifications to the relevant project participants.
+     * Публикует уведомления для соответствующих участников проекта.
      */
     private void notify(Team team, AiRisk risk, TaskClaim claim, Instant now) {
         Set<UUID> recipients = new HashSet<>();

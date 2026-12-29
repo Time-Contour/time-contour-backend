@@ -28,7 +28,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
-    // Unknown accounts still incur the expensive password check.
+    // Даже для несуществующей учётной записи выполняется ресурсоёмкая проверка пароля.
     private final String dummyHash;
 
     public AuthServiceImpl(
@@ -43,14 +43,14 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
-     * Normalizes email values for storage and lookup.
+     * Нормализует адрес электронной почты для хранения и поиска.
      */
     private static String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
     /**
-     * Checks password requirements.
+     * Проверяет соответствие пароля установленным требованиям.
      */
     private static void validatePassword(String password) {
         if (password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
@@ -60,7 +60,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
-     * Verifies the supplied password against the stored hash.
+     * Сверяет переданный пароль с сохранённым хешем.
      */
     private void verifyPassword(User user, String password) {
         String hash = user.getCredentials() == null ? dummyHash : user.getCredentials().getPasswordHash();
@@ -71,7 +71,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
-     * Checks the current account password before allowing a sensitive change.
+     * Проверяет текущий пароль перед изменением конфиденциальных данных учётной записи.
      */
     private void verifyCurrentPassword(User user, String password) {
         try {
@@ -82,7 +82,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
-     * Validates account credentials and issues an access token.
+     * Проверяет учётные данные и выдаёт токен доступа.
      */
     @Override
     @Transactional(readOnly = true)
@@ -99,7 +99,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
-     * Creates a user account with the default system role and issues a token.
+     * Создаёт учётную запись с системной ролью по умолчанию и выдаёт токен.
      */
     @Override
     @Transactional
@@ -124,7 +124,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
-     * Verifies the current password and replaces the password hash.
+     * Проверяет текущий пароль и заменяет его хеш.
      */
     @Override
     @Transactional
@@ -139,7 +139,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
-     * Validates account credentials and changes the normalized email.
+     * Проверяет учётные данные и изменяет нормализованный адрес электронной почты.
      */
     @Override
     @Transactional

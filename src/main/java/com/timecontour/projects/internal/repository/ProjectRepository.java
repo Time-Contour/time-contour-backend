@@ -9,19 +9,19 @@ import org.springframework.data.jpa.repository.*;
 
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
     /**
-     * Acquires the project database lock inside the current transaction.
+     * Устанавливает блокировку проекта в базе данных в текущей транзакции.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Project p where id=:id")
     Optional<Project> lock(UUID id);
 
     /**
-     * Checks whether a record exists by code.
+     * Проверяет наличие записи с указанным кодом.
      */
     boolean existsByCode(String code);
 
     /**
-     * Returns project identifiers without loading their entities.
+     * Возвращает идентификаторы проектов без загрузки сущностей.
      */
     @Query("select p.id from Project p order by p.id")
     List<UUID> ids();

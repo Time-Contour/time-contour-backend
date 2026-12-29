@@ -10,7 +10,7 @@ import reactor.core.publisher.Flux;
 @Profile("local")
 class MockAssistantChatProvider implements AssistantChatProvider {
     /**
-     * Streams the assistant response using the configured chat provider.
+     * Передаёт ответ ассистента потоком через настроенный провайдер.
      */
     public Flux<String> stream(List<Message> messages) {
         return Flux.just("LOCAL_MOCK · Демонстрационный ответ. ",

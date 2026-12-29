@@ -40,7 +40,7 @@ class ConstructionSchemaTests {
 
     @Test
     void existingInstallationRecognizesOldAuthorsAndSqlPaths() throws Exception {
-        // Only this disposable CI database is rewritten to simulate the previous release.
+        // Для имитации предыдущей версии изменяется только эта одноразовая база данных CI.
         try (Connection connection = dataSource.getConnection(); Statement stmt = connection.createStatement()) {
             Assertions.assertEquals(9, stmt.executeUpdate("""
                 update databasechangelog set
@@ -60,7 +60,7 @@ class ConstructionSchemaTests {
         migrationPreservesLegacyRowsAndLinks();
     }
 
-    // A dedicated, empty CI database. Apply the previous schema before Boot migrates and validates it.
+    // Выделенная пустая база данных CI. Применяем предыдущую схему до запуска миграций и проверки схемы Spring Boot.
     @DynamicPropertySource
     static void legacy(DynamicPropertyRegistry properties) throws Exception {
         try (Connection connection = DriverManager.getConnection("jdbc:postgresql://localhost:5432/timecontour_ci",

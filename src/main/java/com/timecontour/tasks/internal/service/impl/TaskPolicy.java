@@ -13,14 +13,14 @@ import static com.timecontour.projects.api.Role.*;
 @Component
 class TaskPolicy {
     /**
-     * Checks whether the actor may read the task.
+     * Проверяет право пользователя на чтение задачи.
      */
     boolean reads(Team t, Task task) {
         return t.admin() || leads(t, task) || related(t, task);
     }
 
     /**
-     * Checks whether the task belongs to the actor's reporting hierarchy.
+     * Проверяет, относится ли задача к иерархии подчинения пользователя.
      */
     private boolean related(Team t, Task task) {
         UUID id = task.getAssigneeMemberId();
@@ -28,7 +28,7 @@ class TaskPolicy {
     }
 
     /**
-     * Checks whether the actor leads the project or department.
+     * Проверяет, руководит ли пользователь проектом или отделом.
      */
     private boolean leads(Team t, Task task) {
         if (!t.leads(task.getDepartmentId())) {
@@ -38,14 +38,14 @@ class TaskPolicy {
     }
 
     /**
-     * Checks whether the actor may assign the task.
+     * Проверяет право пользователя назначать исполнителя задачи.
      */
     boolean canAssign(Team t, Task task) {
         return t.admin() || leads(t, task) || t.role() == BRIGADIER && related(t, task);
     }
 
     /**
-     * Checks whether a member is eligible for the task assignment.
+     * Проверяет, может ли участник быть назначен на задачу.
      */
     boolean candidate(Team t, Task task, TeamMember person) {
         return task.getDepartmentId().equals(person.departmentId()) && canAssign(t, task)
@@ -55,7 +55,7 @@ class TaskPolicy {
     }
 
     /**
-     * Computes the task actions available to the current project member.
+     * Определяет действия с задачей, доступные текущему участнику проекта.
      */
     Set<String> actions(Team t, Task task) {
         HashSet<String> list = new HashSet<String>();

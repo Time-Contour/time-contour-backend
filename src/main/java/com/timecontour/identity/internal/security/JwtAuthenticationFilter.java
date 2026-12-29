@@ -29,7 +29,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Validates authentication or request limits before continuing the servlet filter chain.
+     * Проверяет аутентификацию или лимиты запросов перед продолжением цепочки фильтров сервлетов.
      */
     @Override
     protected void doFilterInternal(
@@ -53,7 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
             securityContext.setAuthentication(authentication);
             SecurityContextHolder.setContext(securityContext);
-            // Restore the authenticated principal on MVC's final async dispatch without a session.
+            // Восстанавливаем аутентифицированного пользователя при заключительной асинхронной диспетчеризации MVC без использования сессии.
             requestContexts.saveContext(securityContext, request, response);
         } catch (AuthenticationException ex) {
             SecurityContextHolder.clearContext();

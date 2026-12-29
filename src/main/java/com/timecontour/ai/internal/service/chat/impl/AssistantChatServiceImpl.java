@@ -25,7 +25,7 @@ public class AssistantChatServiceImpl implements AssistantChatService {
     }
 
     /**
-     * Streams the assistant response using the configured chat provider.
+     * Передаёт ответ ассистента потоком через настроенный провайдер.
      */
     public Flux<String> stream(AssistantChatRequest request) {
         NetworkGuard.check();
@@ -39,10 +39,10 @@ public class AssistantChatServiceImpl implements AssistantChatService {
         });
     }
 
-    // Keep the latest question and as many complete exchanges as fit the context window.
+    // Сохраняем последний вопрос и столько полных пар вопрос–ответ, сколько помещается в контекстное окно.
 
     /**
-     * Builds a bounded, validated context for the AI provider.
+     * Формирует проверенный контекст ограниченного размера для AI-провайдера.
      */
     public static List<Message> context(List<ChatTurn> turns) {
         int last = turns.size() - 1;

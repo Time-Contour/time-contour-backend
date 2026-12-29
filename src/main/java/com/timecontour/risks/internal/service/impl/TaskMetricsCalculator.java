@@ -18,14 +18,14 @@ import org.springframework.stereotype.Component;
 @Component
 class TaskMetricsCalculator {
     /**
-     * Builds a bounded, validated context for the AI provider.
+     * Формирует проверенный контекст ограниченного размера для AI-провайдера.
      */
     RiskContext context(Team team, List<TaskSnapshot> rows, LocalDate today) {
         return new RiskContext("group-v1", today, rows.stream().map(t -> fact(team, t, today)).toList());
     }
 
     /**
-     * Converts a task snapshot into model-ready facts and progress metrics.
+     * Преобразует снимок задачи в данные и показатели выполнения для AI-модели.
      */
     private RiskTaskFact fact(Team team, TaskSnapshot task, LocalDate today) {
         TeamDepartment department = team.department(task.department());
@@ -56,14 +56,14 @@ class TaskMetricsCalculator {
     }
 
     /**
-     * Calculates a rounded average, returning null when no days are available.
+     * Вычисляет округлённое среднее значение; при отсутствии дней возвращает null.
      */
     private static BigDecimal divide(BigDecimal amount, long days) {
         return days <= 0 ? null : amount.divide(BigDecimal.valueOf(days), 3, RoundingMode.HALF_UP);
     }
 
     /**
-     * Counts working days inclusively, excluding weekends.
+     * Подсчитывает рабочие дни включительно, исключая выходные.
      */
     static long days(LocalDate a, LocalDate b) {
         long length = Math.max(0, b.toEpochDay() - a.toEpochDay() + 1);
@@ -77,7 +77,7 @@ class TaskMetricsCalculator {
     }
 
     /**
-     * Adds working days to a date, skipping weekends.
+     * Прибавляет к дате рабочие дни, пропуская выходные.
      */
     static LocalDate plus(LocalDate date, int days) {
         while (date.getDayOfWeek().getValue() > 5) {
@@ -94,7 +94,7 @@ class TaskMetricsCalculator {
     }
 
     /**
-     * Redacts sensitive values and bounds text supplied to the model.
+     * Скрывает конфиденциальные данные и ограничивает объём текста для модели.
      */
     private static String clean(String value) {
         if (value == null) {

@@ -5,7 +5,7 @@ import reactor.core.publisher.Flux;
 
 public interface AssistantChatService {
     /**
-     * Streams a validated conversation without holding a database transaction.
+     * Передаёт проверенный диалог потоком, не удерживая транзакцию базы данных.
      */
     Flux<String> stream(AssistantChatRequest request);
 }

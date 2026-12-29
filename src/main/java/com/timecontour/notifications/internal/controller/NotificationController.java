@@ -16,7 +16,7 @@ public class NotificationController {
     private final NotificationApplicationService notificationService;
 
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     @GetMapping
     public ResponseEntity<List<NotificationView>> list(@AuthenticationPrincipal UUID userId) {
@@ -24,7 +24,7 @@ public class NotificationController {
     }
 
     /**
-     * Marks a notification as read after verifying ownership.
+     * Помечает уведомление прочитанным после проверки его принадлежности пользователю.
      */
     @PatchMapping("/{notificationId}/read")
     public ResponseEntity<Void> markRead(@AuthenticationPrincipal UUID userId,

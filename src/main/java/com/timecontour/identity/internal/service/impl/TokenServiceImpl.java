@@ -49,7 +49,7 @@ public class TokenServiceImpl implements TokenService {
     }
 
     /**
-     * Issues an authenticated session token for the account.
+     * Выдаёт токен аутентификации учётной записи.
      */
     @Override
     public AuthResponse issue(User user) {
@@ -79,7 +79,7 @@ public class TokenServiceImpl implements TokenService {
     }
 
     /**
-     * Validates the signed token and constructs authentication.
+     * Проверяет подпись токена и формирует объект аутентификации.
      */
     @Override
     public UsernamePasswordAuthenticationToken verify(String token) {
@@ -114,7 +114,7 @@ public class TokenServiceImpl implements TokenService {
     }
 
     /**
-     * Checks token claims required by the authentication configuration.
+     * Проверяет обязательные поля токена согласно настройкам аутентификации.
      */
     private void validateClaims(JWTClaimsSet claims) {
         Instant now = clock.instant();
@@ -138,7 +138,7 @@ public class TokenServiceImpl implements TokenService {
     }
 
     /**
-     * Creates an authentication failure for an invalid token.
+     * Формирует ошибку аутентификации при недействительном токене.
      */
     private static BadCredentialsException invalidToken() {
         return new BadCredentialsException("Invalid access token");

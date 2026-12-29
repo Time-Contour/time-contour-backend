@@ -53,7 +53,7 @@ public class Project {
     private int aiDailyLimit = 100;
 
     /**
-     * Atomically reserves quota or rejects the operation when the daily limit is reached.
+     * Атомарно резервирует генерацию или отклоняет запрос при исчерпании суточного лимита.
      */
     public boolean reserve(LocalDate day) {
         if (!day.equals(aiUsageDay)) {

@@ -8,7 +8,7 @@ public final class RiskMapper {
     }
 
     /**
-     * Maps the supplied domain values into the corresponding response.
+     * Преобразует доменные данные в соответствующий DTO ответа.
      */
     public static RiskView of(AiRisk r) {
         return new RiskView(r.getId(), r.getTaskId(), r.getCategory(), r.getSeverity(), r.getTitle(), r.getDescription(),

@@ -5,12 +5,12 @@ import com.timecontour.ai.api.dto.RiskAnalysisResult;
 
 public interface RiskExplanationProvider {
     /**
-     * Generates a structured AI risk result for the task context.
+     * Формирует структурированный результат анализа рисков по контексту задачи.
      */
     RiskAnalysisResult explain(RiskContext context);
 
     /**
-     * Returns the configured AI provider identifier.
+     * Возвращает идентификатор настроенного AI-провайдера.
      */
     String name();
 }

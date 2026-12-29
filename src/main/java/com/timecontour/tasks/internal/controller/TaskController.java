@@ -21,7 +21,7 @@ public class TaskController {
     private final TaskService service;
 
     /**
-     * Creates the requested resource after validating its input and permissions.
+     * Создаёт запрошенный ресурс после проверки данных и полномочий.
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -32,7 +32,7 @@ public class TaskController {
     }
 
     /**
-     * Applies the validated update with authorization and version checks.
+     * Применяет проверенное обновление с контролем полномочий и версии.
      */
     @PutMapping("/{task}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -44,7 +44,7 @@ public class TaskController {
     }
 
     /**
-     * Removes a resource after checking permissions and dependent data.
+     * Удаляет ресурс после проверки полномочий и зависимых данных.
      */
     @DeleteMapping("/{task}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -55,7 +55,7 @@ public class TaskController {
     }
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     @PutMapping("/{task}/assignee")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -67,7 +67,7 @@ public class TaskController {
     }
 
     /**
-     * Records an idempotent task comment and any valid shift progress.
+     * Идемпотентно сохраняет комментарий задачи и допустимые данные о выполнении работ за смену.
      */
     @PostMapping("/{task}/comments")
     @ResponseStatus(HttpStatus.CREATED)
@@ -79,7 +79,7 @@ public class TaskController {
     }
 
     /**
-     * Creates a validated relationship between two tasks.
+     * Создаёт проверенную связь между двумя задачами.
      */
     @PostMapping("/{task}/relations")
     @ResponseStatus(HttpStatus.CREATED)
@@ -91,7 +91,7 @@ public class TaskController {
     }
 
     /**
-     * Removes the specified task relationship.
+     * Удаляет указанную связь между задачами.
      */
     @DeleteMapping("/{task}/relations/{other}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -103,7 +103,7 @@ public class TaskController {
     }
 
     /**
-     * Accepts completed construction work after checking the review permissions.
+     * Принимает завершённую строительную работу после проверки полномочий приёмки.
      */
     @PostMapping("/{task}/accept")
     @ResponseStatus(HttpStatus.CREATED)
@@ -114,7 +114,7 @@ public class TaskController {
     }
 
     /**
-     * Returns work for correction with the review comment.
+     * Возвращает работу на доработку с комментарием проверяющего.
      */
     @PostMapping("/{task}/return")
     @ResponseStatus(HttpStatus.CREATED)
@@ -126,7 +126,7 @@ public class TaskController {
     }
 
     /**
-     * Submits completed work for review.
+     * Отправляет завершённую работу на проверку.
      */
     @PostMapping("/{task}/submit")
     @ResponseStatus(HttpStatus.CREATED)
@@ -137,7 +137,7 @@ public class TaskController {
     }
 
     /**
-     * Validates and applies the requested status transition.
+     * Проверяет и применяет запрошенный переход статуса.
      */
     @PatchMapping("/{task}/status")
     @ResponseStatus(HttpStatus.NO_CONTENT)

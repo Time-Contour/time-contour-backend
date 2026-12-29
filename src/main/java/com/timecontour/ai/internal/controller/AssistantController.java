@@ -22,7 +22,7 @@ public class AssistantController {
     private final ChatStreamService chat;
 
     /**
-     * Accepts an assistant request and returns its server-sent events.
+     * Принимает запрос к ассистенту и возвращает поток событий SSE.
      */
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<ChatPayload>> chat(@AuthenticationPrincipal UUID userId,
@@ -32,7 +32,7 @@ public class AssistantController {
     }
 
     /**
-     * Converts assistant validation failures into a client-readable HTTP problem.
+     * Преобразует ошибки проверки запроса к ассистенту в понятный клиенту HTTP-ответ.
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail invalidMessage() {

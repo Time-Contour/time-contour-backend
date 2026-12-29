@@ -22,14 +22,14 @@ public class RiskAnalysisImpl implements RiskAnalysis {
     private final ObjectMapper json;
 
     /**
-     * Returns the configured risk-analysis provider.
+     * Возвращает настроенный провайдер анализа рисков.
      */
     public String provider() {
         return provider.name();
     }
 
     /**
-     * Obtains and validates a risk analysis for the supplied task facts.
+     * Получает и проверяет результат анализа рисков по переданным данным задач.
      */
     @Transactional(propagation = Propagation.NEVER)
     public RiskAnalysisResult analyze(RiskContext context) {

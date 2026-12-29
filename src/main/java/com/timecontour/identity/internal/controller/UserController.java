@@ -25,7 +25,7 @@ public class UserController {
     private final AuthService authService;
 
     /**
-     * Returns the authenticated account information.
+     * Возвращает сведения об аутентифицированном пользователе.
      */
     @GetMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
@@ -34,7 +34,7 @@ public class UserController {
     }
 
     /**
-     * Updates or retrieves authenticated profile information.
+     * Обновляет или возвращает сведения профиля аутентифицированного пользователя.
      */
     @PatchMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
@@ -46,7 +46,7 @@ public class UserController {
     }
 
     /**
-     * Deletes the current account and publishes its deletion event.
+     * Удаляет текущую учётную запись и публикует событие её удаления.
      */
     @DeleteMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
@@ -56,7 +56,7 @@ public class UserController {
     }
 
     /**
-     * Handles the authenticated email-change request.
+     * Обрабатывает запрос аутентифицированного пользователя на смену электронной почты.
      */
     @PutMapping("/email")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
@@ -69,7 +69,7 @@ public class UserController {
     }
 
     /**
-     * Handles the authenticated password-change request.
+     * Обрабатывает запрос аутентифицированного пользователя на смену пароля.
      */
     @PutMapping("/password")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")

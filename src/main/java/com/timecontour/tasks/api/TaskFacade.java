@@ -12,42 +12,42 @@ import java.util.UUID;
 public interface TaskFacade {
 
     /**
-     * Returns the eligible candidates subject to the supplied filters.
+     * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     List<UUID> candidates(UUID project);
 
     /**
-     * Acquires a bounded analysis lease for a related task group.
+     * Резервирует анализ связанной группы задач на ограниченное время.
      */
     TaskClaim claim(UUID project, UUID anchor);
 
     /**
-     * Checks whether the input changed or the previous analysis has expired.
+     * Проверяет, изменились ли входные данные или истёк срок действия предыдущего анализа.
      */
     boolean needsAnalysis(TaskClaim claim, String hash);
 
     /**
-     * Completes a claimed analysis if the lease and task snapshot remain valid.
+     * Завершает зарезервированный анализ, если резервирование и снимок задач остаются действительными.
      */
     boolean complete(TaskClaim claim, String hash);
 
     /**
-     * Releases the failed analysis claim and records retry state.
+     * Освобождает резервирование после ошибки анализа и сохраняет состояние повторной попытки.
      */
     void failed(TaskClaim claim);
 
     /**
-     * Aggregates project task analysis states and overdue and blocked counts.
+     * Агрегирует состояния анализа задач проекта, количество просроченных и заблокированных задач.
      */
     TaskAnalysisSummary summary(Team team);
 
     /**
-     * Checks that the requested resource exists in its scope.
+     * Проверяет наличие ресурса в заданной области.
      */
     boolean exists(UUID project, UUID task);
 
     /**
-     * Resolves task labels in one lookup and marks which links the actor can open.
+     * Загружает названия задач одним запросом и отмечает ссылки, доступные пользователю.
      */
     List<TaskLink> links(Team team, Collection<UUID> ids);
 }

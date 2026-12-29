@@ -12,22 +12,22 @@ import static com.timecontour.shared.Checks.*;
 
 public interface RiskService {
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page);
 
     /**
-     * Returns the risk history associated with the selected task.
+     * Возвращает историю рисков выбранной задачи.
      */
     RiskFeed history(UUID user, UUID id, UUID task, Status status, Severity severity, Boolean current, Integer page);
 
     /**
-     * Returns a lightweight preview of the latest current risk associated with the task.
+     * Возвращает краткую информацию о последнем актуальном риске задачи.
      */
     List<RiskPreview> preview(UUID user, UUID project, UUID task);
 
     /**
-     * Applies the requested change after checking permissions and current state.
+     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
      */
     void change(UUID user, UUID id, UUID risk, RiskStatusRequest input);
 }

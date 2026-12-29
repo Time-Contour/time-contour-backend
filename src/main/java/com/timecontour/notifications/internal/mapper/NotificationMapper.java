@@ -8,7 +8,7 @@ public final class NotificationMapper {
     }
 
     /**
-     * Maps the entity to its response representation.
+     * Преобразует сущность в DTO ответа.
      */
     public static NotificationView toView(UserNotification notification) {
         return new NotificationView(notification.getId(), notification.getMessage(),

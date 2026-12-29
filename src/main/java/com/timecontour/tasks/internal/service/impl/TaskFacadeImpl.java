@@ -44,7 +44,7 @@ public class TaskFacadeImpl implements TaskFacade {
     private final Clock clock;
 
     /**
-     * Returns the eligible candidates subject to the supplied filters.
+     * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     @Transactional(readOnly = true)
     public List<UUID> candidates(UUID project) {
@@ -55,7 +55,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Traverses a bounded neighborhood of related tasks for analysis.
+     * Обходит ограниченное множество связанных задач для анализа.
      */
     private Group group(UUID project, UUID anchor) {
         Set<UUID> visited = new LinkedHashSet<>(List.of(anchor));
@@ -89,7 +89,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Builds a stable snapshot using two bulk queries for the entire task group.
+     * Формирует стабильный снимок данных, используя два пакетных запроса для всей группы задач.
      */
     private List<TaskSnapshot> snapshot(Group group) {
         List<UUID> taskIds = group.rows().stream().map(Task::getId).toList();
@@ -114,7 +114,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Groups production volumes by task and shift date over the previous fourteen days.
+     * Группирует объёмы выполненных работ по задачам и датам смен за предыдущие четырнадцать дней.
      */
     private Map<UUID, Map<LocalDate, BigDecimal>> loadDailyOutput(List<UUID> taskIds, LocalDate today) {
         List<TaskCommentRepository.DailyTotal> dailyTotals =
@@ -126,7 +126,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Acquires a bounded analysis lease for a related task group.
+     * Резервирует анализ связанной группы задач на ограниченное время.
      */
     public TaskClaim claim(UUID project, UUID anchor) {
         access.lock(project);
@@ -148,7 +148,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Loads only tasks still held by the specified analysis lease.
+     * Загружает только задачи с указанным действующим резервированием анализа.
      */
     private List<Task> owned(TaskClaim claim) {
         return taskRepository.findAllById(claim.group().stream().map(TaskSnapshot::id).toList()).stream()
@@ -156,7 +156,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Checks whether the input changed or the previous analysis has expired.
+     * Проверяет, изменились ли входные данные или истёк срок действия предыдущего анализа.
      */
     public boolean needsAnalysis(TaskClaim claim, String hash) {
         List<Task> rows = owned(claim);
@@ -169,7 +169,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Completes a claimed analysis if the lease and task snapshot remain valid.
+     * Завершает зарезервированный анализ, если резервирование и снимок задач остаются действительными.
      */
     public boolean complete(TaskClaim claim, String hash) {
         access.lock(claim.project());
@@ -185,7 +185,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Releases the failed analysis claim and records retry state.
+     * Освобождает резервирование после ошибки анализа и сохраняет состояние повторной попытки.
      */
     public void failed(TaskClaim claim) {
         access.lock(claim.project());
@@ -195,7 +195,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Aggregates project task analysis states and overdue and blocked counts.
+     * Агрегирует состояния анализа задач проекта, количество просроченных и заблокированных задач.
      */
     @Transactional(readOnly = true)
     public TaskAnalysisSummary summary(Team team) {
@@ -215,7 +215,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Checks that the requested resource exists in its scope.
+     * Проверяет наличие ресурса в заданной области.
      */
     @Transactional(readOnly = true)
     public boolean exists(UUID project, UUID task) {
@@ -223,7 +223,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Resolves task labels in one lookup and marks which links the actor can open.
+     * Загружает названия задач одним запросом и отмечает ссылки, доступные пользователю.
      */
     @Transactional(readOnly = true)
     public List<TaskLink> links(Team team, Collection<UUID> ids) {

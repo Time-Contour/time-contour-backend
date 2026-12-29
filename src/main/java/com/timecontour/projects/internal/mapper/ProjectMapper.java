@@ -10,7 +10,7 @@ public final class ProjectMapper {
     }
 
     /**
-     * Resolves a member within the project.
+     * Находит участника проекта.
      */
     public static TeamMember member(ProjectMember row) {
         return new TeamMember(row.getId(), row.getUserId(), row.getRole(),
@@ -18,7 +18,7 @@ public final class ProjectMapper {
     }
 
     /**
-     * Maps a project and membership to its response representation.
+     * Преобразует проект и сведения об участии в DTO ответа.
      */
     public static ProjectView project(Project p, ProjectMember member, String department, boolean admin) {
         return new ProjectView(p.getId(), p.getCode(), p.getName(), p.getPlanStartDate(), p.getPlanEndDate(),

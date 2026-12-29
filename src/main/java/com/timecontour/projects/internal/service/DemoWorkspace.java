@@ -30,14 +30,14 @@ class DemoWorkspace implements ApplicationRunner {
     private final ApplicationEventPublisher events;
 
     /**
-     * Finds or creates a demonstration account.
+     * Находит или создаёт демонстрационную учётную запись.
      */
     private UUID account(String login, String name, String surname) {
         return accounts.ensureDemoUser(login + "@time-contour.local", name, surname, "DemoPassword!2026");
     }
 
     /**
-     * Processes eligible task groups, handling failures and respecting project budgets.
+     * Создаёт демонстрационный проект и его участников при локальном запуске.
      */
     @Transactional
     public void run(ApplicationArguments args) {

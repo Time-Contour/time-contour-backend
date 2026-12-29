@@ -13,7 +13,7 @@ class BusinessNotifications {
     private final Delivery delivery;
 
     /**
-     * Checks the membership and reporting constraints.
+     * Обрабатывает событие назначения участника проекта после завершения транзакции.
      */
     @TransactionalEventListener
     void membership(ProjectMemberAssigned e) {
@@ -21,7 +21,7 @@ class BusinessNotifications {
     }
 
     /**
-     * Loads the task from the supplied project context.
+     * Обрабатывает событие назначения исполнителя задачи после завершения транзакции.
      */
     @TransactionalEventListener
     void task(TaskAssigned e) {
@@ -29,7 +29,7 @@ class BusinessNotifications {
     }
 
     /**
-     * Loads the risk identified by the request.
+     * Обрабатывает событие обнаружения риска после завершения транзакции.
      */
     @TransactionalEventListener
     void risk(RiskDetected e) {

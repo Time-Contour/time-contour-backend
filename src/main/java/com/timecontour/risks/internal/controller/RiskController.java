@@ -20,7 +20,7 @@ public class RiskController {
     private final RiskService service;
 
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     @GetMapping("/risks")
     public RiskFeed list(@AuthenticationPrincipal UUID user,
@@ -33,7 +33,7 @@ public class RiskController {
     }
 
     /**
-     * Returns the risk history associated with the selected task.
+     * Возвращает историю рисков выбранной задачи.
      */
     @GetMapping("/tasks/{task}/risks")
     public RiskFeed history(@AuthenticationPrincipal UUID user,
@@ -47,7 +47,7 @@ public class RiskController {
     }
 
     /**
-     * Returns a lightweight preview of the latest current risk associated with the task.
+     * Возвращает краткую информацию о последнем актуальном риске задачи.
      */
     @GetMapping("/tasks/{task}/risks/preview")
     public List<RiskPreview> preview(@AuthenticationPrincipal UUID user, @PathVariable UUID id, @PathVariable UUID task) {
@@ -55,7 +55,7 @@ public class RiskController {
     }
 
     /**
-     * Applies the requested change after checking permissions and current state.
+     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
      */
     @PatchMapping("/risks/{risk}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

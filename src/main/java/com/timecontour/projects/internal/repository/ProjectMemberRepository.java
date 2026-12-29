@@ -7,17 +7,17 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
     /**
-     * Finds records by project id.
+     * Находит участников по идентификатору проекта.
      */
     List<ProjectMember> findByProjectId(UUID id);
 
     /**
-     * Finds records by user id.
+     * Находит записи об участии по идентификатору пользователя.
      */
     List<ProjectMember> findByUserId(UUID id);
 
     /**
-     * Checks whether a record exists by project id and user id.
+     * Проверяет, является ли пользователь участником проекта.
      */
     boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
 }

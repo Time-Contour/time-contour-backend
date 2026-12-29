@@ -14,7 +14,7 @@ public class UsageController {
     private final GenerationUsageService usageService;
 
     /**
-     * Returns the daily generation quota and risk provider indicator.
+     * Возвращает суточную квоту генераций и сведения о провайдере анализа рисков.
      */
     @GetMapping("/api/v1/assistant/usage")
     public GenerationUsageResponse usage(@AuthenticationPrincipal UUID userId) {

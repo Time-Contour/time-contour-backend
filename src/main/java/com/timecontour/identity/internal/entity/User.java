@@ -76,7 +76,7 @@ public class User {
     }
 
     /**
-     * Returns the system role names assigned to the account.
+     * Возвращает названия системных ролей пользователя.
      */
     public Set<String> getRoleNames() {
         return roles.stream()
@@ -86,14 +86,14 @@ public class User {
     }
 
     /**
-     * Returns the roles.
+     * Возвращает системные роли пользователя.
      */
     public Set<UserRole> getRoles() {
         return Collections.unmodifiableSet(roles);
     }
 
     /**
-     * Validates account credentials and changes the normalized email.
+     * Проверяет учётные данные и изменяет нормализованный адрес электронной почты.
      */
     public void changeEmail(String normalizedEmail) {
         if (normalizedEmail == null || normalizedEmail.isBlank()) {
@@ -103,7 +103,7 @@ public class User {
     }
 
     /**
-     * Updates the editable fields of the current user profile.
+     * Обновляет редактируемые поля профиля текущего пользователя.
      */
     public void updateProfile(String firstName, String lastName) {
         if (firstName == null || firstName.isBlank() || lastName == null || lastName.isBlank()) {
@@ -114,7 +114,7 @@ public class User {
     }
 
     /**
-     * Adds the specified system role to the account.
+     * Добавляет указанную системную роль пользователю.
      */
     public void addRole(RoleName name) {
         if (roles.stream().noneMatch(role -> role.getName() == name)) {

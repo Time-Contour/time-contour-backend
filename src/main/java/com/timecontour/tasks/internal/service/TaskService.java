@@ -14,62 +14,62 @@ import static com.timecontour.shared.Checks.*;
 
 public interface TaskService {
     /**
-     * Prevents membership changes while dependent tasks are still assigned.
+     * Запрещает изменения состава участников при наличии зависимых назначений на задачи.
      */
     void checkTransfer(BeforeTransfer event);
 
     /**
-     * Creates the requested resource after validating its input and permissions.
+     * Создаёт запрошенный ресурс после проверки данных и полномочий.
      */
     UUID create(UUID user, UUID id, TaskInput input);
 
     /**
-     * Applies the validated update with authorization and version checks.
+     * Применяет проверенное обновление с контролем полномочий и версии.
      */
     void update(UUID user, UUID id, UUID task, TaskInput input);
 
     /**
-     * Removes a resource after checking permissions and dependent data.
+     * Удаляет ресурс после проверки полномочий и зависимых данных.
      */
     void delete(UUID user, UUID id, UUID task);
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     void assign(UUID user, UUID id, UUID task, TaskAssignmentRequest input);
 
     /**
-     * Records an idempotent task comment and any valid shift progress.
+     * Идемпотентно сохраняет комментарий задачи и допустимые данные о выполнении работ за смену.
      */
     UUID comment(UUID user, UUID id, UUID task, TaskCommentRequest input);
 
     /**
-     * Creates a validated relationship between two tasks.
+     * Создаёт проверенную связь между двумя задачами.
      */
     void link(UUID user, UUID id, UUID task, TaskRelationRequest input);
 
     /**
-     * Removes the specified task relationship.
+     * Удаляет указанную связь между задачами.
      */
     void unlink(UUID user, UUID id, UUID task, UUID other);
 
     /**
-     * Validates and applies the requested status transition.
+     * Проверяет и применяет запрошенный переход статуса.
      */
     void status(UUID user, UUID id, UUID task, TaskStatusRequest input);
 
     /**
-     * Submits completed work for review.
+     * Отправляет завершённую работу на проверку.
      */
     void submit(UUID user, UUID id, UUID task);
 
     /**
-     * Accepts completed construction work after checking the review permissions.
+     * Принимает завершённую строительную работу после проверки полномочий приёмки.
      */
     void accept(UUID user, UUID id, UUID task);
 
     /**
-     * Returns work for correction with the review comment.
+     * Возвращает работу на доработку с комментарием проверяющего.
      */
     void revise(UUID user, UUID id, UUID task, TaskReviewRequest input);
 }

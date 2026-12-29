@@ -16,7 +16,7 @@ public class AccountException extends RuntimeException {
     }
 
     /**
-     * Returns the account failure reason.
+     * Возвращает причину ошибки учётной записи.
      */
     public Reason getReason() {
         return reason;

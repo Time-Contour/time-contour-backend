@@ -23,7 +23,7 @@ public class GenerationQuotaImpl implements GenerationQuota {
     private final Clock clock;
 
     /**
-     * Returns the user's remaining daily generation quota.
+     * Возвращает остаток суточной квоты генераций пользователя.
      */
     public GenerationUsage get(UUID userId) {
         LocalDate day = LocalDate.now(clock.withZone(ZONE));
@@ -31,10 +31,10 @@ public class GenerationQuotaImpl implements GenerationQuota {
         return new GenerationUsage(LIMIT, LIMIT - used, day.plusDays(1).atStartOfDay(ZONE).toInstant());
     }
 
-    // One row per account. The conditional update serializes competing requests across instances.
+    // Одна запись на учётную запись. Условное обновление упорядочивает конкурирующие запросы разных экземпляров приложения.
 
     /**
-     * Atomically reserves quota or rejects the operation when the daily limit is reached.
+     * Атомарно резервирует генерацию или отклоняет запрос при исчерпании суточного лимита.
      */
     @Transactional
     public LocalDate reserve(UUID userId) {
@@ -48,7 +48,7 @@ public class GenerationQuotaImpl implements GenerationQuota {
     }
 
     /**
-     * Restores one generation reservation for the matching usage day.
+     * Возвращает одну зарезервированную генерацию в квоту за соответствующий день.
      */
     @Transactional
     public void refund(UUID userId, LocalDate day) {

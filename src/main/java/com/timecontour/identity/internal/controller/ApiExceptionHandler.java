@@ -15,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ApiExceptionHandler {
 
     /**
-     * Finds or creates a demonstration account.
+     * Преобразует ошибку учётной записи в HTTP-ответ.
      */
     @ExceptionHandler(AccountException.class)
     ResponseEntity<ProblemDetail> account(AccountException ex) {
@@ -29,7 +29,7 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Validates and applies the requested status transition.
+     * Преобразует исключение с HTTP-статусом в стандартный ответ об ошибке.
      */
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ProblemDetail> status(ResponseStatusException ex) {
@@ -41,7 +41,7 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Returns a client-readable validation error response.
+     * Возвращает понятное клиенту описание ошибки проверки данных.
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ProblemDetail> validation() {
@@ -53,7 +53,7 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Rejects operations that conflict with the current resource state.
+     * Отклоняет операцию, несовместимую с текущим состоянием ресурса.
      */
     @ExceptionHandler({DataIntegrityViolationException.class, OptimisticLockingFailureException.class})
     ResponseEntity<ProblemDetail> conflict() {

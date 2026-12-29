@@ -60,7 +60,7 @@ public class AiRisk {
     }
 
     /**
-     * Marks the previous risk record as historical.
+     * Переводит предыдущую запись риска в историю.
      */
     public void retire(Instant now) {
         current = false;
@@ -68,7 +68,7 @@ public class AiRisk {
     }
 
     /**
-     * Applies the requested change after checking permissions and current state.
+     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
      */
     public void change(Status next, Instant now) {
         status = next;

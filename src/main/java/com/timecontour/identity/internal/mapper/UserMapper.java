@@ -9,7 +9,7 @@ import org.mapstruct.Mapper;
 public interface UserMapper {
 
     /**
-     * Maps the entity to the API DTO.
+     * Преобразует сущность в DTO для API.
      */
     UserResponseDto toDto(User user);
 }

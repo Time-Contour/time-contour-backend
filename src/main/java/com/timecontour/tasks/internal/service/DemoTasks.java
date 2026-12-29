@@ -18,7 +18,7 @@ class DemoTasks {
     private final TaskService tasks;
 
     /**
-     * Initializes creation metadata for a new resource.
+     * Инициализирует демонстрационные задачи после создания проекта.
      */
     @EventListener
     void created(DemoCreated demo) {

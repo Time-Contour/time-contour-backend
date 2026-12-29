@@ -6,12 +6,12 @@ import java.util.UUID;
 
 public interface NotificationApplicationService {
     /**
-     * Returns the latest notifications owned by the user.
+     * Возвращает последние уведомления пользователя.
      */
     List<NotificationView> listForUser(UUID userId);
 
     /**
-     * Marks a notification as read after verifying ownership.
+     * Помечает уведомление прочитанным после проверки его принадлежности пользователю.
      */
     void markRead(UUID userId, UUID notificationId);
 }

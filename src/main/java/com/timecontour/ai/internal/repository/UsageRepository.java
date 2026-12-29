@@ -9,15 +9,15 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface UsageRepository extends JpaRepository<AiUsage, UUID> {
     /**
-     * Returns the number of generations consumed on the selected day.
+     * Возвращает число использованных генераций за выбранный день.
      */
     @Query("select coalesce(max(u.used), 0) from AiUsage u where u.userId = :userId and u.day = :day")
     int used(UUID userId, LocalDate day);
 
-    // PostgreSQL arbitrates concurrent first requests for the same account.
+    // PostgreSQL разрешает конкуренцию первых запросов одной учётной записи.
 
     /**
-     * Initializes the component or demonstration data.
+     * Создаёт запись учёта генераций за день, если она ещё не существует.
      */
     @Modifying
     @Query(value = """
@@ -27,7 +27,7 @@ public interface UsageRepository extends JpaRepository<AiUsage, UUID> {
     void initialize(UUID userId, LocalDate day);
 
     /**
-     * Atomically reserves quota or rejects the operation when the daily limit is reached.
+     * Атомарно резервирует генерацию или отклоняет запрос при исчерпании суточного лимита.
      */
     @Modifying
     @Query("""
@@ -38,7 +38,7 @@ public interface UsageRepository extends JpaRepository<AiUsage, UUID> {
     int reserve(UUID userId, LocalDate day, int quota);
 
     /**
-     * Restores one generation reservation for the matching usage day.
+     * Возвращает одну зарезервированную генерацию в квоту за соответствующий день.
      */
     @Modifying
     @Query("update AiUsage u set u.used = u.used - 1 where u.userId = :userId and u.day = :day and u.used > 0")

@@ -9,12 +9,12 @@ import org.springframework.data.jpa.repository.*;
 
 public interface RiskRepository extends JpaRepository<AiRisk, UUID>, JpaSpecificationExecutor<AiRisk> {
     /**
-     * Finds records by project id and current true and fingerprint in.
+     * Находит актуальные риски проекта по набору отпечатков анализа.
      */
     List<AiRisk> findByProjectIdAndCurrentTrueAndFingerprintIn(UUID project, Collection<String> keys);
 
     /**
-     * Finds records by project id and id.
+     * Находит записи по идентификаторам проекта и ресурса.
      */
     Optional<AiRisk> findByProjectIdAndId(UUID project, UUID id);
 }

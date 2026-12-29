@@ -58,7 +58,7 @@ public class Task {
     }
 
     /**
-     * Validates task planning fields and updates the task.
+     * Проверяет и обновляет плановые параметры задачи.
      */
     public void plan(TaskInput input, boolean construction, Instant now, ZoneId zone) {
         require(input.plannedStart() == null || !input.plannedStart().isAfter(input.plannedEnd()), "Проверьте даты.");
@@ -101,7 +101,7 @@ public class Task {
     }
 
     /**
-     * Validates and applies a non-construction task status.
+     * Проверяет и применяет статус задачи, не относящейся к строительным работам.
      */
     public void ordinaryStatus(String next, String reason, LocalDate expected, Instant now, ZoneId zone) {
         require(next != null && Set.of("OPEN", "IN_PROGRESS", "BLOCKED", "IN_REVIEW", "COMPLETED").contains(next),
@@ -123,7 +123,7 @@ public class Task {
     }
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     public void assign(UUID member, Instant now) {
         assigneeMemberId = member;
@@ -131,14 +131,14 @@ public class Task {
     }
 
     /**
-     * Calculates the requested value from the supplied data.
+     * Пересчитывает показатель выполнения задачи по имеющимся данным.
      */
     private void calculate() {
         progress = completedVolume.movePointRight(2).divide(plannedVolume, 2, RoundingMode.HALF_UP);
     }
 
     /**
-     * Records validated construction progress for a shift.
+     * Сохраняет проверенные данные о выполнении строительных работ за смену.
      */
     public void recordProgress(BigDecimal delta, LocalDate date, Instant now) {
         conflict(!Set.of("ON_REVIEW", "ACCEPTED").contains(status), "Объём уже передан на приёмку.");
@@ -157,7 +157,7 @@ public class Task {
     }
 
     /**
-     * Stores the review decision and associated comment.
+     * Сохраняет решение по результатам проверки и соответствующий комментарий.
      */
     public void review(String action, String reason, Instant now) {
         if (action.equals("submit")) {
@@ -173,7 +173,7 @@ public class Task {
     }
 
     /**
-     * Publishes notifications after a project membership change.
+     * Публикует уведомления после изменения состава участников проекта.
      */
     public void changed(Instant now) {
         updatedAt = now;
@@ -185,14 +185,14 @@ public class Task {
     }
 
     /**
-     * Checks whether a task has an active analysis lease.
+     * Проверяет наличие действующего резервирования анализа задачи.
      */
     public boolean busy(Instant now) {
         return aiLeaseUntil != null && now.isBefore(aiLeaseUntil);
     }
 
     /**
-     * Acquires a bounded analysis lease for a related task group.
+     * Резервирует анализ связанной группы задач на ограниченное время.
      */
     public void claim(UUID token, Instant now) {
         aiClaimToken = token;
@@ -202,7 +202,7 @@ public class Task {
     }
 
     /**
-     * Clears the analysis lease when the input has not changed.
+     * Освобождает резервирование анализа, если входные данные не изменились.
      */
     public void unchanged() {
         aiAttempts = 0;
@@ -212,7 +212,7 @@ public class Task {
     }
 
     /**
-     * Marks a task analysis as successful and clears its lease.
+     * Отмечает анализ задачи успешным и освобождает его резервирование.
      */
     public void finish(Instant now, String hash) {
         aiInputHash = hash;
@@ -224,7 +224,7 @@ public class Task {
     }
 
     /**
-     * Records an analysis failure and schedules the next attempt.
+     * Фиксирует ошибку анализа и назначает время следующей попытки.
      */
     public void fail(Instant now) {
         aiLastError = "Не удалось выполнить анализ";
@@ -233,7 +233,7 @@ public class Task {
     }
 
     /**
-     * Clears the task analysis lease and sets its next state.
+     * Освобождает резервирование анализа задачи и устанавливает следующее состояние.
      */
     public void release(String state) {
         aiStatus = state;

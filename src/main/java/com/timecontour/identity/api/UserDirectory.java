@@ -6,22 +6,22 @@ import java.util.UUID;
 
 public interface UserDirectory {
     /**
-     * Checks whether the account has the global administrator role.
+     * Проверяет наличие глобальной роли администратора у пользователя.
      */
     boolean admin(UUID id);
 
     /**
-     * Checks that the requested resource exists in its scope.
+     * Проверяет наличие ресурса в заданной области.
      */
     boolean exists(UUID id);
 
     /**
-     * Loads directory names for a collection of user identifiers.
+     * Загружает сведения о пользователях по набору идентификаторов.
      */
     List<Person> people(Collection<UUID> ids);
 
     /**
-     * Returns a bounded page of directory matches.
+     * Возвращает страницу результатов поиска пользователей с ограниченным размером.
      */
     List<Person> search(String query, int page);
 }

@@ -17,14 +17,14 @@ import org.springframework.stereotype.Component;
 @Profile("local")
 class MockRiskExplanationProvider implements RiskExplanationProvider {
     /**
-     * Returns the configured AI provider identifier.
+     * Возвращает идентификатор настроенного AI-провайдера.
      */
     public String name() {
         return "LOCAL_MOCK";
     }
 
     /**
-     * Generates a structured AI risk result for the task context.
+     * Формирует структурированный результат анализа рисков по контексту задачи.
      */
     public RiskAnalysisResult explain(RiskContext context) {
         ArrayList<RiskFinding> findings = new ArrayList<RiskFinding>();

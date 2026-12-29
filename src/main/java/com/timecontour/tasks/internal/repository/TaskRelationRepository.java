@@ -9,13 +9,13 @@ import org.springframework.data.jpa.repository.*;
 
 public interface TaskRelationRepository extends JpaRepository<TaskRelation, UUID> {
     /**
-     * Loads relations connected to any supplied task identifier.
+     * Загружает связи, затрагивающие любую из указанных задач.
      */
     @Query("select r from TaskRelation r where r.taskId in :ids or r.relatedTaskId in :ids")
     List<TaskRelation> touching(Collection<UUID> ids);
 
     /**
-     * Finds records by task id and related task id.
+     * Находит записи по идентификаторам исходной и связанной задач.
      */
     Optional<TaskRelation> findByTaskIdAndRelatedTaskId(UUID a, UUID b);
 }

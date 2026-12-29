@@ -9,22 +9,22 @@ import org.springframework.data.jpa.repository.*;
 
 public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificationExecutor<Task> {
     /**
-     * Finds records by project id and id.
+     * Находит записи по идентификаторам проекта и ресурса.
      */
     Optional<Task> findByProjectIdAndId(UUID projectId, UUID id);
 
     /**
-     * Checks whether a record exists by assignee member id.
+     * Проверяет наличие записи по идентификатору назначенного участника.
      */
     boolean existsByAssigneeMemberId(UUID member);
 
     /**
-     * Checks whether a record exists by department id.
+     * Проверяет наличие записи по идентификатору отдела.
      */
     boolean existsByDepartmentId(UUID department);
 
     /**
-     * Returns the eligible candidates subject to the supplied filters.
+     * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     @Query("""
         select t.id from Task t where t.projectId=:project and
@@ -36,27 +36,27 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
 
     interface StateTotals {
         /**
-         * Returns the state.
+         * Возвращает состояние анализа.
          */
         String getState();
 
         /**
-         * Returns the amount.
+         * Возвращает количество задач.
          */
         long getAmount();
 
         /**
-         * Returns the analyzed.
+         * Возвращает количество проанализированных задач.
          */
         Instant getAnalyzed();
 
         /**
-         * Returns the overdue.
+         * Возвращает количество просроченных задач.
          */
         long getOverdue();
 
         /**
-         * Returns the blocked.
+         * Возвращает количество заблокированных задач.
          */
         long getBlocked();
     }
@@ -71,7 +71,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
     List<StateTotals> totals(UUID project, LocalDate today);
 
     /**
-     * Checks whether a record exists by project id and id.
+     * Проверяет наличие ресурса с указанным идентификатором в проекте.
      */
     boolean existsByProjectIdAndId(UUID projectId, UUID id);
 }

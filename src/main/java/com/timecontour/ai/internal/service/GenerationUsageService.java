@@ -5,7 +5,7 @@ import java.util.UUID;
 
 public interface GenerationUsageService {
     /**
-     * Returns the daily generation quota and risk provider indicator.
+     * Возвращает суточную квоту генераций и сведения о провайдере анализа рисков.
      */
     GenerationUsageResponse usage(UUID userId);
 }

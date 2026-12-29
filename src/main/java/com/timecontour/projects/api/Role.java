@@ -4,7 +4,7 @@ public enum Role {
     PROJECT_MANAGER, FOREMAN, BRIGADIER, WORKER, DEPARTMENT_HEAD, DEPARTMENT_MEMBER;
 
     /**
-     * Resolves the direct supervisor for the membership.
+     * Определяет роль непосредственного руководителя участника проекта.
      */
     public Role supervisor() {
         return switch (this) {
@@ -17,7 +17,7 @@ public enum Role {
     }
 
     /**
-     * Determines whether the department represents construction work.
+     * Проверяет, относится ли отдел к строительному производству.
      */
     public boolean construction() {
         return this == FOREMAN || this == BRIGADIER || this == WORKER;

@@ -11,29 +11,29 @@ import org.springframework.data.jpa.repository.*;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
     /**
-     * Checks whether a record exists by email.
+     * Проверяет наличие записи с указанным адресом электронной почты.
      */
     boolean existsByEmail(String email);
 
     /**
-     * Checks whether a record exists by email and id not.
+     * Проверяет, занят ли адрес электронной почты другой учётной записью.
      */
     boolean existsByEmailAndIdNot(String email, UUID id);
 
     /**
-     * Checks whether the user holds the administrator role.
+     * Проверяет наличие роли администратора у пользователя.
      */
     @Query("select count(r)>0 from UserRole r where r.user.id=:id and r.name=com.timecontour.identity.internal.entity.RoleName.ADMIN")
     boolean isAdmin(UUID id);
 
     /**
-     * Loads directory names for a collection of user identifiers.
+     * Загружает сведения о пользователях по набору идентификаторов.
      */
     @Query("select new com.timecontour.identity.api.Person(u.id, concat(u.firstName, ' ', u.lastName), u.email) from User u where u.id in :ids")
     List<Person> people(Collection<UUID> ids);
 
     /**
-     * Returns a bounded page of directory matches.
+     * Возвращает страницу результатов поиска пользователей с ограниченным размером.
      */
     @Query("""
         select new com.timecontour.identity.api.Person(u.id, concat(u.firstName, ' ', u.lastName), u.email)
@@ -43,13 +43,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     List<Person> search(String q, Pageable page);
 
     /**
-     * Loads the entity with the specified associations for authentication.
+     * Загружает сущность вместе со связями, необходимыми для аутентификации.
      */
     @EntityGraph(attributePaths = {"credentials", "roles"})
     Optional<User> findWithCredentialsAndRolesById(UUID id);
 
     /**
-     * Finds records by email.
+     * Находит записи по адресу электронной почты.
      */
     @EntityGraph(attributePaths = {"credentials", "roles"})
     Optional<User> findByEmail(String email);

@@ -3,11 +3,11 @@ package com.timecontour.identity.api;
 import java.util.UUID;
 
 /**
- * Local-only provisioning contract used by the demo data initializer.
+ * Контракт создания демонстрационных пользователей, доступный только в локальном режиме.
  */
 public interface DemoUserProvisioner {
     /**
-     * Creates the demonstration account only when it does not already exist.
+     * Создаёт демонстрационную учётную запись, если она ещё не существует.
      */
     UUID ensureDemoUser(String email, String firstName, String lastName, String password);
 }

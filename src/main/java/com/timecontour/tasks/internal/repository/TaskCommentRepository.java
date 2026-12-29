@@ -9,17 +9,17 @@ import org.springframework.data.jpa.repository.*;
 
 public interface TaskCommentRepository extends JpaRepository<TaskComment, UUID> {
     /**
-     * Finds records by task id order by created at desc id desc.
+     * Находит комментарии задачи с сортировкой по времени создания и идентификатору по убыванию.
      */
     List<TaskComment> findByTaskIdOrderByCreatedAtDescIdDesc(UUID task, Pageable page);
 
     /**
-     * Checks whether a record exists by task id.
+     * Проверяет наличие записи по идентификатору задачи.
      */
     boolean existsByTaskId(UUID task);
 
     /**
-     * Loads recent comments in bulk for the supplied task identifiers.
+     * Одним запросом загружает последние комментарии для набора задач.
      */
     @Query(value = """
         select * from (select c.*, row_number() over(partition by task_id order by created_at desc,id) rn
@@ -36,17 +36,17 @@ public interface TaskCommentRepository extends JpaRepository<TaskComment, UUID> 
 
     interface DailyTotal {
         /**
-         * Returns the task.
+         * Возвращает идентификатор задачи.
          */
         UUID getTask();
 
         /**
-         * Returns the day of report.
+         * Возвращает дату сменного отчёта.
          */
         LocalDate getDayOfReport();
 
         /**
-         * Returns the total.
+         * Возвращает суммарный объём выполненных работ.
          */
         BigDecimal getTotal();
     }

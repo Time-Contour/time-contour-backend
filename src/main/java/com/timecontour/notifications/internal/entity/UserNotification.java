@@ -40,49 +40,49 @@ public class UserNotification {
     }
 
     /**
-     * Returns the id.
+     * Возвращает идентификатор уведомления.
      */
     public UUID getId() {
         return id;
     }
 
     /**
-     * Returns the user id.
+     * Возвращает идентификатор получателя.
      */
     public UUID getUserId() {
         return userId;
     }
 
     /**
-     * Returns the message.
+     * Возвращает текст уведомления.
      */
     public String getMessage() {
         return message;
     }
 
     /**
-     * Returns the kind.
+     * Возвращает тип уведомления.
      */
     public String getKind() {
         return kind;
     }
 
     /**
-     * Indicates whether the notification has been read.
+     * Показывает, прочитано ли уведомление.
      */
     public boolean isRead() {
         return read;
     }
 
     /**
-     * Returns the created at.
+     * Возвращает время создания уведомления.
      */
     public Instant getCreatedAt() {
         return createdAt;
     }
 
     /**
-     * Marks a notification as read after verifying ownership.
+     * Помечает уведомление прочитанным после проверки его принадлежности пользователю.
      */
     public void markRead() {
         this.read = true;

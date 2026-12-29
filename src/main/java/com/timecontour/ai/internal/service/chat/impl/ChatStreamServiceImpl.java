@@ -25,7 +25,7 @@ public class ChatStreamServiceImpl implements ChatStreamService {
     private final GenerationQuota quota;
 
     /**
-     * Streams the assistant response using the configured chat provider.
+     * Передаёт ответ ассистента потоком через настроенный провайдер.
      */
     public Flux<ChatEvent> stream(UUID userId, AssistantChatRequest request) {
         Flux<String> tokens = chat.stream(request);

@@ -40,7 +40,7 @@ public class TaskQueryImpl implements TaskQuery {
     private final TaskPolicy policy;
 
     /**
-     * Validates the zero-based page number and constructs a bounded page request.
+     * Проверяет номер страницы, отсчитываемый от нуля, и формирует запрос с ограниченным размером страницы.
      */
     static Pageable page(Integer number) {
         require(number == null || number >= 0 && number < 100000, "Проверьте номер страницы.");
@@ -48,7 +48,7 @@ public class TaskQueryImpl implements TaskQuery {
     }
 
     /**
-     * Finds the requested page of tasks visible to the current project participant.
+     * Находит запрошенную страницу задач, доступных текущему участнику проекта.
      */
     @Override
     public TaskFeed list(UUID user, UUID id, UUID departmentId, String status, String q, Boolean mine, Integer page) {
@@ -81,7 +81,7 @@ public class TaskQueryImpl implements TaskQuery {
     }
 
     /**
-     * Applies project and role restrictions in SQL before pagination.
+     * Применяет ограничения проекта и роли в SQL до разбиения на страницы.
      */
     private Specification<Task> visibleTasks(Team team, boolean onlyMine) {
         Specification<Task> project = (root, query, builder) -> builder.equal(root.get("projectId"), team.projectId());
@@ -112,14 +112,14 @@ public class TaskQueryImpl implements TaskQuery {
     }
 
     /**
-     * Maps the entity and allowed operations to a response view.
+     * Преобразует сущность и разрешённые действия в DTO ответа.
      */
     private TaskView view(Team t, Task task) {
         return TaskMapper.of(task, policy.actions(t, task));
     }
 
     /**
-     * Loads the task in its project and verifies read permission.
+     * Загружает задачу указанного проекта и проверяет право на чтение.
      */
     public Task readable(Team t, UUID task) {
         Task row = taskRepository.findByProjectIdAndId(t.projectId(), task).orElseThrow(Checks::missing);
@@ -128,7 +128,7 @@ public class TaskQueryImpl implements TaskQuery {
     }
 
     /**
-     * Returns the requested task and its accessible relations and assignee options.
+     * Возвращает запрошенную задачу, доступные связи и возможных исполнителей.
      */
     public TaskDetail detail(UUID user, UUID id, UUID task) {
         Team t = access.read(id, user);
@@ -142,7 +142,7 @@ public class TaskQueryImpl implements TaskQuery {
     }
 
     /**
-     * Returns a page of comments for a task the actor can read.
+     * Возвращает страницу комментариев задачи, доступной пользователю для чтения.
      */
     public List<TaskCommentView> comments(UUID user, UUID id, UUID task, Integer page) {
         readable(access.read(id, user), task);

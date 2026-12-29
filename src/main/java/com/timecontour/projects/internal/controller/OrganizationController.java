@@ -25,7 +25,7 @@ public class OrganizationController {
     private final OrganizationService service;
 
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     @GetMapping
     public List<ProjectView> list(@AuthenticationPrincipal UUID user) {
@@ -33,7 +33,7 @@ public class OrganizationController {
     }
 
     /**
-     * Creates the requested resource after validating its input and permissions.
+     * Создаёт запрошенный ресурс после проверки данных и полномочий.
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -43,7 +43,7 @@ public class OrganizationController {
     }
 
     /**
-     * Searches the user directory for authorized administrators.
+     * Выполняет поиск пользователей для уполномоченных администраторов.
      */
     @GetMapping("/candidates")
     public List<Person> directory(@AuthenticationPrincipal UUID user,
@@ -53,7 +53,7 @@ public class OrganizationController {
     }
 
     /**
-     * Returns project departments, membership hierarchy and management permissions.
+     * Возвращает отделы проекта, иерархию участников и полномочия управления.
      */
     @GetMapping("/{id}/organization")
     public OrganizationTree tree(@AuthenticationPrincipal UUID user,
@@ -62,7 +62,7 @@ public class OrganizationController {
     }
 
     /**
-     * Returns departments belonging to the selected project.
+     * Возвращает отделы выбранного проекта.
      */
     @GetMapping("/{id}/departments")
     public List<TeamDepartment> units(@AuthenticationPrincipal UUID user,
@@ -71,7 +71,7 @@ public class OrganizationController {
     }
 
     /**
-     * Creates a department after validating the project management permissions.
+     * Создаёт отдел после проверки полномочий управления проектом.
      */
     @PostMapping("/{id}/departments")
     @ResponseStatus(HttpStatus.CREATED)
@@ -82,7 +82,7 @@ public class OrganizationController {
     }
 
     /**
-     * Updates the department's editable fields.
+     * Обновляет редактируемые поля отдела.
      */
     @RequestMapping(path = "/{id}/departments/{unit}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -94,7 +94,7 @@ public class OrganizationController {
     }
 
     /**
-     * Removes a department only if no dependent assignments remain.
+     * Удаляет отдел только при отсутствии зависимых назначений.
      */
     @DeleteMapping("/{id}/departments/{unit}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -105,7 +105,7 @@ public class OrganizationController {
     }
 
     /**
-     * Returns the eligible candidates subject to the supplied filters.
+     * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     @GetMapping({"/{id}/candidates", "/{id}/member-candidates"})
     public List<CandidateView> candidates(@AuthenticationPrincipal UUID user,
@@ -116,7 +116,7 @@ public class OrganizationController {
     }
 
     /**
-     * Returns eligible supervisors for the selected department and role.
+     * Возвращает допустимых руководителей для выбранного отдела и роли.
      */
     @GetMapping("/{id}/supervisors")
     public List<UUID> supervisors(@AuthenticationPrincipal UUID user,
@@ -127,7 +127,7 @@ public class OrganizationController {
     }
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     @PostMapping("/{id}/members")
     @ResponseStatus(HttpStatus.CREATED)
@@ -138,7 +138,7 @@ public class OrganizationController {
     }
 
     /**
-     * Applies the requested change after checking permissions and current state.
+     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
      */
     @RequestMapping(path = "/{id}/members/{member}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -150,7 +150,7 @@ public class OrganizationController {
     }
 
     /**
-     * Removes an authorized project member or resource.
+     * Удаляет участника или ресурс проекта после проверки полномочий.
      */
     @DeleteMapping("/{id}/members/{member}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -161,7 +161,7 @@ public class OrganizationController {
     }
 
     /**
-     * Replaces the project manager and preserves permitted reporting relationships.
+     * Заменяет руководителя проекта и сохраняет допустимые связи подчинённости.
      */
     @PutMapping("/{id}/manager")
     @ResponseStatus(HttpStatus.NO_CONTENT)

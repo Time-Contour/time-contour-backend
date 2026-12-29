@@ -21,7 +21,7 @@ public class NotificationApplicationServiceImpl implements NotificationApplicati
     }
 
     /**
-     * Returns the latest notifications owned by the user.
+     * Возвращает последние уведомления пользователя.
      */
     public List<NotificationView> listForUser(UUID userId) {
         return notificationRepository.findTop50ByUserIdOrderByCreatedAtDesc(userId).stream()
@@ -30,7 +30,7 @@ public class NotificationApplicationServiceImpl implements NotificationApplicati
     }
 
     /**
-     * Marks a notification as read after verifying ownership.
+     * Помечает уведомление прочитанным после проверки его принадлежности пользователю.
      */
     @Transactional
     public void markRead(UUID userId, UUID notificationId) {

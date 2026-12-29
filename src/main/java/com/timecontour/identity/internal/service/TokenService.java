@@ -7,12 +7,12 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 public interface TokenService {
 
     /**
-     * Issues an authenticated session token for the account.
+     * Выдаёт токен аутентификации учётной записи.
      */
     AuthResponse issue(User user);
 
     /**
-     * Validates the signed token and constructs authentication.
+     * Проверяет подпись токена и формирует объект аутентификации.
      */
     UsernamePasswordAuthenticationToken verify(String token);
 }

@@ -13,7 +13,7 @@ import static com.timecontour.shared.Checks.*;
 @Component
 class ProjectMembershipPolicy {
     /**
-     * Returns the roles available to the acting manager.
+     * Возвращает роли, доступные текущему руководителю.
      */
     List<Role> roles(Team t) {
         if (t.admin()) {
@@ -29,14 +29,14 @@ class ProjectMembershipPolicy {
     }
 
     /**
-     * Determines whether the actor may edit the selected member.
+     * Определяет, может ли пользователь изменить выбранного участника.
      */
     boolean editable(Team t, TeamMember target) {
         return roles(t).contains(target.role()) && (t.admin() || t.manager() || t.owns(target));
     }
 
     /**
-     * Returns eligible supervisors for the selected department and role.
+     * Возвращает допустимых руководителей для выбранного отдела и роли.
      */
     List<TeamMember> supervisors(Team t, Role role, UUID department) {
         allow(roles(t).contains(role));
@@ -52,7 +52,7 @@ class ProjectMembershipPolicy {
     }
 
     /**
-     * Validates input against the applicable constraints.
+     * Проверяет соответствие входных данных установленным ограничениям.
      */
     void validate(Team t, UUID user, Role role, UUID department, UUID supervisor) {
         allow(roles(t).contains(role));

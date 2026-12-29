@@ -26,7 +26,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     /**
-     * Creates the unauthorized-request response handler.
+     * Создаёт обработчик ответов на запросы без аутентификации.
      */
     @Bean
     public AuthenticationEntryPoint authenticationEntryPoint() {
@@ -34,7 +34,7 @@ public class SecurityConfig {
     }
 
     /**
-     * Configures the application's authentication and authorization filters.
+     * Настраивает фильтры аутентификации и авторизации приложения.
      */
     @Bean
     public SecurityFilterChain securityFilterChain(

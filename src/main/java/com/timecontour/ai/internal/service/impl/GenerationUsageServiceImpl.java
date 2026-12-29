@@ -16,7 +16,7 @@ public class GenerationUsageServiceImpl implements GenerationUsageService {
     private final RiskExplanationProvider risks;
 
     /**
-     * Returns the daily generation quota and risk provider indicator.
+     * Возвращает суточную квоту генераций и сведения о провайдере анализа рисков.
      */
     public GenerationUsageResponse usage(UUID userId) {
         GenerationUsage usage = quota.get(userId);

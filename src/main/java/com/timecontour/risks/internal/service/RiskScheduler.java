@@ -32,7 +32,7 @@ public class RiskScheduler {
     }
 
     /**
-     * Processes eligible task groups, handling failures and respecting project budgets.
+     * Обрабатывает подходящие группы задач с учётом ошибок и лимитов проектов.
      */
     @Scheduled(fixedDelayString = "${app.risk.schedule.fixed-delay}",
         initialDelayString = "${app.risk.schedule.initial-delay}")
@@ -43,7 +43,7 @@ public class RiskScheduler {
     }
 
     /**
-     * Processes each connected task group once during this project scan.
+     * Обрабатывает каждую связанную группу задач один раз за обход проекта.
      */
     private void analyzeProject(UUID projectId) {
         Set<UUID> handledTaskIds = new HashSet<>();

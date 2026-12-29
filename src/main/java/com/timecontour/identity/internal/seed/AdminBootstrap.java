@@ -22,7 +22,7 @@ class AdminBootstrap implements ApplicationRunner {
     }
 
     /**
-     * Processes eligible task groups, handling failures and respecting project budgets.
+     * Назначает начальную роль администратора при запуске приложения.
      */
     @Transactional
     public void run(ApplicationArguments args) {

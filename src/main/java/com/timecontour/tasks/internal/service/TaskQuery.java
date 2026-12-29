@@ -14,22 +14,22 @@ import static com.timecontour.shared.Checks.*;
 
 public interface TaskQuery {
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     TaskFeed list(UUID user, UUID id, UUID departmentId, String status, String q, Boolean mine, Integer page);
 
     /**
-     * Returns the requested task and its accessible relations and assignee options.
+     * Возвращает запрошенную задачу, доступные связи и возможных исполнителей.
      */
     TaskDetail detail(UUID user, UUID id, UUID task);
 
     /**
-     * Returns a page of comments for a task the actor can read.
+     * Возвращает страницу комментариев задачи, доступной пользователю для чтения.
      */
     List<TaskCommentView> comments(UUID user, UUID id, UUID task, Integer page);
 
     /**
-     * Loads the task in its project and verifies read permission.
+     * Загружает задачу указанного проекта и проверяет право на чтение.
      */
     Task readable(Team t, UUID task);
 }

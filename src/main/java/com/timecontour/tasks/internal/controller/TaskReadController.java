@@ -17,7 +17,7 @@ public class TaskReadController {
     private final TaskQuery service;
 
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     @GetMapping
     public TaskFeed list(@AuthenticationPrincipal UUID user,
@@ -31,7 +31,7 @@ public class TaskReadController {
     }
 
     /**
-     * Returns the requested task and its accessible relations and assignee options.
+     * Возвращает запрошенную задачу, доступные связи и возможных исполнителей.
      */
     @GetMapping("/{task}")
     public TaskDetail detail(@AuthenticationPrincipal UUID user,
@@ -41,7 +41,7 @@ public class TaskReadController {
     }
 
     /**
-     * Returns a page of comments for a task the actor can read.
+     * Возвращает страницу комментариев задачи, доступной пользователю для чтения.
      */
     @GetMapping("/{task}/comments")
     public List<TaskCommentView> comments(@AuthenticationPrincipal UUID user,

@@ -6,7 +6,7 @@ import reactor.core.publisher.Flux;
 
 public interface AssistantChatProvider {
     /**
-     * Streams the assistant response using the configured chat provider.
+     * Передаёт ответ ассистента потоком через настроенный провайдер.
      */
     Flux<String> stream(List<Message> messages);
 }

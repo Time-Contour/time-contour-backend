@@ -38,28 +38,28 @@ public class RiskServiceImpl implements RiskService {
     private final Clock clock;
 
     /**
-     * Checks whether the actor may manage risks.
+     * Проверяет право пользователя управлять рисками.
      */
     private boolean manages(Team t) {
         return t.manager() || t.role() == Role.FOREMAN;
     }
 
     /**
-     * Returns the resources visible to the requesting user.
+     * Возвращает ресурсы, доступные текущему пользователю.
      */
     public RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page) {
         return feed(access.read(id, user), null, status, severity, category, true, page);
     }
 
     /**
-     * Returns the risk history associated with the selected task.
+     * Возвращает историю рисков выбранной задачи.
      */
     public RiskFeed history(UUID user, UUID id, UUID task, Status status, Severity severity, Boolean current, Integer page) {
         return feed(access.read(id, user), task, status, severity, null, current, page);
     }
 
     /**
-     * Builds a risk filter covering both directly affected and related tasks.
+     * Формирует фильтр рисков по затронутым и связанным задачам.
      */
     private static Specification<AiRisk> concerns(UUID task) {
         return (r, q, b) -> b.or(b.equal(r.get("taskId"), task),
@@ -67,7 +67,7 @@ public class RiskServiceImpl implements RiskService {
     }
 
     /**
-     * Returns a lightweight preview of the latest current risk associated with the task.
+     * Возвращает краткую информацию о последнем актуальном риске задачи.
      */
     public List<RiskPreview> preview(UUID user, UUID project, UUID task) {
         allow(access.participant(project, user));
@@ -79,7 +79,7 @@ public class RiskServiceImpl implements RiskService {
     }
 
     /**
-     * Loads a filtered and paginated risk feed with related task links.
+     * Загружает страницу рисков с учётом фильтров и ссылками на связанные задачи.
      */
     private RiskFeed feed(Team t, UUID task, Status status, Severity severity, String category, Boolean current, Integer page) {
         allow(t.actor() != null);
@@ -115,7 +115,7 @@ public class RiskServiceImpl implements RiskService {
     }
 
     /**
-     * Applies the requested change after checking permissions and current state.
+     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
      */
     @Transactional
     public void change(UUID user, UUID id, UUID risk, RiskStatusRequest input) {

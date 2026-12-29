@@ -11,12 +11,12 @@ public interface RiskTransactions {
     }
 
     /**
-     * Reserves the project analysis budget and prepares a consistent input snapshot.
+     * Резервирует лимит анализа проекта и формирует согласованный снимок входных данных.
      */
     RiskJob prepare(UUID project, UUID task);
 
     /**
-     * Stores validated analysis results only if the underlying task facts are still current.
+     * Сохраняет проверенные результаты анализа, только если исходные данные задач ещё актуальны.
      */
     void commit(RiskJob job, RiskAnalysisResult result);
 }

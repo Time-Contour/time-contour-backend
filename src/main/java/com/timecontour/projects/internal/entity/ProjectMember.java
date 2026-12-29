@@ -26,7 +26,7 @@ public class ProjectMember {
     }
 
     /**
-     * Assigns an authorized member or assignee to the supplied project resource.
+     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     public void assign(Role role, UUID department, UUID supervisor) {
         this.role = role;

@@ -26,7 +26,7 @@ class UserEmailMigrationTests {
         try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID());
              ClassLoaderResourceAccessor resources = new ClassLoaderResourceAccessor()) {
             try (Statement statement = connection.createStatement()) {
-                // H2 represents the previous expression index using a generated column.
+                // H2 имитирует прежний индекс по выражению с помощью вычисляемого столбца.
                 statement.execute("""
                     CREATE TABLE users (
                         id BIGINT PRIMARY KEY,

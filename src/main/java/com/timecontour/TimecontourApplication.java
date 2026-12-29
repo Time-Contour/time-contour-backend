@@ -8,7 +8,7 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
 public class TimecontourApplication {
 
     /**
-     * Starts the Spring Boot application.
+     * Запускает приложение Spring Boot.
      */
     public static void main(String[] args) {
         SpringApplication app = new SpringApplication(TimecontourApplication.class);

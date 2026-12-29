@@ -7,17 +7,17 @@ import java.util.UUID;
 public interface UserService {
 
     /**
-     * Returns the profile of the currently authenticated user.
+     * Возвращает профиль текущего аутентифицированного пользователя.
      */
     UserResponseDto getCurrentUser(UUID id);
 
     /**
-     * Updates the editable fields of the current user profile.
+     * Обновляет редактируемые поля профиля текущего пользователя.
      */
     UserResponseDto updateProfile(UUID id, ProfileUpdateRequest request);
 
     /**
-     * Deletes the current account and publishes its deletion event.
+     * Удаляет текущую учётную запись и публикует событие её удаления.
      */
     void deleteAccount(UUID userId);
 }

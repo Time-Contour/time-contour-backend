@@ -17,28 +17,28 @@ class UserDirectoryAdapter implements UserDirectory {
     private final UserRepository userRepository;
 
     /**
-     * Checks whether the account has the global administrator role.
+     * Проверяет наличие глобальной роли администратора у пользователя.
      */
     public boolean admin(UUID id) {
         return userRepository.isAdmin(id);
     }
 
     /**
-     * Checks that the requested resource exists in its scope.
+     * Проверяет наличие ресурса в заданной области.
      */
     public boolean exists(UUID id) {
         return userRepository.existsById(id);
     }
 
     /**
-     * Loads directory names for a collection of user identifiers.
+     * Загружает сведения о пользователях по набору идентификаторов.
      */
     public List<Person> people(Collection<UUID> ids) {
         return userRepository.people(ids);
     }
 
     /**
-     * Returns a bounded page of directory matches.
+     * Возвращает страницу результатов поиска пользователей с ограниченным размером.
      */
     public List<Person> search(String query, int page) {
         return userRepository.search(query.strip().toLowerCase(Locale.ROOT), PageRequest.of(page, 15));

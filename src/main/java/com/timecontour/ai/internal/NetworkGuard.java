@@ -7,7 +7,7 @@ public final class NetworkGuard {
     }
 
     /**
-     * Rejects AI network access while a database transaction is active.
+     * Запрещает сетевые вызовы AI при активной транзакции базы данных.
      */
     public static void check() {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {

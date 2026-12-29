@@ -24,7 +24,7 @@ public class Department {
     }
 
     /**
-     * Updates the department's editable fields.
+     * Обновляет редактируемые поля отдела.
      */
     public void rename(String code, String name) {
         this.code = code;

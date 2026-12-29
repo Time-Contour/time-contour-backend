@@ -17,7 +17,7 @@ class Delivery {
     private final Clock clock;
 
     /**
-     * Delivers a notification after checking that its recipient remains a project participant.
+     * Доставляет уведомление после проверки, что получатель остаётся участником проекта.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void send(UUID event, UUID project, UUID user, String message, String kind) {

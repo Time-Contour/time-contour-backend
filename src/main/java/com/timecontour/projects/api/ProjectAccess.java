@@ -6,42 +6,42 @@ import java.util.UUID;
 
 public interface ProjectAccess {
     /**
-     * Loads project context after checking read access.
+     * Загружает контекст проекта после проверки права на чтение.
      */
     Team read(UUID project, UUID user);
 
     /**
-     * Loads the project under a database lock after checking access.
+     * Загружает проект с блокировкой в базе данных после проверки доступа.
      */
     Team write(UUID project, UUID user);
 
     /**
-     * Acquires the project database lock inside the current transaction.
+     * Устанавливает блокировку проекта в базе данных в текущей транзакции.
      */
     void lock(UUID id);
 
     /**
-     * Returns the configured project time zone.
+     * Возвращает настроенный часовой пояс проекта.
      */
     String timezone(UUID project);
 
     /**
-     * Loads a consistent snapshot for the project or task group.
+     * Загружает согласованный снимок данных проекта или группы задач.
      */
     Team snapshot(UUID project);
 
     /**
-     * Checks membership in the selected project.
+     * Проверяет участие пользователя в выбранном проекте.
      */
     boolean participant(UUID project, UUID user);
 
     /**
-     * Returns the identifiers of projects eligible for background processing.
+     * Возвращает идентификаторы проектов, доступных для фоновой обработки.
      */
     List<UUID> projectIds();
 
     /**
-     * Atomically reserves quota or rejects the operation when the daily limit is reached.
+     * Атомарно резервирует генерацию или отклоняет запрос при исчерпании суточного лимита.
      */
     boolean reserve(UUID project, Instant now);
 }

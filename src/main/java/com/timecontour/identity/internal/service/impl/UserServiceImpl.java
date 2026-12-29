@@ -25,7 +25,7 @@ public class UserServiceImpl implements UserService {
     private final ApplicationEventPublisher events;
 
     /**
-     * Returns the profile of the currently authenticated user.
+     * Возвращает профиль текущего аутентифицированного пользователя.
      */
     @Override
     @Transactional(readOnly = true)
@@ -35,7 +35,7 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
-     * Updates the editable fields of the current user profile.
+     * Обновляет редактируемые поля профиля текущего пользователя.
      */
     @Override
     @Transactional
@@ -48,7 +48,7 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
-     * Deletes the current account and publishes its deletion event.
+     * Удаляет текущую учётную запись и публикует событие её удаления.
      */
     @Override
     @Transactional

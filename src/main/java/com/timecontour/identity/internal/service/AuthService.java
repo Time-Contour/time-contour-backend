@@ -10,22 +10,22 @@ import java.util.UUID;
 public interface AuthService {
 
     /**
-     * Validates account credentials and issues an access token.
+     * Проверяет учётные данные и выдаёт токен доступа.
      */
     AuthResponse login(LoginRequest request);
 
     /**
-     * Creates a user account with the default system role and issues a token.
+     * Создаёт учётную запись с системной ролью по умолчанию и выдаёт токен.
      */
     AuthResponse register(RegistrationRequest request);
 
     /**
-     * Verifies the current password and replaces the password hash.
+     * Проверяет текущий пароль и заменяет его хеш.
      */
     AuthResponse changePassword(UUID id, PasswordChangeRequest request);
 
     /**
-     * Validates account credentials and changes the normalized email.
+     * Проверяет учётные данные и изменяет нормализованный адрес электронной почты.
      */
     void changeEmail(UUID id, EmailChangeRequest request);
 }

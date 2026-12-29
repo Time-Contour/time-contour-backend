@@ -11,7 +11,7 @@ public final class TaskMapper {
     }
 
     /**
-     * Maps the supplied domain values into the corresponding response.
+     * Преобразует доменные данные в соответствующий DTO ответа.
      */
     public static TaskView of(Task t, Set<String> actions) {
         return new TaskView(t.getId(), t.getCode(), t.getTitle(), t.getDescription(), t.getDepartmentId(),
@@ -21,7 +21,7 @@ public final class TaskMapper {
     }
 
     /**
-     * Maps the supplied domain values into the corresponding response.
+     * Преобразует доменные данные в соответствующий DTO ответа.
      */
     public static TaskCommentView of(TaskComment c) {
         return new TaskCommentView(c.getId(), c.getAuthorUserId(), c.getText(), c.getCreatedAt(), c.getReportDate(),

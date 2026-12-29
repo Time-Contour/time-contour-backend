@@ -40,7 +40,7 @@ public class UserCredentials {
     }
 
     /**
-     * Updates the stored password hash.
+     * Обновляет сохранённый хеш пароля.
      */
     public void changePasswordHash(String passwordHash) {
         if (passwordHash == null || passwordHash.isBlank()) {

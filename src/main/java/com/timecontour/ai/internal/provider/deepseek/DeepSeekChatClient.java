@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 public interface DeepSeekChatClient {
 
     /**
-     * Sends a chat completion request to the configured DeepSeek endpoint.
+     * Отправляет запрос на генерацию ответа в настроенный API DeepSeek.
      */
     @PostMapping(
         value = "/chat/completions",

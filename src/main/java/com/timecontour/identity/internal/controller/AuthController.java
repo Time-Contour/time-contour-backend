@@ -22,7 +22,7 @@ public class AuthController {
     private final AuthService authService;
 
     /**
-     * Validates account credentials and issues an access token.
+     * Проверяет учётные данные и выдаёт токен доступа.
      */
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
@@ -32,7 +32,7 @@ public class AuthController {
     }
 
     /**
-     * Creates a user account with the default system role and issues a token.
+     * Создаёт учётную запись с системной ролью по умолчанию и выдаёт токен.
      */
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegistrationRequest request) {

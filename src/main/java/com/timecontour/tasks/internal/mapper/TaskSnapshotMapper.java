@@ -13,7 +13,7 @@ public final class TaskSnapshotMapper {
     }
 
     /**
-     * Copies task facts without retaining mutable collections from the persistence layer.
+     * Копирует данные задачи без сохранения изменяемых коллекций слоя хранения.
      */
     public static TaskSnapshot toSnapshot(Task task, Map<LocalDate, BigDecimal> dailyOutput,
                                           List<TaskComment> comments, SortedSet<UUID> neighbors) {
@@ -28,7 +28,7 @@ public final class TaskSnapshotMapper {
     }
 
     /**
-     * Copies the source comment and optional shift-report data.
+     * Копирует исходный комментарий и необязательные данные сменного отчёта.
      */
     private static TaskNoteSnapshot toNote(TaskComment comment) {
         return new TaskNoteSnapshot(comment.getCreatedAt(), comment.getText(), comment.getReportDate(),

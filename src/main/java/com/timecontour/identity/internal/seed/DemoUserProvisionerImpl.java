@@ -20,7 +20,7 @@ class DemoUserProvisionerImpl implements DemoUserProvisioner {
     private final PasswordEncoder passwordEncoder;
 
     /**
-     * Creates the demonstration account only when it does not already exist.
+     * Создаёт демонстрационную учётную запись, если она ещё не существует.
      */
     @Override
     @Transactional
