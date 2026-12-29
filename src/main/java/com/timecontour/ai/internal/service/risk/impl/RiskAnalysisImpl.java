@@ -1,0 +1,47 @@
+package com.timecontour.ai.internal.service.risk.impl;
+
+import com.timecontour.ai.api.RiskAnalysis;
+import com.timecontour.ai.api.RiskContext;
+import com.timecontour.ai.api.dto.RiskAnalysisResult;
+import com.timecontour.ai.api.dto.RiskFinding;
+import com.timecontour.ai.api.dto.RiskTaskFact;
+import com.timecontour.ai.internal.NetworkGuard;
+import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
+import com.timecontour.ai.internal.service.risk.RiskSchema;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.*;
+import tools.jackson.databind.ObjectMapper;
+
+@Service
+@RequiredArgsConstructor
+public class RiskAnalysisImpl implements RiskAnalysis {
+    private final RiskExplanationProvider provider;
+    private final ObjectMapper json;
+
+    /**
+     * Returns the configured risk-analysis provider.
+     */
+    public String provider() {
+        return provider.name();
+    }
+
+    /**
+     * Obtains and validates a risk analysis for the supplied task facts.
+     */
+    @Transactional(propagation = Propagation.NEVER)
+    public RiskAnalysisResult analyze(RiskContext context) {
+        NetworkGuard.check();
+        RiskAnalysisResult result = provider.explain(context);
+        RiskSchema.validate(json.writeValueAsString(result));
+        List<UUID> ids = context.tasks().stream().map(RiskTaskFact::id).toList();
+        for (RiskFinding risk : result.risks()) {
+            if (!ids.containsAll(risk.causeTaskIds()) || !ids.containsAll(risk.affectedTaskIds())) {
+                throw new IllegalStateException("Неизвестная задача в ответе");
+            }
+        }
+        return result;
+    }
+}

@@ -1,6 +1,8 @@
 package com.timecontour.projects.api;
 
-import java.util.UUID;
 import java.time.LocalDate;
+import java.util.UUID;
 
-public record DemoCreated(UUID project,UUID user,UUID site,UUID supply,UUID lead,UUID worker,UUID head,LocalDate today) {}
+public record DemoCreated(UUID project, UUID user, UUID site, UUID supply, UUID lead, UUID worker, UUID head,
+                          LocalDate today) {
+}

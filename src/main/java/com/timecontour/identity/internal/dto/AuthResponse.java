@@ -3,8 +3,8 @@ package com.timecontour.identity.internal.dto;
 import java.time.Instant;
 
 public record AuthResponse(
-        String accessToken,
-        String tokenType,
-        Instant expiresAt
+    String accessToken,
+    String tokenType,
+    Instant expiresAt
 ) {
 }

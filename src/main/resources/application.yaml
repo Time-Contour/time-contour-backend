@@ -1,3 +1,9 @@
 spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
+
+app:
+  risk:
+    schedule:
+      fixed-delay: ${APP_RISK_SCHEDULE_FIXED_DELAY:PT1H}
+      initial-delay: ${APP_RISK_SCHEDULE_INITIAL_DELAY:PT10S}

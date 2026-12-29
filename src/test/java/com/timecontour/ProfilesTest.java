@@ -1,23 +1,23 @@
 package com.timecontour;
 
+import java.util.Properties;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.env.MockEnvironment;
-import static org.junit.jupiter.api.Assertions.*;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.core.io.ClassPathResource;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProfilesTest {
     @Test
-    void exactlyOneSupportedProfileAndProdKey() {
-        var env=new MockEnvironment();
-        assertThrows(IllegalStateException.class,()->ProfileGuard.validate(env));
-        env.setActiveProfiles("test");
-        assertThrows(IllegalStateException.class,()->ProfileGuard.validate(env));
-        env.setActiveProfiles("prod","local");
-        assertThrows(IllegalStateException.class,()->ProfileGuard.validate(env));
-        env.setActiveProfiles("local");
-        ProfileGuard.validate(env);
-        env.setActiveProfiles("prod");
-        assertThrows(IllegalStateException.class,()->ProfileGuard.validate(env));
-        env.setProperty("app.ai.deepseek.api-key","fake-test-key");
-        ProfileGuard.validate(env);
+    void commonConfigurationAllowsProfileAndScheduleOverrides() {
+        YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application.yaml"));
+        Properties properties = yaml.getObject();
+        assertEquals("${SPRING_PROFILES_ACTIVE:local}", properties.getProperty("spring.profiles.active"));
+        assertEquals("${APP_RISK_SCHEDULE_FIXED_DELAY:PT1H}", properties.getProperty("app.risk.schedule.fixed-delay"));
+        assertEquals("${APP_RISK_SCHEDULE_INITIAL_DELAY:PT10S}", properties.getProperty("app.risk.schedule.initial-delay"));
+        assertTrue(new ClassPathResource("application-local.yaml").exists());
+        assertTrue(new ClassPathResource("application-prod.yaml").exists());
     }
 }

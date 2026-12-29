@@ -5,21 +5,14 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.timecontour.identity.internal.config.JwtConfig;
 import com.timecontour.identity.internal.dto.*;
-import com.timecontour.identity.internal.entity.User;
+import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.entity.RoleName;
+import com.timecontour.identity.internal.entity.User;
 import com.timecontour.identity.internal.repository.UserRepository;
 import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.identity.internal.service.exception.AccountException;
 import com.timecontour.identity.internal.service.impl.AuthServiceImpl;
 import com.timecontour.identity.internal.service.impl.TokenServiceImpl;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.util.ReflectionTestUtils;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +23,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,31 +61,31 @@ class LocalAuthTests {
     void setup() {
         userRepository = mock(UserRepository.class);
         jwtConfig = new JwtConfig();
-        var jwtSecretKey = jwtConfig.jwtSecretKey(TEST_SECRET);
-        var clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        javax.crypto.SecretKey jwtSecretKey = jwtConfig.jwtSecretKey(TEST_SECRET);
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         tokenService = new TokenServiceImpl(jwtSecretKey, clock, "test-issuer");
         verificationService = tokenService;
         user = User.builder()
-                .email("user@example.test")
-                .firstName("Иван")
-                .lastName("Иванов")
-                .passwordHash("password-hash")
-                .build();
+            .email("user@example.test")
+            .firstName("Иван")
+            .lastName("Иванов")
+            .passwordHash("password-hash")
+            .build();
         ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
     }
 
     @Test
     void signedTokenContainsInternalIdRolesAndExactlyTwoHours() throws Exception {
-        var response = tokenService.issue(user);
-        var claims = SignedJWT.parse(response.accessToken()).getJWTClaimsSet();
-        var authenticatedUser = verificationService.verify(response.accessToken());
+        AuthResponse response = tokenService.issue(user);
+        JWTClaimsSet claims = SignedJWT.parse(response.accessToken()).getJWTClaimsSet();
+        UsernamePasswordAuthenticationToken authenticatedUser = verificationService.verify(response.accessToken());
 
         assertEquals(user.getId(), authenticatedUser.getPrincipal());
         assertEquals(user.getId().toString(), claims.getSubject());
         assertEquals(List.of("USER"), claims.getStringListClaim("roles"));
         assertEquals(Duration.ofHours(2), Duration.between(
-                claims.getIssueTime().toInstant(),
-                claims.getExpirationTime().toInstant()
+            claims.getIssueTime().toInstant(),
+            claims.getExpirationTime().toInstant()
         ));
         assertEquals("HS256", SignedJWT.parse(response.accessToken()).getHeader().getAlgorithm().getName());
         assertFalse(claims.getClaims().containsKey("email"));
@@ -95,9 +96,9 @@ class LocalAuthTests {
     @Test
     void signedTokenWithoutSubjectIsRejectedAsBadCredentials() throws Exception {
         SignedJWT original = SignedJWT.parse(tokenService.issue(user).accessToken());
-        var claims = new JWTClaimsSet.Builder(original.getJWTClaimsSet())
-                .subject(null)
-                .build();
+        JWTClaimsSet claims = new JWTClaimsSet.Builder(original.getJWTClaimsSet())
+            .subject(null)
+            .build();
         SignedJWT withoutSubject = new SignedJWT(original.getHeader(), claims);
         withoutSubject.sign(new MACSigner(jwtConfig.jwtSecretKey(TEST_SECRET)));
 
@@ -115,7 +116,7 @@ class LocalAuthTests {
 
         parts = token.split("\\.");
         parts[1] = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("{\"sub\":\"admin\",\"roles\":[\"ADMIN\"]}".getBytes());
+            .encodeToString("{\"sub\":\"admin\",\"roles\":[\"ADMIN\"]}".getBytes());
         String forged = String.join(".", parts);
 
         assertThrows(BadCredentialsException.class, () -> verificationService.verify(forged));
@@ -124,16 +125,16 @@ class LocalAuthTests {
     @Test
     void expiryAndIssuerAreEnforced() {
         String token = tokenService.issue(user).accessToken();
-        var jwtSecretKey = jwtConfig.jwtSecretKey(TEST_SECRET);
-        var expiredVerifier = new TokenServiceImpl(
-                jwtSecretKey,
-                Clock.fixed(NOW.plusSeconds(7200), ZoneOffset.UTC),
-                "test-issuer"
+        javax.crypto.SecretKey jwtSecretKey = jwtConfig.jwtSecretKey(TEST_SECRET);
+        TokenServiceImpl expiredVerifier = new TokenServiceImpl(
+            jwtSecretKey,
+            Clock.fixed(NOW.plusSeconds(7200), ZoneOffset.UTC),
+            "test-issuer"
         );
-        var foreignVerifier = new TokenServiceImpl(
-                jwtSecretKey,
-                Clock.fixed(NOW, ZoneOffset.UTC),
-                "foreign"
+        TokenServiceImpl foreignVerifier = new TokenServiceImpl(
+            jwtSecretKey,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            "foreign"
         );
 
         assertThrows(BadCredentialsException.class, () -> expiredVerifier.verify(token));
@@ -146,12 +147,12 @@ class LocalAuthTests {
         ReflectionTestUtils.setField(user, "credentials", null);
         user.addRole(RoleName.ADMIN);
 
-        var authentication = verificationService.verify(token);
+        UsernamePasswordAuthenticationToken authentication = verificationService.verify(token);
 
         assertEquals(user.getId(), authentication.getPrincipal());
         assertEquals(List.of("ROLE_USER"), authentication.getAuthorities().stream()
-                .map(authority -> authority.getAuthority())
-                .toList());
+            .map(authority -> authority.getAuthority())
+            .toList());
         verifyNoInteractions(userRepository);
     }
 
@@ -159,9 +160,9 @@ class LocalAuthTests {
     void signedTokensWithMissingUnknownOrMalformedRolesAreRejected() throws Exception {
         SignedJWT original = SignedJWT.parse(tokenService.issue(user).accessToken());
         for (Object roles : Arrays.asList(null, List.of(), List.of("SUPERUSER"), List.of(1), Arrays.asList((String) null))) {
-            var claims = new JWTClaimsSet.Builder(original.getJWTClaimsSet())
-                    .claim("roles", roles)
-                    .build();
+            JWTClaimsSet claims = new JWTClaimsSet.Builder(original.getJWTClaimsSet())
+                .claim("roles", roles)
+                .build();
             SignedJWT invalid = new SignedJWT(original.getHeader(), claims);
             invalid.sign(new MACSigner(jwtConfig.jwtSecretKey(TEST_SECRET)));
 
@@ -174,10 +175,10 @@ class LocalAuthTests {
         String token = tokenService.issue(user).accessToken();
         byte[] otherSecret = new byte[32];
         otherSecret[0] = 1;
-        var localVerifier = new TokenServiceImpl(
-                jwtConfig.jwtSecretKey(Base64.getEncoder().encodeToString(otherSecret)),
-                Clock.fixed(NOW, ZoneOffset.UTC),
-                "test-issuer"
+        TokenServiceImpl localVerifier = new TokenServiceImpl(
+            jwtConfig.jwtSecretKey(Base64.getEncoder().encodeToString(otherSecret)),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            "test-issuer"
         );
 
         assertThrows(BadCredentialsException.class, () -> localVerifier.verify(token));
@@ -187,24 +188,24 @@ class LocalAuthTests {
     void invalidSigningSecretFailsClosed() {
         assertThrows(IllegalStateException.class, () -> jwtConfig.jwtSecretKey("bad base64"));
         assertThrows(IllegalStateException.class, () -> jwtConfig.jwtSecretKey(
-                Base64.getEncoder().encodeToString(new byte[16])
+            Base64.getEncoder().encodeToString(new byte[16])
         ));
     }
 
     @Test
     void registrationNormalizesEmailHashesPasswordAndAssignsOnlyUser() {
-        var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+        AuthServiceImpl authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
             User savedUser = invocation.getArgument(0);
             ReflectionTestUtils.setField(savedUser, "id", UUID.randomUUID());
             return savedUser;
         });
 
-        var response = authService.register(new RegistrationRequest(
-                "NEW@Example.Test", "correct-password", " Анна ", " Иванова "
+        AuthResponse response = authService.register(new RegistrationRequest(
+            "NEW@Example.Test", "correct-password", " Анна ", " Иванова "
         ));
-        var userCaptor = ArgumentCaptor.forClass(User.class);
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).saveAndFlush(userCaptor.capture());
         User savedUser = userCaptor.getValue();
 
@@ -221,10 +222,10 @@ class LocalAuthTests {
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         TokenService tokens = mock(TokenService.class);
         when(passwordEncoder.encode(any())).thenReturn("dummy-hash");
-        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokens);
+        AuthServiceImpl authService = new AuthServiceImpl(userRepository, passwordEncoder, tokens);
 
         assertThrows(AccountException.class, () -> authService.login(
-                new LoginRequest("unknown@example.test", "wrong-password")
+            new LoginRequest("unknown@example.test", "wrong-password")
         ));
 
         verify(passwordEncoder).matches("wrong-password", "dummy-hash");
@@ -233,46 +234,46 @@ class LocalAuthTests {
 
     @Test
     void duplicateEmailAndWrongPasswordsAreRejectedWithoutIssuingTokens() {
-        var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+        AuthServiceImpl authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         when(userRepository.existsByEmail(user.getEmail())).thenReturn(true);
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
 
         assertEquals(AccountException.Reason.EMAIL_ALREADY_USED, assertThrows(AccountException.class, () -> authService.register(
-                new RegistrationRequest(user.getEmail(), "correct-password", "Иван", "Иванов")
+            new RegistrationRequest(user.getEmail(), "correct-password", "Иван", "Иванов")
         )).getReason());
 
         user.getCredentials().changePasswordHash(passwordEncoder.encode("correct-password"));
 
         assertEquals(AccountException.Reason.UNAUTHENTICATED, assertThrows(AccountException.class, () -> authService.login(
-                new LoginRequest(user.getEmail(), "wrong-password")
+            new LoginRequest(user.getEmail(), "wrong-password")
         )).getReason());
 
         ReflectionTestUtils.setField(user, "credentials", null);
 
         assertEquals(AccountException.Reason.UNAUTHENTICATED, assertThrows(AccountException.class, () -> authService.login(
-                new LoginRequest(user.getEmail(), "correct-password")
+            new LoginRequest(user.getEmail(), "correct-password")
         )).getReason());
         verify(userRepository, never()).save(any());
     }
 
     @Test
     void passwordChangeKeepsExistingTokenValidAndRejectsWrongCurrentPassword() {
-        var passwordEncoder = new BCryptPasswordEncoder(4);
-        var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+        AuthServiceImpl authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
         user.getCredentials().changePasswordHash(passwordEncoder.encode("correct-password"));
         when(userRepository.findWithCredentialsAndRolesById(user.getId())).thenReturn(Optional.of(user));
         String oldToken = tokenService.issue(user).accessToken();
 
         assertEquals(AccountException.Reason.INVALID_INPUT, assertThrows(AccountException.class, () -> authService.changePassword(
-                user.getId(), new PasswordChangeRequest("wrong", "new-password-strong")
+            user.getId(), new PasswordChangeRequest("wrong", "new-password-strong")
         )).getReason());
         assertEquals(AccountException.Reason.INVALID_INPUT, assertThrows(AccountException.class, () -> authService.changeEmail(
-                user.getId(), new EmailChangeRequest("new@example.test", "wrong")
+            user.getId(), new EmailChangeRequest("new@example.test", "wrong")
         )).getReason());
 
-        var response = authService.changePassword(user.getId(), new PasswordChangeRequest(
-                "correct-password", "new-password-strong"
+        AuthResponse response = authService.changePassword(user.getId(), new PasswordChangeRequest(
+            "correct-password", "new-password-strong"
         ));
 
         assertTrue(passwordEncoder.matches("new-password-strong", user.getCredentials().getPasswordHash()));
@@ -282,18 +283,18 @@ class LocalAuthTests {
 
     @Test
     void passwordLimitIsUtf8BytesNotOnlyCharacters() {
-        var authService = new AuthServiceImpl(
-                userRepository, new BCryptPasswordEncoder(4), mock(TokenService.class)
+        AuthServiceImpl authService = new AuthServiceImpl(
+            userRepository, new BCryptPasswordEncoder(4), mock(TokenService.class)
         );
 
         assertThrows(AccountException.class, () -> authService.register(
-                new RegistrationRequest("new@example.test", "short", "Иван", "Иванов")
+            new RegistrationRequest("new@example.test", "short", "Иван", "Иванов")
         ));
         assertThrows(AccountException.class, () -> authService.register(
-                new RegistrationRequest("new@example.test", "я".repeat(37), "Иван", "Иванов")
+            new RegistrationRequest("new@example.test", "я".repeat(37), "Иван", "Иванов")
         ));
         assertDoesNotThrow(() -> authService.register(
-                new RegistrationRequest("new@example.test", "я".repeat(36), "Иван", "Иванов")
+            new RegistrationRequest("new@example.test", "я".repeat(36), "Иван", "Иванов")
         ));
     }
 }

@@ -1,18 +1,14 @@
 package com.timecontour.risks.internal.dto;
 
+import com.timecontour.ai.api.dto.RiskRecommendation;
 import com.timecontour.risks.internal.entity.AiRisk;
-import com.timecontour.ai.api.RiskAnalysis.Recommendation;
-import com.timecontour.tasks.api.TaskFacade;
 import java.time.Instant;
-import java.util.*;
-import jakarta.validation.constraints.NotNull;
+import java.util.List;
+import java.util.UUID;
 
-public record RiskView(UUID id,UUID taskId,String category,AiRisk.Severity severity,String title,
-                       String description,List<String> evidence,String potentialConsequences,
-                       List<Recommendation> recommendations,AiRisk.Related relatedTasks,AiRisk.Status status,
-                       boolean current,Instant lastDetectedAt) {
-    public record Preview(UUID id, String title, AiRisk.Severity severity, AiRisk.Status status) {}
-    public record Feed(List<RiskView> items,long total,List<TaskFacade.Link> links,TaskFacade.Summary analysis,
-                       boolean manage,String provider) {}
-    public record Change(@NotNull AiRisk.Status status) {}
+public record RiskView(UUID id, UUID taskId, String category, AiRisk.Severity severity, String title,
+                       String description, List<String> evidence, String potentialConsequences,
+                       List<RiskRecommendation> recommendations, AiRisk.Related relatedTasks, AiRisk.Status status,
+                       boolean current, Instant lastDetectedAt) {
+
 }

@@ -20,5 +20,6 @@ public class AiUsage {
     @Column(nullable = false)
     private int used;
 
-    protected AiUsage() {}
+    protected AiUsage() {
+    }
 }

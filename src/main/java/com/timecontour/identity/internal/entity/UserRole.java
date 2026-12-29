@@ -1,6 +1,5 @@
 package com.timecontour.identity.internal.entity;
 
-import com.timecontour.identity.internal.entity.RoleName;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,17 +12,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.util.UUID;
-
 @Getter
 @Entity
 @Table(
-        name = "user_roles",
-        uniqueConstraints = @UniqueConstraint(name = "user_roles_user_role_uq", columnNames = {"user_id", "role_name"})
+    name = "user_roles",
+    uniqueConstraints = @UniqueConstraint(name = "user_roles_user_role_uq", columnNames = {"user_id", "role_name"})
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserRole {

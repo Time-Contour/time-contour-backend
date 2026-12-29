@@ -15,6 +15,9 @@ public class AccountException extends RuntimeException {
         this.reason = reason;
     }
 
+    /**
+     * Returns the account failure reason.
+     */
     public Reason getReason() {
         return reason;
     }

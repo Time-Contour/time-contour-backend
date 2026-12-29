@@ -1,5 +1,11 @@
 package com.timecontour.identity;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.UUID;
 import liquibase.Contexts;
 import liquibase.LabelExpression;
 import liquibase.Liquibase;
@@ -7,10 +13,6 @@ import liquibase.database.core.H2Database;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.jupiter.api.Test;
-
-import java.sql.DriverManager;
-import java.sql.SQLException;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,47 +23,47 @@ class UserEmailMigrationTests {
 
     @Test
     void migrationPreservesDataAndEnforcesUniqueNormalizedEmails() throws Exception {
-        try (var connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID());
-             var resources = new ClassLoaderResourceAccessor()) {
-            try (var statement = connection.createStatement()) {
+        try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID());
+             ClassLoaderResourceAccessor resources = new ClassLoaderResourceAccessor()) {
+            try (Statement statement = connection.createStatement()) {
                 // H2 represents the previous expression index using a generated column.
                 statement.execute("""
-                        CREATE TABLE users (
-                            id BIGINT PRIMARY KEY,
-                            email VARCHAR(255) NOT NULL,
-                            email_key VARCHAR(255) GENERATED ALWAYS AS (lower(trim(email)))
-                        )
-                        """);
+                    CREATE TABLE users (
+                        id BIGINT PRIMARY KEY,
+                        email VARCHAR(255) NOT NULL,
+                        email_key VARCHAR(255) GENERATED ALWAYS AS (lower(trim(email)))
+                    )
+                    """);
                 statement.execute("CREATE UNIQUE INDEX users_normalized_email_uq ON users(email_key)");
                 statement.execute("INSERT INTO users (id, email) VALUES (1, 'kept@example.test')");
             }
-            var database = new H2Database();
+            H2Database database = new H2Database();
             database.setConnection(new JdbcConnection(connection));
-            try (var liquibase = new Liquibase(
-                    "db/changelog/migrations/005-normalized-user-email.yaml", resources, database
+            try (liquibase.Liquibase liquibase = new Liquibase(
+                "db/changelog/migrations/005-normalized-user-email.yaml", resources, database
             )) {
                 liquibase.update(new Contexts(), new LabelExpression());
 
-                try (var statement = connection.createStatement()) {
-                    try (var rows = statement.executeQuery("SELECT id, email FROM users")) {
+                try (Statement statement = connection.createStatement()) {
+                    try (ResultSet rows = statement.executeQuery("SELECT id, email FROM users")) {
                         assertTrue(rows.next());
                         assertEquals(1L, rows.getLong("id"));
                         assertEquals("kept@example.test", rows.getString("email"));
                         assertFalse(rows.next());
                     }
                     SQLException duplicate = assertThrows(SQLException.class,
-                            () -> statement.execute("INSERT INTO users (id, email) VALUES (2, 'kept@example.test')"));
+                        () -> statement.execute("INSERT INTO users (id, email) VALUES (2, 'kept@example.test')"));
                     assertEquals("23505", duplicate.getSQLState());
                     for (String email : new String[]{"Mixed@example.test", " leading@example.test", "trailing@example.test "}) {
                         SQLException unnormalized = assertThrows(SQLException.class,
-                                () -> statement.execute("INSERT INTO users (id, email) VALUES (3, '" + email + "')"));
+                            () -> statement.execute("INSERT INTO users (id, email) VALUES (3, '" + email + "')"));
                         assertEquals("23513", unnormalized.getSQLState());
                     }
                     assertThrows(SQLException.class,
-                            () -> statement.execute("UPDATE users SET email = 'UPPER@example.test' WHERE id = 1"));
+                        () -> statement.execute("UPDATE users SET email = 'UPPER@example.test' WHERE id = 1"));
                     statement.execute("INSERT INTO users (id, email) VALUES (4, 'new@example.test')");
                 }
-                try (var indexes = connection.getMetaData().getIndexInfo(null, null, "USERS", false, false)) {
+                try (ResultSet indexes = connection.getMetaData().getIndexInfo(null, null, "USERS", false, false)) {
                     while (indexes.next()) {
                         assertFalse("users_normalized_email_uq".equalsIgnoreCase(indexes.getString("INDEX_NAME")));
                     }

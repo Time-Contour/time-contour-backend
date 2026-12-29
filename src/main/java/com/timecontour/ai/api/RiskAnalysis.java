@@ -1,13 +1,17 @@
 package com.timecontour.ai.api;
 
+import com.timecontour.ai.api.dto.RiskAnalysisResult;
 import java.util.*;
 
 public interface RiskAnalysis {
-    record Result(List<Finding> risks) {}
-    record Recommendation(String title,String responsibleRole) {}
-    record Finding(String category,List<UUID> causeTaskIds,List<UUID> affectedTaskIds,String severity,
-                   String title,String description,List<String> evidence,String potentialConsequences,
-                   List<Recommendation> recommendations) {}
-    Result analyze(RiskContext context);
+
+    /**
+     * Obtains and validates a risk analysis for the supplied task facts.
+     */
+    RiskAnalysisResult analyze(RiskContext context);
+
+    /**
+     * Returns the configured risk-analysis provider.
+     */
     String provider();
 }

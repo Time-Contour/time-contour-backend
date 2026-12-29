@@ -36,6 +36,8 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
+      APP_RISK_SCHEDULE_FIXED_DELAY: ${APP_RISK_SCHEDULE_FIXED_DELAY:-PT1H}
+      APP_RISK_SCHEDULE_INITIAL_DELAY: ${APP_RISK_SCHEDULE_INITIAL_DELAY:-PT10S}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-timecontour}

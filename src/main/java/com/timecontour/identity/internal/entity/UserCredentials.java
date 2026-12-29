@@ -9,11 +9,10 @@ import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.util.UUID;
 
 @Getter
 @Entity
@@ -40,6 +39,9 @@ public class UserCredentials {
         this.passwordHash = passwordHash;
     }
 
+    /**
+     * Updates the stored password hash.
+     */
     public void changePasswordHash(String passwordHash) {
         if (passwordHash == null || passwordHash.isBlank()) {
             throw new IllegalArgumentException("Хэш пароля обязателен.");

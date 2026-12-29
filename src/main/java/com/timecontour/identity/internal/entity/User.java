@@ -13,6 +13,12 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
+import java.time.Instant;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -20,19 +26,12 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-import java.time.Instant;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
-
 @Getter
 @Entity
 @Table(
-        name = "users",
-        uniqueConstraints = @UniqueConstraint(name = "users_email_uq", columnNames = "email"),
-        check = @CheckConstraint(name = "users_email_normalized_check", constraint = "email = lower(trim(email))")
+    name = "users",
+    uniqueConstraints = @UniqueConstraint(name = "users_email_uq", columnNames = "email"),
+    check = @CheckConstraint(name = "users_email_normalized_check", constraint = "email = lower(trim(email))")
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
@@ -76,17 +75,26 @@ public class User {
         addRole(RoleName.USER);
     }
 
+    /**
+     * Returns the system role names assigned to the account.
+     */
     public Set<String> getRoleNames() {
         return roles.stream()
-                .map(UserRole::getName)
-                .map(RoleName::name)
-                .collect(Collectors.toUnmodifiableSet());
+            .map(UserRole::getName)
+            .map(RoleName::name)
+            .collect(Collectors.toUnmodifiableSet());
     }
 
+    /**
+     * Returns the roles.
+     */
     public Set<UserRole> getRoles() {
         return Collections.unmodifiableSet(roles);
     }
 
+    /**
+     * Validates account credentials and changes the normalized email.
+     */
     public void changeEmail(String normalizedEmail) {
         if (normalizedEmail == null || normalizedEmail.isBlank()) {
             throw new IllegalArgumentException("Email не может быть пустым.");
@@ -94,6 +102,9 @@ public class User {
         this.email = normalizedEmail;
     }
 
+    /**
+     * Updates the editable fields of the current user profile.
+     */
     public void updateProfile(String firstName, String lastName) {
         if (firstName == null || firstName.isBlank() || lastName == null || lastName.isBlank()) {
             throw new IllegalArgumentException("Имя и фамилия обязательны.");
@@ -102,6 +113,9 @@ public class User {
         this.lastName = lastName.strip();
     }
 
+    /**
+     * Adds the specified system role to the account.
+     */
     public void addRole(RoleName name) {
         if (roles.stream().noneMatch(role -> role.getName() == name)) {
             roles.add(new UserRole(this, name));

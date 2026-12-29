@@ -8,5 +8,6 @@ public class Providers {
     @Profile("prod")
     @Configuration
     @EnableFeignClients(basePackages = "com.timecontour.ai.internal.provider.deepseek")
-    static class DeepSeekConfig {}
+    static class DeepSeekConfig {
+    }
 }

@@ -8,5 +8,8 @@ import org.mapstruct.Mapper;
 @Mapper(config = MapStructConfig.class)
 public interface UserMapper {
 
+    /**
+     * Maps the entity to the API DTO.
+     */
     UserResponseDto toDto(User user);
 }

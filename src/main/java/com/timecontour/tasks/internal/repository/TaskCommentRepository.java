@@ -1,0 +1,53 @@
+package com.timecontour.tasks.internal.repository;
+
+import com.timecontour.tasks.internal.entity.TaskComment;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.*;
+
+public interface TaskCommentRepository extends JpaRepository<TaskComment, UUID> {
+    /**
+     * Finds records by task id order by created at desc id desc.
+     */
+    List<TaskComment> findByTaskIdOrderByCreatedAtDescIdDesc(UUID task, Pageable page);
+
+    /**
+     * Checks whether a record exists by task id.
+     */
+    boolean existsByTaskId(UUID task);
+
+    /**
+     * Loads recent comments in bulk for the supplied task identifiers.
+     */
+    @Query(value = """
+        select * from (select c.*, row_number() over(partition by task_id order by created_at desc,id) rn
+        from task_comments c where task_id in (:ids)) recent where rn<=8 order by created_at desc,id
+        """, nativeQuery = true)
+    List<TaskComment> recent(Collection<UUID> ids);
+
+    @Query("""
+        select c.taskId as task, c.reportDate as dayOfReport, sum(c.completedVolumeDelta) as total
+        from TaskComment c where c.taskId in :ids and c.reportDate between :start and :today
+        and c.completedVolumeDelta is not null group by c.taskId,c.reportDate order by c.reportDate
+        """)
+    List<DailyTotal> output(Collection<UUID> ids, LocalDate start, LocalDate today);
+
+    interface DailyTotal {
+        /**
+         * Returns the task.
+         */
+        UUID getTask();
+
+        /**
+         * Returns the day of report.
+         */
+        LocalDate getDayOfReport();
+
+        /**
+         * Returns the total.
+         */
+        BigDecimal getTotal();
+    }
+}

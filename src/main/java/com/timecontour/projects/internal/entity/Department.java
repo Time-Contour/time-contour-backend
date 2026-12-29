@@ -5,11 +5,13 @@ import java.util.UUID;
 import lombok.*;
 
 @Entity
-@Table(name="departments",uniqueConstraints=@UniqueConstraint(columnNames={"project_id","code"}))
+@Table(name = "departments", uniqueConstraints = @UniqueConstraint(columnNames = {"project_id", "code"}))
 @Getter
 @NoArgsConstructor
 public class Department {
-    @Id @GeneratedValue private UUID id;
+    @Id
+    @GeneratedValue
+    private UUID id;
     private UUID projectId;
     private String code;
     private String name;
@@ -20,6 +22,10 @@ public class Department {
         this.kind = kind;
         rename(code, name);
     }
+
+    /**
+     * Updates the department's editable fields.
+     */
     public void rename(String code, String name) {
         this.code = code;
         this.name = name;

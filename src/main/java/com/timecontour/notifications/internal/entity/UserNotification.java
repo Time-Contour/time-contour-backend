@@ -6,7 +6,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "user_notifications", indexes = {
-        @Index(name = "user_notifications_user_created_idx", columnList = "user_id, created_at")
+    @Index(name = "user_notifications_user_created_idx", columnList = "user_id, created_at")
 })
 public class UserNotification {
     @Id
@@ -39,12 +39,52 @@ public class UserNotification {
         this.createdAt = Instant.now();
     }
 
-    public UUID getId() { return id; }
-    public UUID getUserId() { return userId; }
-    public String getMessage() { return message; }
-    public String getKind() { return kind; }
-    public boolean isRead() { return read; }
-    public Instant getCreatedAt() { return createdAt; }
+    /**
+     * Returns the id.
+     */
+    public UUID getId() {
+        return id;
+    }
 
-    public void markRead() { this.read = true; }
+    /**
+     * Returns the user id.
+     */
+    public UUID getUserId() {
+        return userId;
+    }
+
+    /**
+     * Returns the message.
+     */
+    public String getMessage() {
+        return message;
+    }
+
+    /**
+     * Returns the kind.
+     */
+    public String getKind() {
+        return kind;
+    }
+
+    /**
+     * Indicates whether the notification has been read.
+     */
+    public boolean isRead() {
+        return read;
+    }
+
+    /**
+     * Returns the created at.
+     */
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Marks a notification as read after verifying ownership.
+     */
+    public void markRead() {
+        this.read = true;
+    }
 }

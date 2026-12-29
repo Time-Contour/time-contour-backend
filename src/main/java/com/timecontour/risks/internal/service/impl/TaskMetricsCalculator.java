@@ -1,0 +1,106 @@
+package com.timecontour.risks.internal.service.impl;
+
+import com.timecontour.ai.api.RiskContext;
+import com.timecontour.ai.api.dto.RiskTaskFact;
+import com.timecontour.ai.api.dto.RiskVolume;
+import com.timecontour.projects.api.Team;
+import com.timecontour.projects.api.dto.TeamDepartment;
+import com.timecontour.tasks.api.dto.TaskSnapshot;
+import java.math.*;
+import java.math.BigDecimal;
+import java.time.*;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.List;
+import java.util.TreeMap;
+import org.springframework.stereotype.Component;
+
+@Component
+class TaskMetricsCalculator {
+    /**
+     * Builds a bounded, validated context for the AI provider.
+     */
+    RiskContext context(Team team, List<TaskSnapshot> rows, LocalDate today) {
+        return new RiskContext("group-v1", today, rows.stream().map(t -> fact(team, t, today)).toList());
+    }
+
+    /**
+     * Converts a task snapshot into model-ready facts and progress metrics.
+     */
+    private RiskTaskFact fact(Team team, TaskSnapshot task, LocalDate today) {
+        TeamDepartment department = team.department(task.department());
+        LocalDate forecast = task.actualEnd() != null ? task.actualEnd() : task.expected();
+        RiskVolume volume = null;
+        if (department.construction()) {
+            BigDecimal remaining = task.plan().subtract(task.done());
+            TreeMap<LocalDate, BigDecimal> shifts = new TreeMap<>(task.output());
+            BigDecimal sum = shifts.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal daily = divide(sum, shifts.size());
+            LocalDate start = task.start().isAfter(today) ? task.start() : today;
+            BigDecimal required = divide(remaining, days(start, task.end()));
+            volume = new RiskVolume(task.plan(), task.done(), task.unit(), remaining, daily, required,
+                shifts.isEmpty() ? null : shifts.lastKey(), List.copyOf(shifts.values()));
+            if (remaining.signum() > 0 && daily != null && daily.signum() > 0) {
+                BigDecimal count = remaining.divide(daily, 0, RoundingMode.CEILING);
+                if (count.compareTo(BigDecimal.valueOf(36500)) < 0) {
+                    forecast = plus(start, count.intValue() - 1);
+                }
+            }
+        }
+        List<String> comments = task.comments().stream().map(c -> c.at() + " " + clean(c.text()) +
+            (c.volume() == null ? "" : " Смена " + c.date() + ", объём " + c.volume() + ", рабочих " + c.workers() +
+                ", простой " + c.downtime() + " " + clean(c.reason()))).toList();
+        return new RiskTaskFact(task.id(), clean(task.code()), clean(task.title()), clean(task.description()), clean(department.name()), department.kind(),
+            task.status(), task.start(), task.end(), task.expected(), forecast, task.progress(), clean(task.blocked()), clean(task.review()),
+            task.related(), volume, comments);
+    }
+
+    /**
+     * Calculates a rounded average, returning null when no days are available.
+     */
+    private static BigDecimal divide(BigDecimal amount, long days) {
+        return days <= 0 ? null : amount.divide(BigDecimal.valueOf(days), 3, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Counts working days inclusively, excluding weekends.
+     */
+    static long days(LocalDate a, LocalDate b) {
+        long length = Math.max(0, b.toEpochDay() - a.toEpochDay() + 1);
+        long total = length / 7 * 5;
+        for (int i = 0; i < length % 7; i++) {
+            if (a.plusDays(i).getDayOfWeek().getValue() <= 5) {
+                total++;
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Adds working days to a date, skipping weekends.
+     */
+    static LocalDate plus(LocalDate date, int days) {
+        while (date.getDayOfWeek().getValue() > 5) {
+            date = date.plusDays(1);
+        }
+        date = date.plusWeeks(days / 5);
+        for (int i = 0; i < days % 5; i++) {
+            date = date.plusDays(1);
+            if (date.getDayOfWeek() == DayOfWeek.SATURDAY) {
+                date = date.plusDays(2);
+            }
+        }
+        return date;
+    }
+
+    /**
+     * Redacts sensitive values and bounds text supplied to the model.
+     */
+    private static String clean(String value) {
+        if (value == null) {
+            return null;
+        }
+        String s = value.replaceAll("\\S+@\\S+|\\+?\\d[() \\d-]{8,}\\d|(?i)(?:bearer |sk-)\\S+", "[скрыто]");
+        return s.substring(0, Math.min(350, s.length()));
+    }
+}

@@ -1,21 +1,23 @@
 package com.timecontour.ai.internal.controller;
 
+import com.timecontour.ai.internal.dto.GenerationUsageResponse;
 import com.timecontour.ai.internal.service.GenerationUsageService;
-import com.timecontour.ai.internal.service.GenerationUsageService.UsageView;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
 public class UsageController {
     private final GenerationUsageService usageService;
 
+    /**
+     * Returns the daily generation quota and risk provider indicator.
+     */
     @GetMapping("/api/v1/assistant/usage")
-    public UsageView usage(@AuthenticationPrincipal UUID userId) {
+    public GenerationUsageResponse usage(@AuthenticationPrincipal UUID userId) {
         return usageService.usage(userId);
     }
 }

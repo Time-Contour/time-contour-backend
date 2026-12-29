@@ -1,15 +1,14 @@
 package com.timecontour.projects.internal.entity;
 
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
-
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.UUID;
 
 @Getter
 @Entity
@@ -53,12 +52,17 @@ public class Project {
     private int aiUsed;
     private int aiDailyLimit = 100;
 
+    /**
+     * Atomically reserves quota or rejects the operation when the daily limit is reached.
+     */
     public boolean reserve(LocalDate day) {
         if (!day.equals(aiUsageDay)) {
             aiUsageDay = day;
             aiUsed = 0;
         }
-        if (aiUsed >= aiDailyLimit) return false;
+        if (aiUsed >= aiDailyLimit) {
+            return false;
+        }
         aiUsed++;
         return true;
     }

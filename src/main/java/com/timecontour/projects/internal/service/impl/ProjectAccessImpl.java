@@ -1,0 +1,107 @@
+package com.timecontour.projects.internal.service.impl;
+
+import com.timecontour.identity.api.UserDirectory;
+import com.timecontour.projects.api.ProjectAccess;
+import com.timecontour.projects.api.Team;
+import com.timecontour.projects.api.dto.TeamDepartment;
+import com.timecontour.projects.api.dto.TeamMember;
+import com.timecontour.projects.internal.entity.Project;
+import com.timecontour.projects.internal.mapper.ProjectMapper;
+import com.timecontour.projects.internal.repository.DepartmentRepository;
+import com.timecontour.projects.internal.repository.ProjectMemberRepository;
+import com.timecontour.projects.internal.repository.ProjectRepository;
+import com.timecontour.shared.Checks;
+import java.time.*;
+import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ProjectAccessImpl implements ProjectAccess {
+    private final ProjectRepository projectRepository;
+    private final DepartmentRepository departmentRepository;
+    private final ProjectMemberRepository projectMemberRepository;
+    private final UserDirectory users;
+
+    /**
+     * Checks membership in the selected project.
+     */
+    public boolean participant(UUID project, UUID user) {
+        return projectMemberRepository.existsByProjectIdAndUserId(project, user);
+    }
+
+    /**
+     * Returns the identifiers of projects eligible for background processing.
+     */
+    public List<UUID> projectIds() {
+        return projectRepository.ids();
+    }
+
+    /**
+     * Acquires the project database lock inside the current transaction.
+     */
+    @Transactional
+    public void lock(UUID id) {
+        projectRepository.lock(id).orElseThrow(Checks::missing);
+    }
+
+    /**
+     * Returns the configured project time zone.
+     */
+    public String timezone(UUID project) {
+        return projectRepository.findById(project).orElseThrow(Checks::missing).getTimezone();
+    }
+
+    /**
+     * Loads a consistent snapshot for the project or task group.
+     */
+    public Team snapshot(UUID project) {
+        return load(project, null, false);
+    }
+
+    /**
+     * Atomically reserves quota or rejects the operation when the daily limit is reached.
+     */
+    @Transactional
+    public boolean reserve(UUID project, Instant now) {
+        Project row = projectRepository.lock(project).orElseThrow(Checks::missing);
+        return row.reserve(now.atZone(ZoneId.of(row.getTimezone())).toLocalDate());
+    }
+
+    /**
+     * Loads project context after checking read access.
+     */
+    public Team read(UUID project, UUID user) {
+        return load(project, Objects.requireNonNull(user), false);
+    }
+
+    /**
+     * Loads the project under a database lock after checking access.
+     */
+    @Transactional
+    public Team write(UUID project, UUID user) {
+        return load(project, Objects.requireNonNull(user), true);
+    }
+
+    /**
+     * Loads project data and checks the actor's access.
+     */
+    private Team load(UUID id, UUID user, boolean lock) {
+        Project p = (lock ? projectRepository.lock(id) : projectRepository.findById(id)).orElseThrow(Checks::missing);
+        Map<UUID, TeamMember> rows = projectMemberRepository.findByProjectId(id).stream().map(ProjectMapper::member)
+            .collect(Collectors.toMap(TeamMember::id, m -> m));
+        TeamMember me = rows.values().stream().filter(m -> m.userId().equals(user)).findFirst().orElse(null);
+        boolean admin = user != null && users.admin(user);
+        Checks.allow(user == null || admin || me != null);
+        List<TeamDepartment> units = departmentRepository.findByProjectIdOrderByCode(id).stream()
+            .map(d -> new TeamDepartment(d.getId(), d.getCode(), d.getName(), d.getKind())).toList();
+        return new Team(id, p.getName(), p.getTimezone(), units, rows, me, admin);
+    }
+}

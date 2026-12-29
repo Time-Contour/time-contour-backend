@@ -1,15 +1,20 @@
 package com.timecontour.ai.internal.controller;
 
-import com.timecontour.ai.internal.service.GenerationUsageService;
-import com.timecontour.ai.internal.service.chat.AssistantChatService;
-import com.timecontour.ai.internal.service.chat.ChatStreamService;
+import com.timecontour.ai.internal.dto.GenerationUsage;
 import com.timecontour.ai.internal.service.GenerationQuota;
+import com.timecontour.ai.internal.service.chat.AssistantChatService;
+import com.timecontour.ai.internal.service.chat.impl.ChatStreamServiceImpl;
+import com.timecontour.ai.internal.service.impl.GenerationUsageServiceImpl;
 import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
-import com.timecontour.ai.internal.controller.UsageController;
-import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.identity.internal.config.SecurityConfig;
 import com.timecontour.identity.internal.controller.ApiExceptionHandler;
+import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.shared.ClockConfig;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -21,17 +26,14 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import reactor.core.publisher.Flux;
-
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
@@ -42,62 +44,79 @@ class AssistantHttpTest {
     @TestConfiguration
     @EnableWebSecurity
     @EnableWebMvc
-    @Import({SecurityConfig.class, ClockConfig.class, ApiExceptionHandler.class, GenerationUsageService.class, UsageController.class})
+    @Import({SecurityConfig.class, ClockConfig.class, ApiExceptionHandler.class, GenerationUsageServiceImpl.class, UsageController.class})
     static class Config {
-        @Bean RiskExplanationProvider risks() { return mock(RiskExplanationProvider.class); }
-        @Bean TokenService tokens() { return mock(TokenService.class); }
-        @Bean GenerationQuota quota() { return mock(GenerationQuota.class); }
-        @Bean AssistantChatService chat() { return mock(AssistantChatService.class); }
-        @Bean AssistantController controller(AssistantChatService chat, GenerationQuota quota) {
-            return new AssistantController(new ChatStreamService(chat, quota));
+        @Bean
+        RiskExplanationProvider risks() {
+            return mock(RiskExplanationProvider.class);
+        }
+
+        @Bean
+        TokenService tokens() {
+            return mock(TokenService.class);
+        }
+
+        @Bean
+        GenerationQuota quota() {
+            return mock(GenerationQuota.class);
+        }
+
+        @Bean
+        AssistantChatService chat() {
+            return mock(AssistantChatService.class);
+        }
+
+        @Bean
+        AssistantController controller(AssistantChatService chat, GenerationQuota quota) {
+            return new AssistantController(new ChatStreamServiceImpl(chat, quota));
         }
     }
 
     private MockHttpServletRequestBuilder question(String content) {
         return post("/api/v1/assistant/chat").header("Authorization", "Bearer test")
-                .contentType(MediaType.APPLICATION_JSON)
-                .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_PROBLEM_JSON)
-                .content("""
-                        {"messages":[{"role":"user","content":"%s"}]}
-                        """.formatted(content));
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_PROBLEM_JSON)
+            .content("""
+                {"messages":[{"role":"user","content":"%s"}]}
+                """.formatted(content));
     }
 
     @Test
     void validationStreamingAsyncDispatchFailureAndLimit() throws Exception {
-        try (var context = new AnnotationConfigWebApplicationContext()) {
+        try (AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext()) {
             context.setServletContext(new MockServletContext());
             context.register(Config.class);
             context.refresh();
-            var mvc = MockMvcBuilders.webAppContextSetup(context)
-                    .addFilters(context.getBean(FilterChainProxy.class)).build();
-            var user = UUID.randomUUID();
+            MockMvc mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean(FilterChainProxy.class)).build();
+            UUID user = UUID.randomUUID();
             when(context.getBean(TokenService.class).verify("test")).thenReturn(
-                    UsernamePasswordAuthenticationToken.authenticated(user, null,
-                            List.of(new SimpleGrantedAuthority("ROLE_USER"))));
-            var quota = context.getBean(GenerationQuota.class);
-            var chat = context.getBean(AssistantChatService.class);
+                UsernamePasswordAuthenticationToken.authenticated(user, null,
+                    List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+            GenerationQuota quota = context.getBean(GenerationQuota.class);
+            AssistantChatService chat = context.getBean(AssistantChatService.class);
             mvc.perform(post("/api/v1/assistant/chat")).andExpect(status().isUnauthorized());
             mvc.perform(question(" ")).andExpect(status().isBadRequest());
             mvc.perform(question("x".repeat(4001))).andExpect(status().isBadRequest());
             verifyNoInteractions(quota);
             mvc.perform(get("/api/v1/assistant/usage")).andExpect(status().isUnauthorized());
-            when(quota.get(user)).thenReturn(new GenerationQuota.Usage(50, 37,
-                    java.time.Instant.parse("2026-12-28T21:00:00Z")));
+            when(quota.get(user)).thenReturn(new GenerationUsage(50, 37,
+                Instant.parse("2026-12-28T21:00:00Z")));
             mvc.perform(get("/api/v1/assistant/usage").header("Authorization", "Bearer test"))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.remaining").value(37))
-                    .andExpect(jsonPath("$.limit").value(50))
-                    .andExpect(jsonPath("$.riskUsesModel").value(false));
-            var day = LocalDate.of(2026, 12, 28);
+                .andExpect(status().isOk()).andExpect(jsonPath("$.remaining").value(37))
+                .andExpect(jsonPath("$.limit").value(50))
+                .andExpect(jsonPath("$.riskUsesModel").value(false));
+            LocalDate day = LocalDate.of(2026, 12, 28);
             when(quota.reserve(user)).thenReturn(day);
             when(chat.stream(any())).thenReturn(Flux.just("Два", " ", "слова\n", " конец"));
-            var result = mvc.perform(question("Пример")).andExpect(request().asyncStarted()).andReturn();
-            var response = mvc.perform(asyncDispatch(result)).andExpect(status().isOk())
-                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            MvcResult result = mvc.perform(question("Пример")).andExpect(request().asyncStarted()).andReturn();
+            String response = mvc.perform(asyncDispatch(result)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertTrue(response.contains("\"text\":\" \"") && response.contains("слова\\n")
-                    && response.contains("event:done"), response);
+                && response.contains("event:done"), response);
             when(chat.stream(any())).thenReturn(Flux.error(new IllegalStateException("private")));
-            var failure = mvc.perform(question("Ошибка")).andReturn();
-            var error = mvc.perform(asyncDispatch(failure)).andReturn().getResponse().getContentAsString();
+            MvcResult failure = mvc.perform(question("Ошибка")).andReturn();
+            String error = mvc.perform(asyncDispatch(failure)).andReturn().getResponse().getContentAsString();
             assertTrue(error.contains("event:error") && !error.contains("private"), error);
             verify(quota).refund(user, day);
             when(quota.reserve(user)).thenThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));

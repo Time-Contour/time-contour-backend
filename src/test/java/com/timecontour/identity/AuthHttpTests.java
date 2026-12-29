@@ -1,28 +1,38 @@
 package com.timecontour.identity;
 
 import com.timecontour.identity.internal.config.JwtConfig;
-import com.timecontour.shared.ClockConfig;
 import com.timecontour.identity.internal.config.SecurityConfig;
 import com.timecontour.identity.internal.controller.ApiExceptionHandler;
 import com.timecontour.identity.internal.controller.AuthController;
 import com.timecontour.identity.internal.controller.UserController;
+import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.dto.UserResponseDto;
-import com.timecontour.identity.internal.entity.User;
 import com.timecontour.identity.internal.entity.RoleName;
+import com.timecontour.identity.internal.entity.User;
 import com.timecontour.identity.internal.service.AuthService;
 import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.identity.internal.service.UserService;
-import com.timecontour.identity.internal.service.impl.TokenServiceImpl;
 import com.timecontour.identity.internal.service.exception.AccountException;
+import com.timecontour.identity.internal.service.exception.AccountException.Reason;
+import com.timecontour.identity.internal.service.impl.TokenServiceImpl;
+import com.timecontour.shared.ClockConfig;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Map;
+import java.util.Map.Entry;
+import java.util.UUID;
+import javax.crypto.SecretKey;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.Bean;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.MapPropertySource;
-import org.springframework.mock.web.MockServletContext;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.FilterChainProxy;
@@ -33,14 +43,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
-
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Base64;
-import java.util.Map;
-import java.util.UUID;
-import javax.crypto.SecretKey;
 
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doThrow;
@@ -57,11 +59,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthHttpTests {
 
     private static final String LOGIN_JSON = """
-            {"email":"user@example.test","password":"correct-password"}
-            """;
+        {"email":"user@example.test","password":"correct-password"}
+        """;
     private static final String REGISTER_JSON = """
-            {"email":"user@example.test","password":"correct-password","firstName":"Иван","lastName":"Иванов"}
-            """;
+        {"email":"user@example.test","password":"correct-password","firstName":"Иван","lastName":"Иванов"}
+        """;
 
     private AnnotationConfigWebApplicationContext applicationContext;
     private MockMvc mockMvc;
@@ -115,28 +117,28 @@ class AuthHttpTests {
         applicationContext = new AnnotationConfigWebApplicationContext();
         applicationContext.setServletContext(new MockServletContext());
         applicationContext.getEnvironment().getPropertySources().addFirst(new MapPropertySource(
-                "test",
-                Map.of(
-                        "app.jwt.secret", Base64.getEncoder().encodeToString(new byte[32]),
-                        "app.jwt.issuer", "test-issuer"
-                )
+            "test",
+            Map.of(
+                "app.jwt.secret", Base64.getEncoder().encodeToString(new byte[32]),
+                "app.jwt.issuer", "test-issuer"
+            )
         ));
         applicationContext.register(TestConfig.class);
         applicationContext.refresh();
         mockMvc = MockMvcBuilders.webAppContextSetup(applicationContext)
-                .addFilters(applicationContext.getBean(FilterChainProxy.class))
-                .build();
+            .addFilters(applicationContext.getBean(FilterChainProxy.class))
+            .build();
         tokenService = new TokenServiceImpl(
-                applicationContext.getBean(SecretKey.class),
-                Clock.systemUTC(),
-                "test-issuer"
+            applicationContext.getBean(SecretKey.class),
+            Clock.systemUTC(),
+            "test-issuer"
         );
         user = User.builder()
-                .email("user@example.test")
-                .firstName("Иван")
-                .lastName("Иванов")
-                .passwordHash("hash")
-                .build();
+            .email("user@example.test")
+            .firstName("Иван")
+            .lastName("Иванов")
+            .passwordHash("hash")
+            .build();
         ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
     }
 
@@ -148,72 +150,72 @@ class AuthHttpTests {
     @Test
     void protectedProfileRejectsMissingInvalidAndExpiredTokens() throws Exception {
         mockMvc.perform(get("/api/v1/users/me"))
-                .andExpect(status().isUnauthorized());
+            .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/users/me")
-                        .header("Authorization", "Bearer bad.token.signature"))
-                .andExpect(status().isUnauthorized());
+                .header("Authorization", "Bearer bad.token.signature"))
+            .andExpect(status().isUnauthorized());
 
-        var expired = new TokenServiceImpl(
-                applicationContext.getBean(SecretKey.class),
-                Clock.offset(Clock.systemUTC(), Duration.ofHours(-3)),
-                "test-issuer"
+        AuthResponse expired = new TokenServiceImpl(
+            applicationContext.getBean(SecretKey.class),
+            Clock.offset(Clock.systemUTC(), Duration.ofHours(-3)),
+            "test-issuer"
         ).issue(user);
 
         mockMvc.perform(get("/api/v1/users/me")
-                        .header("Authorization", "Bearer " + expired.accessToken()))
-                .andExpect(status().isUnauthorized());
+                .header("Authorization", "Bearer " + expired.accessToken()))
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
     void bearerSubjectSelectsProfileWithoutExposingRolesOrCredentials() throws Exception {
         when(applicationContext.getBean(UserService.class).getCurrentUser(user.getId()))
-                .thenReturn(new UserResponseDto(
-                        user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), Instant.now(),user.getRoleNames()
-                ));
+            .thenReturn(new UserResponseDto(
+                user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), Instant.now(), user.getRoleNames()
+            ));
         String accessToken = tokenService.issue(user).accessToken();
 
         mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(user.getId().toString()))
-                .andExpect(jsonPath("$.email").value(user.getEmail()))
-                .andExpect(jsonPath("$.roles").doesNotExist())
-                .andExpect(jsonPath("$.credentials").doesNotExist());
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(user.getId().toString()))
+            .andExpect(jsonPath("$.email").value(user.getEmail()))
+            .andExpect(jsonPath("$.roles").doesNotExist())
+            .andExpect(jsonPath("$.credentials").doesNotExist());
 
         verify(applicationContext.getBean(UserService.class)).getCurrentUser(user.getId());
         mockMvc.perform(get("/api/v1/admin/test").header("Authorization", "Bearer " + accessToken))
-                .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden());
     }
 
     @Test
     void preAuthorizeEnforcesMethodRoleIndependentlyOfUrlRules() throws Exception {
         mockMvc.perform(get("/api/v1/method-security-test")
-                        .header("Authorization", "Bearer " + tokenService.issue(user).accessToken()))
-                .andExpect(status().isForbidden());
+                .header("Authorization", "Bearer " + tokenService.issue(user).accessToken()))
+            .andExpect(status().isForbidden());
 
         user.addRole(RoleName.ADMIN);
 
         mockMvc.perform(get("/api/v1/method-security-test")
-                        .header("Authorization", "Bearer " + tokenService.issue(user).accessToken()))
-                .andExpect(status().isOk());
+                .header("Authorization", "Bearer " + tokenService.issue(user).accessToken()))
+            .andExpect(status().isOk());
     }
 
     @Test
     void loginAndRegistrationArePublicValidatedAndNeverCached() throws Exception {
-        var response = tokenService.issue(user);
-        var authService = applicationContext.getBean(AuthService.class);
+        AuthResponse response = tokenService.issue(user);
+        AuthService authService = applicationContext.getBean(AuthService.class);
         when(authService.login(any())).thenReturn(response);
         when(authService.register(any())).thenReturn(response);
 
         mockMvc.perform(post("/api/v1/auth/login").contentType("application/json").content(LOGIN_JSON))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.accessToken").value(response.accessToken()));
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.accessToken").value(response.accessToken()));
         mockMvc.perform(post("/api/v1/auth/register").contentType("application/json").content(REGISTER_JSON))
-                .andExpect(status().isCreated());
+            .andExpect(status().isCreated());
         mockMvc.perform(post("/api/v1/auth/register")
-                        .contentType("application/json")
-                        .content("{\"email\":\"bad\",\"password\":\"short\"}"))
-                .andExpect(status().isBadRequest());
+                .contentType("application/json")
+                .content("{\"email\":\"bad\",\"password\":\"short\"}"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -221,42 +223,42 @@ class AuthHttpTests {
         when(applicationContext.getBean(AuthService.class).login(any())).thenReturn(tokenService.issue(user));
         for (int attempt = 0; attempt < 20; attempt++) {
             mockMvc.perform(post("/api/v1/auth/login").contentType("application/json").content(LOGIN_JSON))
-                    .andExpect(status().isOk());
+                .andExpect(status().isOk());
         }
 
         mockMvc.perform(post("/api/v1/auth/login").contentType("application/json").content("{}"))
-                .andExpect(status().isTooManyRequests())
-                .andExpect(header().exists("Retry-After"));
+            .andExpect(status().isTooManyRequests())
+            .andExpect(header().exists("Retry-After"));
     }
 
     @Test
     void accountFailuresAreTranslatedToHttpStatusesByControllerAdvice() throws Exception {
-        var authService = applicationContext.getBean(AuthService.class);
-        var statuses = Map.of(
-                AccountException.Reason.INVALID_INPUT, 400,
-                AccountException.Reason.UNAUTHENTICATED, 401,
-                AccountException.Reason.EMAIL_ALREADY_USED, 409
+        AuthService authService = applicationContext.getBean(AuthService.class);
+        Map<Reason, Integer> statuses = Map.of(
+            AccountException.Reason.INVALID_INPUT, 400,
+            AccountException.Reason.UNAUTHENTICATED, 401,
+            AccountException.Reason.EMAIL_ALREADY_USED, 409
         );
-        for (var entry : statuses.entrySet()) {
+        for (Entry<Reason, Integer> entry : statuses.entrySet()) {
             doThrow(new AccountException(entry.getKey(), "Account failure")).when(authService).login(any());
 
             mockMvc.perform(post("/api/v1/auth/login").contentType("application/json").content(LOGIN_JSON))
-                    .andExpect(status().is(entry.getValue()))
-                    .andExpect(jsonPath("$.detail").value("Account failure"));
+                .andExpect(status().is(entry.getValue()))
+                .andExpect(jsonPath("$.detail").value("Account failure"));
         }
     }
 
     @Test
     void corsAcceptsConfiguredFrontendAndRejectsForeignOrigin() throws Exception {
         mockMvc.perform(options("/api/v1/users/me")
-                        .header("Origin", "http://localhost:5173")
-                        .header("Access-Control-Request-Method", "GET")
-                        .header("Access-Control-Request-Headers", "authorization"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+                .header("Origin", "http://localhost:5173")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "authorization"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
         mockMvc.perform(options("/api/v1/users/me")
-                        .header("Origin", "https://foreign.test")
-                        .header("Access-Control-Request-Method", "GET"))
-                .andExpect(status().isForbidden());
+                .header("Origin", "https://foreign.test")
+                .header("Access-Control-Request-Method", "GET"))
+            .andExpect(status().isForbidden());
     }
 }

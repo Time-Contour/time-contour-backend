@@ -2,12 +2,12 @@ package com.timecontour.notifications.internal.controller;
 
 import com.timecontour.notifications.api.NotificationView;
 import com.timecontour.notifications.internal.service.NotificationApplicationService;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
@@ -15,14 +15,20 @@ import java.util.UUID;
 public class NotificationController {
     private final NotificationApplicationService notificationService;
 
+    /**
+     * Returns the resources visible to the requesting user.
+     */
     @GetMapping
     public ResponseEntity<List<NotificationView>> list(@AuthenticationPrincipal UUID userId) {
         return ResponseEntity.ok(notificationService.listForUser(userId));
     }
 
+    /**
+     * Marks a notification as read after verifying ownership.
+     */
     @PatchMapping("/{notificationId}/read")
     public ResponseEntity<Void> markRead(@AuthenticationPrincipal UUID userId,
-                                          @PathVariable UUID notificationId) {
+                                         @PathVariable UUID notificationId) {
         notificationService.markRead(userId, notificationId);
         return ResponseEntity.noContent().build();
     }

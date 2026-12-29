@@ -1,28 +1,29 @@
 package com.timecontour.identity;
 
-import com.timecontour.identity.internal.entity.User;
 import com.timecontour.identity.internal.entity.RoleName;
+import com.timecontour.identity.internal.entity.User;
+import com.timecontour.identity.internal.entity.UserCredentials;
 import com.timecontour.identity.internal.repository.UserRepository;
 import jakarta.persistence.OptimisticLockException;
+import java.util.Set;
 import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
-
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DataJpaTest(
-        showSql = false,
-        properties = {
-                "spring.liquibase.enabled=false",
-                "spring.jpa.hibernate.ddl-auto=create-drop",
-                "spring.jpa.properties.hibernate.generate_statistics=true"
-        }
+    showSql = false,
+    properties = {
+        "spring.liquibase.enabled=false",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.jpa.properties.hibernate.generate_statistics=true"
+    }
 )
 class UserRepositoryTests {
 
@@ -35,11 +36,11 @@ class UserRepositoryTests {
     @Test
     void credentialsAndRoleAssignmentsPersistWithTheirUser() {
         User user = User.builder()
-                .email("new@example.test")
-                .firstName("Анна")
-                .lastName("Иванова")
-                .passwordHash("test-password-hash")
-                .build();
+            .email("new@example.test")
+            .firstName("Анна")
+            .lastName("Иванова")
+            .passwordHash("test-password-hash")
+            .build();
         user.addRole(RoleName.ADMIN);
         entityManager.persistAndFlush(user);
         entityManager.clear();
@@ -57,27 +58,27 @@ class UserRepositoryTests {
     @Test
     void entityGraphsLoadCredentialsAndRolesWithoutAdditionalSelects() {
         User firstUser = User.builder()
-                .email("first@example.test")
-                .firstName("Анна")
-                .lastName("Иванова")
-                .passwordHash("first-hash")
-                .build();
+            .email("first@example.test")
+            .firstName("Анна")
+            .lastName("Иванова")
+            .passwordHash("first-hash")
+            .build();
         User secondUser = User.builder()
-                .email("second@example.test")
-                .firstName("Иван")
-                .lastName("Иванов")
-                .passwordHash("second-hash")
-                .build();
+            .email("second@example.test")
+            .firstName("Иван")
+            .lastName("Иванов")
+            .passwordHash("second-hash")
+            .build();
         firstUser.addRole(RoleName.ADMIN);
         entityManager.persist(firstUser);
         entityManager.persist(secondUser);
         entityManager.flush();
         entityManager.clear();
 
-        var statistics = entityManager.getEntityManager()
-                .getEntityManagerFactory()
-                .unwrap(SessionFactory.class)
-                .getStatistics();
+        Statistics statistics = entityManager.getEntityManager()
+            .getEntityManagerFactory()
+            .unwrap(SessionFactory.class)
+            .getStatistics();
         statistics.clear();
 
         User loadedFirstUser = userRepository.findWithCredentialsAndRolesById(firstUser.getId()).orElseThrow();
@@ -92,14 +93,15 @@ class UserRepositoryTests {
         assertEquals(Set.of("USER"), loadedSecondUser.getRoleNames());
         assertEquals(2, statistics.getPrepareStatementCount());
     }
+
     @Test
     void staleUserUpdatesAreRejectedByOptimisticLocking() {
         User staleUser = User.builder()
-                .email("version@example.test")
-                .firstName("Анна")
-                .lastName("Иванова")
-                .passwordHash("test-hash")
-                .build();
+            .email("version@example.test")
+            .firstName("Анна")
+            .lastName("Иванова")
+            .passwordHash("test-hash")
+            .build();
         entityManager.persistAndFlush(staleUser);
         entityManager.detach(staleUser);
 
@@ -116,11 +118,11 @@ class UserRepositoryTests {
     @Test
     void stalePasswordUpdatesAreRejectedByOptimisticLocking() {
         User user = User.builder()
-                .email("password-version@example.test")
-                .passwordHash("original-hash")
-                .build();
+            .email("password-version@example.test")
+            .passwordHash("original-hash")
+            .build();
         entityManager.persistAndFlush(user);
-        var staleCredentials = user.getCredentials();
+        UserCredentials staleCredentials = user.getCredentials();
         entityManager.clear();
 
         User currentUser = userRepository.findWithCredentialsAndRolesById(user.getId()).orElseThrow();

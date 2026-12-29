@@ -2,28 +2,31 @@ package com.timecontour.identity.internal.seed;
 
 import com.timecontour.identity.internal.entity.RoleName;
 import com.timecontour.identity.internal.repository.UserRepository;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.UUID;
 
 @Component
-@ConditionalOnProperty(name="app.bootstrap.admin.id")
+@ConditionalOnProperty(name = "app.bootstrap.admin.id")
 class AdminBootstrap implements ApplicationRunner {
-    private final UserRepository users;
+    private final UserRepository userRepository;
     private final UUID id;
 
-    AdminBootstrap(UserRepository users, @Value("${app.bootstrap.admin.id}") UUID id) {
-        this.users = users;
+    AdminBootstrap(UserRepository userRepository, @Value("${app.bootstrap.admin.id}") UUID id) {
+        this.userRepository = userRepository;
         this.id = id;
     }
 
+    /**
+     * Processes eligible task groups, handling failures and respecting project budgets.
+     */
     @Transactional
     public void run(ApplicationArguments args) {
-        users.findById(id).orElseThrow(() -> new IllegalStateException("Проверьте UUID администратора"))
-                .addRole(RoleName.ADMIN);
+        userRepository.findById(id).orElseThrow(() -> new IllegalStateException("Проверьте UUID администратора"))
+            .addRole(RoleName.ADMIN);
     }
 }

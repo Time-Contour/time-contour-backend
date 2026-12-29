@@ -1,26 +1,53 @@
 package com.timecontour.tasks.api;
 
 import com.timecontour.projects.api.Team;
+import com.timecontour.tasks.api.dto.TaskAnalysisSummary;
+import com.timecontour.tasks.api.dto.TaskClaim;
+import com.timecontour.tasks.api.dto.TaskLink;
 import java.time.*;
-import java.util.*;
-import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
 
 public interface TaskFacade {
-    record Note(Instant at,String text,LocalDate date,BigDecimal volume,Integer workers,BigDecimal downtime,String reason) {}
-    record Snapshot(UUID id,String code,String title,String description,UUID department,UUID member,
-                    String status,LocalDate start,LocalDate end,LocalDate expected,LocalDate actualEnd,
-                    String blocked,String review,BigDecimal progress,BigDecimal plan,BigDecimal done,
-                    String unit,Map<LocalDate,BigDecimal> output,List<Note> comments,List<UUID> related,Instant updated) {}
-    record Claim(UUID project,UUID anchor,UUID token,List<Snapshot> group) {}
-    record Link(UUID id,String code,String title,boolean readable) {}
-    record Summary(Instant analyzedAt,Map<String,Long> states,long overdue,long blocked) {}
 
+    /**
+     * Returns the eligible candidates subject to the supplied filters.
+     */
     List<UUID> candidates(UUID project);
-    Claim claim(UUID project,UUID anchor);
-    boolean needsAnalysis(Claim claim,String hash);
-    boolean complete(Claim claim,String hash);
-    void failed(Claim claim);
-    Summary summary(Team team);
+
+    /**
+     * Acquires a bounded analysis lease for a related task group.
+     */
+    TaskClaim claim(UUID project, UUID anchor);
+
+    /**
+     * Checks whether the input changed or the previous analysis has expired.
+     */
+    boolean needsAnalysis(TaskClaim claim, String hash);
+
+    /**
+     * Completes a claimed analysis if the lease and task snapshot remain valid.
+     */
+    boolean complete(TaskClaim claim, String hash);
+
+    /**
+     * Releases the failed analysis claim and records retry state.
+     */
+    void failed(TaskClaim claim);
+
+    /**
+     * Aggregates project task analysis states and overdue and blocked counts.
+     */
+    TaskAnalysisSummary summary(Team team);
+
+    /**
+     * Checks that the requested resource exists in its scope.
+     */
     boolean exists(UUID project, UUID task);
-    List<Link> links(Team team, Collection<UUID> ids);
+
+    /**
+     * Resolves task labels in one lookup and marks which links the actor can open.
+     */
+    List<TaskLink> links(Team team, Collection<UUID> ids);
 }

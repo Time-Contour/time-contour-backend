@@ -4,14 +4,15 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.web.filter.OncePerRequestFilter;
-
 import java.io.IOException;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Bounded single-instance protection. A deployment proxy should enforce distributed limits. */
+/**
+ * Bounded single-instance protection. A deployment proxy should enforce distributed limits.
+ */
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private static final int LIMIT = 20;
@@ -34,6 +35,9 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         }
     }
 
+    /**
+     * Determines the remaining delay before another attempt.
+     */
     private synchronized long retryAfter(String address) {
         long now = clock.millis();
         Window window = windows.get(address);
@@ -47,22 +51,28 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         }
 
         return ++window.count > LIMIT
-                ? Math.max(1, (WINDOW_MILLIS - (now - window.started) + 999) / 1000)
-                : 0;
+            ? Math.max(1, (WINDOW_MILLIS - (now - window.started) + 999) / 1000)
+            : 0;
     }
 
+    /**
+     * Determines whether the request should bypass this filter.
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !"POST".equals(request.getMethod())
-                || !("/api/v1/auth/login".equals(request.getRequestURI())
-                || "/api/v1/auth/register".equals(request.getRequestURI()));
+            || !("/api/v1/auth/login".equals(request.getRequestURI())
+            || "/api/v1/auth/register".equals(request.getRequestURI()));
     }
 
+    /**
+     * Validates authentication or request limits before continuing the servlet filter chain.
+     */
     @Override
     protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain chain
+        HttpServletRequest request,
+        HttpServletResponse response,
+        FilterChain chain
     ) throws ServletException, IOException {
         long wait = retryAfter(request.getRemoteAddr());
         if (wait == 0) {

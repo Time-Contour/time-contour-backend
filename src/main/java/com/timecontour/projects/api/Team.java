@@ -1,39 +1,89 @@
 package com.timecontour.projects.api;
 
-import java.util.*;
+import com.timecontour.projects.api.dto.TeamDepartment;
+import com.timecontour.projects.api.dto.TeamMember;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import static com.timecontour.projects.api.Role.*;
-import static com.timecontour.shared.Checks.*;
+import static com.timecontour.shared.Checks.require;
 
-public record Team(UUID projectId, String name, String timezone, List<Department> departments,
-                   Map<UUID, Member> members, Member actor, boolean admin) {
-    public record Member(UUID id, UUID userId, Role role, UUID departmentId, UUID supervisorMemberId) {}
-    public record Department(UUID id, String code, String name, String kind) {
-        public boolean construction() { return "CONSTRUCTION".equals(kind); }
-    }
-    public Department department(UUID id) {
-        return departments.stream().filter(d -> d.id().equals(id)).findFirst()
-                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.BAD_REQUEST, "Выберите отдел этого проекта."));
-    }
-    public Member member(UUID id) {
-        require(id != null && members.containsKey(id), "Выберите участника этого проекта.");
-        return members.get(id);
-    }
-    public Role role() { return actor == null ? null : actor.role(); }
-    public boolean manager() { return role() == PROJECT_MANAGER; }
+/**
+ * The loaded project membership and permissions of the current actor.
+ */
+public record Team(UUID projectId, String name, String timezone, List<TeamDepartment> departments,
+                   Map<UUID, TeamMember> members, TeamMember actor, boolean admin) {
 
-    public boolean owns(Member target) {
-        if (target == null || actor == null) return false;
-        for (int i = 0; i < 4 && target != null; i++) {
-            if (actor.id().equals(target.id())) return true;
-            if (target.supervisorMemberId() == null) return false;
-            target = members.get(target.supervisorMemberId());
+    private static final int MAX_REPORTING_DEPTH = 4;
+
+    /**
+     * Finds a department within the selected project.
+     */
+    public TeamDepartment department(UUID departmentId) {
+        for (TeamDepartment department : departments) {
+            if (department.id().equals(departmentId)) {
+                return department;
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Выберите отдел этого проекта.");
+    }
+
+    /**
+     * Resolves a member within the selected project or rejects the request.
+     */
+    public TeamMember member(UUID memberId) {
+        require(memberId != null && members.containsKey(memberId), "Выберите участника этого проекта.");
+        return members.get(memberId);
+    }
+
+    /**
+     * Returns the actor's project role; an administrator may have no membership.
+     */
+    public Role role() {
+        return actor == null ? null : actor.role();
+    }
+
+    /**
+     * Indicates whether the actor is the project manager.
+     */
+    public boolean manager() {
+        return role() == PROJECT_MANAGER;
+    }
+
+    /**
+     * Checks whether the target is the actor or reports to the actor through the hierarchy.
+     */
+    public boolean owns(TeamMember target) {
+        if (target == null || actor == null) {
+            return false;
+        }
+        TeamMember current = target;
+        for (int level = 0; level < MAX_REPORTING_DEPTH && current != null; level++) {
+            if (actor.id().equals(current.id())) {
+                return true;
+            }
+            UUID supervisorId = current.supervisorMemberId();
+            if (supervisorId == null) {
+                return false;
+            }
+            current = members.get(supervisorId);
         }
         return false;
     }
 
+    /**
+     * Checks whether the actor manages the project or leads the specified department.
+     */
     public boolean leads(UUID departmentId) {
-        return manager() || ((role() == FOREMAN || role() == DEPARTMENT_HEAD)
-                && departmentId.equals(actor.departmentId()));
+        if (manager()) {
+            return true;
+        }
+        if (role() != FOREMAN && role() != DEPARTMENT_HEAD) {
+            return false;
+        }
+        return departmentId.equals(actor.departmentId());
     }
 }
