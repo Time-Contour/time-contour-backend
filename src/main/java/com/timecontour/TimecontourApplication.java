@@ -10,7 +10,6 @@ public class TimecontourApplication {
 
     public static void main(String[] args) {
         var app = new SpringApplication(TimecontourApplication.class);
-        app.addInitializers(context -> ProfileGuard.validate(context.getEnvironment()));
         app.run(args);
     }
 }
