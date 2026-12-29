@@ -1,8 +1,15 @@
 databaseChangeLog:
   - changeSet:
       id: 006-construction-workspace
-      author: timecontour
+      author: imareev
       comment: Add project planning, work reports, department tasks, risk decisions and audit history.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: 006-construction-workspace
+                author: timecontour
+                changeLogFile: db/changelog/migrations/006-construction-workspace.yaml
       changes:
         - createTable:
             tableName: projects

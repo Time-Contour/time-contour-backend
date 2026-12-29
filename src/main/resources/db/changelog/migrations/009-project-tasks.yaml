@@ -1,0 +1,711 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-project-tasks
+      author: imareev
+      dbms: postgresql
+      runInTransaction: true
+      comment: Archive legacy data and migrate project tasks, reports, relations and risk history atomically.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: 009-project-tasks
+                author: timecontour
+                changeLogFile: db/changelog/migrations/009-project-tasks.sql
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |
+              LOCK TABLE projects,departments,project_members,work_items,department_tasks,work_reports,
+               work_dependencies,department_task_works,risk_decisions,audit_logs IN ACCESS EXCLUSIVE MODE;
+              CREATE SCHEMA time_contour_archive;
+              REVOKE ALL ON SCHEMA time_contour_archive FROM PUBLIC;
+              CREATE TABLE time_contour_archive.members AS TABLE project_members;
+              CREATE TABLE time_contour_archive.departments AS TABLE departments;
+
+              CREATE TABLE time_contour_archive.department_task_ids AS
+               SELECT t.id old_id, CASE WHEN w.id IS NULL THEN t.id ELSE md5('department_task:'||t.id)::uuid END new_id
+               FROM department_tasks t LEFT JOIN work_items w ON w.id=t.id;
+              ALTER TABLE time_contour_archive.department_task_ids ADD PRIMARY KEY(old_id), ADD UNIQUE(new_id);
+
+              ALTER TABLE user_roles ADD CHECK(role_name IN ('ADMIN','USER'));
+        - addColumn:
+            tableName: projects
+            columns:
+              - column:
+                  name: ai_usage_day
+                  type: date
+              - column:
+                  name: ai_used
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ai_daily_limit
+                  type: integer
+                  defaultValueNumeric: 100
+                  constraints:
+                    nullable: false
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE projects
+                ADD CHECK(ai_used>=0),
+                ADD CHECK(ai_daily_limit>=0),
+                ADD CHECK(plan_end_date>=plan_start_date);
+        - addColumn:
+            tableName: departments
+            columns:
+              - column:
+                  name: kind
+                  type: varchar(24)
+                  defaultValue: 'OTHER'
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: departments
+            columnNames: project_id,id
+            constraintName: departments_id_uq
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE departments
+                ADD CHECK(kind IN ('OTHER','CONSTRUCTION'));
+        - sql:
+            splitStatements: false
+            sql: |
+              INSERT INTO departments(id,project_id,code,name,kind)
+               SELECT gen_random_uuid(),p.id,'CONSTRUCTION','Строительное производство','CONSTRUCTION'
+               FROM projects p WHERE EXISTS(SELECT FROM work_items WHERE project_id=p.id)
+               OR EXISTS(SELECT FROM project_members WHERE project_id=p.id AND role IN ('FOREMAN','BRIGADIER'));
+        - addColumn:
+            tableName: project_members
+            columns:
+              - column:
+                  name: supervisor_member_id
+                  type: uuid
+        - addUniqueConstraint:
+            tableName: project_members
+            columnNames: project_id,id
+            constraintName: project_members_id_uq
+        - addForeignKeyConstraint:
+            constraintName: project_members_department_id_fk
+            baseTableName: project_members
+            baseColumnNames: project_id,department_id
+            referencedTableName: departments
+            referencedColumnNames: project_id,id
+        - addForeignKeyConstraint:
+            constraintName: project_members_supervisor_member_id_fk
+            baseTableName: project_members
+            baseColumnNames: project_id,supervisor_member_id
+            referencedTableName: project_members
+            referencedColumnNames: project_id,id
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE project_members
+                ADD CHECK(supervisor_member_id<>id),
+                ADD CHECK(role IN ('PROJECT_MANAGER','FOREMAN','BRIGADIER','WORKER','DEPARTMENT_HEAD','DEPARTMENT_MEMBER'));
+        - addForeignKeyConstraint:
+            constraintName: project_members_user_id_fk
+            baseTableName: project_members
+            baseColumnNames: user_id
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - sql:
+            splitStatements: false
+            sql: |
+              CREATE UNIQUE INDEX one_manager ON project_members(project_id) WHERE role='PROJECT_MANAGER';
+        - createIndex:
+            tableName: project_members
+            indexName: member_unit
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: department_id
+        - createIndex:
+            tableName: project_members
+            indexName: member_user
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: project_id
+        - createIndex:
+            tableName: project_members
+            indexName: member_parent
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: supervisor_member_id
+        - sql:
+            splitStatements: false
+            sql: |
+              UPDATE project_members m SET department_id=d.id FROM departments d
+               WHERE m.project_id=d.project_id AND d.kind='CONSTRUCTION' AND m.role IN ('FOREMAN','BRIGADIER')
+               AND m.department_id IS NULL;
+              ALTER TABLE project_members ADD CHECK(role='PROJECT_MANAGER' OR department_id IS NOT NULL);
+              -- Ambiguous or missing parents stay explicitly unassigned. Never guess a reporting line.
+              WITH candidates AS (
+               SELECT m.id,(array_agg(s.id))[1] AS parent FROM project_members m JOIN project_members s
+               ON s.project_id=m.project_id AND ((s.role='PROJECT_MANAGER' AND m.role IN ('FOREMAN','DEPARTMENT_HEAD'))
+               OR (s.department_id=m.department_id AND ((s.role='FOREMAN' AND m.role='BRIGADIER')
+               OR (s.role='DEPARTMENT_HEAD' AND m.role='DEPARTMENT_MEMBER'))))
+               GROUP BY m.id HAVING count(*)=1
+              )
+              UPDATE project_members m SET supervisor_member_id=c.parent FROM candidates c WHERE m.id=c.id;
+        - createTable:
+            tableName: tasks
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: department_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: assignee_member_id
+                  type: uuid
+              - column:
+                  name: code
+                  type: varchar(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: varchar(220)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: text
+              - column:
+                  name: status
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: planned_start
+                  type: date
+              - column:
+                  name: planned_end
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expected_completion_date
+                  type: date
+              - column:
+                  name: actual_start
+                  type: date
+              - column:
+                  name: actual_end
+                  type: date
+              - column:
+                  name: progress
+                  type: numeric(5,2)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: blocked_reason
+                  type: text
+              - column:
+                  name: version
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: planned_volume
+                  type: numeric(14,3)
+              - column:
+                  name: completed_volume
+                  type: numeric(14,3)
+              - column:
+                  name: unit
+                  type: varchar(24)
+              - column:
+                  name: location
+                  type: varchar(180)
+              - column:
+                  name: review_comment
+                  type: varchar(1000)
+              - column:
+                  name: ai_status
+                  type: varchar(24)
+                  defaultValue: 'PENDING'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ai_input_hash
+                  type: varchar(64)
+              - column:
+                  name: ai_analyzed_at
+                  type: timestamptz
+              - column:
+                  name: ai_attempts
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ai_next_attempt_at
+                  type: timestamptz
+              - column:
+                  name: ai_lease_until
+                  type: timestamptz
+              - column:
+                  name: ai_claim_token
+                  type: uuid
+              - column:
+                  name: ai_last_error
+                  type: text
+        - addUniqueConstraint:
+            tableName: tasks
+            columnNames: project_id,code
+            constraintName: tasks_code_uq
+        - addUniqueConstraint:
+            tableName: tasks
+            columnNames: project_id,id
+            constraintName: tasks_id_uq
+        - addForeignKeyConstraint:
+            constraintName: tasks_project_id_fk
+            baseTableName: tasks
+            baseColumnNames: project_id
+            referencedTableName: projects
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            constraintName: tasks_department_id_fk
+            baseTableName: tasks
+            baseColumnNames: project_id,department_id
+            referencedTableName: departments
+            referencedColumnNames: project_id,id
+        - addForeignKeyConstraint:
+            constraintName: tasks_assignee_member_id_fk
+            baseTableName: tasks
+            baseColumnNames: project_id,assignee_member_id
+            referencedTableName: project_members
+            referencedColumnNames: project_id,id
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE tasks
+                ADD CHECK(progress BETWEEN 0 AND 100),
+                ADD CHECK(ai_status IN ('PENDING','PROCESSING','ANALYZED','RETRY','FAILED')),
+                ADD CHECK(ai_attempts>=0),
+                ADD CHECK(actual_start IS NULL OR actual_end IS NULL OR actual_end>=actual_start),
+                ADD CHECK(planned_start IS NULL OR planned_end>=planned_start),
+                ADD CHECK((planned_volume IS NULL AND completed_volume IS NULL AND unit IS NULL) OR (planned_volume IS NOT NULL AND planned_volume>0 AND completed_volume IS NOT NULL AND completed_volume BETWEEN 0 AND planned_volume AND unit IS NOT NULL AND planned_start IS NOT NULL));
+        - createIndex:
+            tableName: tasks
+            indexName: task_filter
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: department_id
+              - column:
+                  name: status
+              - column:
+                  name: planned_end
+        - createIndex:
+            tableName: tasks
+            indexName: task_owner
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: assignee_member_id
+        - createIndex:
+            tableName: tasks
+            indexName: task_queue
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: ai_status
+              - column:
+                  name: ai_next_attempt_at
+              - column:
+                  name: ai_lease_until
+        - sql:
+            splitStatements: false
+            sql: |
+              INSERT INTO tasks(id,project_id,department_id,assignee_member_id,code,title,description,status,planned_start,planned_end,
+               progress,version,created_at,updated_at,planned_volume,completed_volume,unit,location,review_comment)
+               SELECT w.id,w.project_id,d.id,m.id,w.code,w.title,w.description,w.status,w.plan_start_date,w.plan_end_date,
+               round(w.completed_volume*100/w.planned_volume,2),w.version,w.created_at,w.updated_at,
+               w.planned_volume,w.completed_volume,w.unit,w.location,w.review_comment
+               FROM work_items w JOIN departments d ON d.project_id=w.project_id AND d.kind='CONSTRUCTION'
+               LEFT JOIN project_members m ON m.project_id=w.project_id AND m.department_id=d.id
+               AND m.user_id=coalesce(w.brigadier_user_id,w.responsible_user_id);
+              INSERT INTO tasks(id,project_id,department_id,assignee_member_id,code,title,description,status,planned_end,
+               expected_completion_date,progress,blocked_reason,version,created_at,updated_at)
+               SELECT ids.new_id,t.project_id,t.department_id,m.id,'D-'||t.id,t.title,t.description,t.status,t.due_date,
+               t.expected_ready_date,CASE WHEN t.status='COMPLETED' THEN 100 ELSE 0 END,t.blocker_reason,t.version,t.created_at,t.updated_at
+               FROM department_tasks t JOIN time_contour_archive.department_task_ids ids ON ids.old_id=t.id
+               LEFT JOIN project_members m ON m.project_id=t.project_id
+               AND m.department_id=t.department_id AND m.user_id=t.assignee_user_id;
+        - createTable:
+            tableName: task_comments
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: task_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: author_user_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: text
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: report_date
+                  type: date
+              - column:
+                  name: completed_volume_delta
+                  type: numeric(14,3)
+              - column:
+                  name: worker_count
+                  type: integer
+              - column:
+                  name: downtime_hours
+                  type: numeric(6,2)
+              - column:
+                  name: downtime_reason
+                  type: varchar(300)
+        - addForeignKeyConstraint:
+            constraintName: task_comments_task_id_fk
+            baseTableName: task_comments
+            baseColumnNames: task_id
+            referencedTableName: tasks
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            constraintName: task_comments_author_user_id_fk
+            baseTableName: task_comments
+            baseColumnNames: author_user_id
+            referencedTableName: users
+            referencedColumnNames: id
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE task_comments
+                ADD CHECK(btrim(text)<>''),
+                ADD CHECK(completed_volume_delta>0),
+                ADD CHECK(worker_count>=0),
+                ADD CHECK(downtime_hours>=0);
+        - createIndex:
+            tableName: task_comments
+            indexName: comment_time
+            columns:
+              - column:
+                  name: task_id
+              - column:
+                  name: created_at
+                  descending: true
+        - createIndex:
+            tableName: task_comments
+            indexName: comment_shift
+            columns:
+              - column:
+                  name: task_id
+              - column:
+                  name: report_date
+        - sql:
+            splitStatements: false
+            sql: |
+              INSERT INTO task_comments SELECT id,work_item_id,author_user_id,
+               CASE WHEN coalesce(btrim(comment),'')='' THEN 'Объём за смену '||report_date||' — '||completed_volume ELSE comment END,
+               created_at,report_date,completed_volume,worker_count,downtime_hours,downtime_reason FROM work_reports;
+              UPDATE tasks t SET actual_start=c.started,actual_end=CASE WHEN t.completed_volume=t.planned_volume THEN c.finished END
+               FROM (SELECT task_id,min(report_date) started,max(report_date) finished FROM task_comments GROUP BY task_id) c WHERE t.id=c.task_id;
+        - createTable:
+            tableName: task_relations
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: task_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: related_task_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: task_relations
+            columnNames: task_id,related_task_id
+            constraintName: task_relations_related_task_id_uq
+        - addForeignKeyConstraint:
+            constraintName: task_relations_task_id_fk
+            baseTableName: task_relations
+            baseColumnNames: task_id
+            referencedTableName: tasks
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            constraintName: task_relations_related_task_id_fk
+            baseTableName: task_relations
+            baseColumnNames: related_task_id
+            referencedTableName: tasks
+            referencedColumnNames: id
+        - sql:
+            splitStatements: false
+            sql: |
+              ALTER TABLE task_relations
+                ADD CHECK(task_id<related_task_id);
+        - createIndex:
+            tableName: task_relations
+            indexName: relation_reverse
+            columns:
+              - column:
+                  name: related_task_id
+        - sql:
+            splitStatements: false
+            sql: |
+              WITH pairs AS (
+               SELECT least(predecessor_id,successor_id) a,greatest(predecessor_id,successor_id) b FROM work_dependencies
+               UNION SELECT least(new_id,work_id),greatest(new_id,work_id) FROM department_task_works
+               JOIN time_contour_archive.department_task_ids ON old_id=task_id
+              )
+              INSERT INTO task_relations SELECT gen_random_uuid(),a,b FROM pairs;
+              DO $$
+              BEGIN
+               IF (SELECT count(*) FROM tasks) <> (SELECT count(*) FROM work_items)+(SELECT count(*) FROM department_tasks)
+               OR (SELECT count(*) FROM task_comments) <> (SELECT count(*) FROM work_reports)
+               OR EXISTS (SELECT FROM work_items w JOIN tasks t ON w.id=t.id WHERE w.completed_volume<>t.completed_volume
+                          OR w.planned_volume<>t.planned_volume OR w.status<>t.status OR t.planned_end<>w.plan_end_date)
+               OR EXISTS (SELECT FROM work_reports r JOIN task_comments c ON r.id=c.id WHERE r.author_user_id<>c.author_user_id
+                          OR r.report_date<>c.report_date OR r.completed_volume<>c.completed_volume_delta)
+               OR EXISTS (SELECT FROM task_relations r JOIN tasks a ON a.id=r.task_id JOIN tasks b ON b.id=r.related_task_id
+                          WHERE a.project_id<>b.project_id)
+               OR EXISTS (SELECT FROM project_members m JOIN departments d ON m.department_id=d.id
+                          WHERE (d.kind='CONSTRUCTION')<>(m.role IN ('BRIGADIER','FOREMAN','WORKER')))
+               THEN RAISE EXCEPTION 'Invalid migration: verify task counts, departments and relations'; END IF;
+              END $$;
+        - createTable:
+            tableName: ai_risk
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: task_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: category
+                  type: varchar(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: severity
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: varchar(220)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: evidence
+                  type: jsonb
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: potential_consequences
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: recommendations
+                  type: jsonb
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: related_tasks
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(24)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: fingerprint
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: analysis_run_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_current
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_detected_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: ai_risk
+            columnNames: project_id,fingerprint,analysis_run_id
+            constraintName: ai_risk_analysis_run_id_uq
+        - addForeignKeyConstraint:
+            constraintName: ai_risk_project_id_fk
+            baseTableName: ai_risk
+            baseColumnNames: project_id
+            referencedTableName: projects
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            constraintName: ai_risk_task_id_fk
+            baseTableName: ai_risk
+            baseColumnNames: project_id,task_id
+            referencedTableName: tasks
+            referencedColumnNames: project_id,id
+        - sql:
+            splitStatements: false
+            sql: |
+              CREATE UNIQUE INDEX current_risk ON ai_risk(project_id,fingerprint) WHERE is_current;
+        - createIndex:
+            tableName: ai_risk
+            indexName: risk_feed
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: is_current
+              - column:
+                  name: last_detected_at
+                  descending: true
+        - createIndex:
+            tableName: ai_risk
+            indexName: risk_status
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: is_current
+              - column:
+                  name: status
+        - createIndex:
+            tableName: ai_risk
+            indexName: risk_history
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: task_id
+              - column:
+                  name: last_detected_at
+                  descending: true
+        - sql:
+            splitStatements: false
+            sql: |
+              CREATE INDEX risk_related ON ai_risk USING gin(related_tasks jsonb_path_ops);
+        - addForeignKeyConstraint:
+            constraintName: user_notifications_user_id_fk
+            baseTableName: user_notifications
+            baseColumnNames: user_id
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Preserve the actual legacy tables and all historical fields rather than deleting records.
+              -- Detach only cross-schema FKs to live tables so future assignments cannot mutate the archive.
+              ALTER TABLE risk_decisions SET SCHEMA time_contour_archive;
+              ALTER TABLE audit_logs SET SCHEMA time_contour_archive;
+              ALTER TABLE department_task_works SET SCHEMA time_contour_archive;
+              ALTER TABLE department_tasks SET SCHEMA time_contour_archive;
+              ALTER TABLE work_dependencies SET SCHEMA time_contour_archive;
+              ALTER TABLE work_reports SET SCHEMA time_contour_archive;
+              ALTER TABLE work_items SET SCHEMA time_contour_archive;
+
+              DO $$
+              DECLARE fk record;
+              BEGIN
+               FOR fk IN
+                 SELECT conrelid::regclass AS owner_table, conname FROM pg_constraint
+                 WHERE contype='f' AND connamespace='time_contour_archive'::regnamespace
+                 AND confrelid IN ('projects'::regclass,'departments'::regclass)
+               LOOP
+                 EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I',fk.owner_table,fk.conname);
+               END LOOP;
+              END $$;

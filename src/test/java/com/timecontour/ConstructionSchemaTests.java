@@ -3,7 +3,8 @@ package com.timecontour;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.EntityManager;
+import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -17,7 +18,35 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @ActiveProfiles("local")
 class ConstructionSchemaTests {
     @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private EntityManager em;
+    @Autowired
+    private javax.sql.DataSource dataSource;
+
+    private long count(String sql) {
+        return ((Number) em.createNativeQuery(sql).getSingleResult()).longValue();
+    }
+
+    @Test
+    void existingInstallationRecognizesOldAuthorsAndSqlPaths() throws Exception {
+        // Only this disposable CI database is rewritten to simulate the previous release.
+        try (var connection = dataSource.getConnection(); var stmt = connection.createStatement()) {
+            org.junit.jupiter.api.Assertions.assertEquals(9, stmt.executeUpdate("""
+                    update databasechangelog set
+                        author = case when id < '005' then 'includeAll' else 'timecontour' end,
+                        filename = case when id < '005' or id = '009-project-tasks'
+                                        then replace(filename, '.yaml', '.sql') else filename end,
+                        id = case when id < '005' then 'raw' else id end
+                    where author = 'imareev' and id between '001' and '009-project-tasks'
+                    """));
+        }
+        var update = new SpringLiquibase();
+        update.setDataSource(dataSource);
+        update.setChangeLog("classpath:db/changelog/db.changelog-master.yaml");
+        update.afterPropertiesSet();
+        org.junit.jupiter.api.Assertions.assertEquals(9, count(
+                "select count(*) from databasechangelog where author='imareev' and exectype='MARK_RAN'"));
+        migrationPreservesLegacyRowsAndLinks();
+    }
 
     // A dedicated, empty CI database. Apply the previous schema before Boot migrates and validates it.
     @org.springframework.test.context.DynamicPropertySource
@@ -69,14 +98,14 @@ class ConstructionSchemaTests {
                 "select count(*) from task_relations where task_id<related_task_id",
                 "select count(*) from time_contour_archive.work_reports",
                 "select count(*) from tasks where title='Заказ' and id<>md5('w')::uuid");
-        for (var sql:assertions) org.junit.jupiter.api.Assertions.assertEquals(1,jdbcTemplate.queryForObject(sql,Integer.class));
+        for (var sql:assertions) org.junit.jupiter.api.Assertions.assertEquals(1,count(sql));
     }
 
     @Test
     void liquibaseCreatesConstructionWorkspaceSchema() {
         for (String table : java.util.List.of("users","user_credentials","user_roles","projects",
                 "departments","project_members","tasks","task_relations","task_comments","ai_risk","ai_usage","user_notifications")) {
-            assertNotNull(jdbcTemplate.queryForObject("select count(*) from "+table, Integer.class));
+            assertNotNull(count("select count(*) from "+table));
         }
     }
 }

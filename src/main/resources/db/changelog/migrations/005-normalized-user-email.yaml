@@ -1,8 +1,15 @@
 databaseChangeLog:
   - changeSet:
       id: 005-normalized-user-email
-      author: timecontour
+      author: imareev
       comment: Enforce normalized email storage and replace the expression index without changing user data.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: 005-normalized-user-email
+                author: timecontour
+                changeLogFile: db/changelog/migrations/005-normalized-user-email.yaml
       changes:
         - addUniqueConstraint:
             tableName: users

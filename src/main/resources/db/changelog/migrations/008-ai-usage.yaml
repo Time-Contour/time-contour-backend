@@ -1,7 +1,14 @@
 databaseChangeLog:
   - changeSet:
       id: 008-ai-usage
-      author: timecontour
+      author: imareev
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: 008-ai-usage
+                author: timecontour
+                changeLogFile: db/changelog/migrations/008-ai-usage.yaml
       changes:
         - sql:
             sql: |

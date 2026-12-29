@@ -1,8 +1,15 @@
 databaseChangeLog:
   - changeSet:
       id: 007-user-notifications
-      author: timecontour
+      author: imareev
       comment: Persist per-user in-app notifications.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: 007-user-notifications
+                author: timecontour
+                changeLogFile: db/changelog/migrations/007-user-notifications.yaml
       changes:
         - createTable:
             tableName: user_notifications

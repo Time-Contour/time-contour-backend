@@ -1,11 +1,15 @@
 databaseChangeLog:
-  # Preserve the identity and checksum of the original SQL migration.
-  - logicalFilePath: db/changelog/migrations/004-rename-auth-tables.sql
   - changeSet:
-      id: raw
-      author: includeAll
-      validCheckSum: 9:aee58f5862f6b7e59faf961b764b5970
+      id: 004-rename-auth-tables
+      author: imareev
       comment: Rename the local-auth tables in place, preserving their data and relationships.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: raw
+                author: includeAll
+                changeLogFile: db/changelog/migrations/004-rename-auth-tables.sql
       changes:
         - renameTable:
             oldTableName: app_users
