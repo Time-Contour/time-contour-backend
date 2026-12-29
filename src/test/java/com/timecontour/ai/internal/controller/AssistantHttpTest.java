@@ -1,5 +1,6 @@
 package com.timecontour.ai.internal.controller;
 
+import com.timecontour.ai.internal.config.AssistantProperties;
 import com.timecontour.ai.internal.dto.GenerationUsage;
 import com.timecontour.ai.internal.service.GenerationQuota;
 import com.timecontour.ai.internal.service.chat.AssistantChatService;
@@ -11,6 +12,7 @@ import com.timecontour.identity.internal.controller.ApiExceptionHandler;
 import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.shared.ClockConfig;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,6 +28,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.context.support.TestPropertySourceUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -47,6 +50,11 @@ class AssistantHttpTest {
     @Import({SecurityConfig.class, ClockConfig.class, ApiExceptionHandler.class, GenerationUsageServiceImpl.class, UsageController.class})
     static class Config {
         @Bean
+        AssistantProperties assistantProperties() {
+            return new AssistantProperties(16000, 50, Duration.ofSeconds(165));
+        }
+
+        @Bean
         RiskExplanationProvider risks() {
             return mock(RiskExplanationProvider.class);
         }
@@ -67,8 +75,8 @@ class AssistantHttpTest {
         }
 
         @Bean
-        AssistantController controller(AssistantChatService chat, GenerationQuota quota) {
-            return new AssistantController(new ChatStreamServiceImpl(chat, quota));
+        AssistantController controller(AssistantChatService chat, GenerationQuota quota, AssistantProperties assistantProperties) {
+            return new AssistantController(new ChatStreamServiceImpl(chat, quota, assistantProperties));
         }
     }
 
@@ -85,6 +93,9 @@ class AssistantHttpTest {
     void validationStreamingAsyncDispatchFailureAndLimit() throws Exception {
         try (AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext()) {
             context.setServletContext(new MockServletContext());
+            TestPropertySourceUtils.addInlinedPropertiesToEnvironment(context,
+                "app.security.auth-rate-limit.attempts=20", "app.security.auth-rate-limit.window-ms=60000",
+                "app.security.auth-rate-limit.max-addresses=10000", "app.security.cors-max-age-seconds=3600");
             context.register(Config.class);
             context.refresh();
             MockMvc mvc = MockMvcBuilders.webAppContextSetup(context)
@@ -105,7 +116,10 @@ class AssistantHttpTest {
             mvc.perform(get("/api/v1/assistant/usage").header("Authorization", "Bearer test"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.remaining").value(37))
                 .andExpect(jsonPath("$.limit").value(50))
-                .andExpect(jsonPath("$.riskUsesModel").value(false));
+                .andExpect(jsonPath("$.riskUsesModel").value(false))
+                .andExpect(jsonPath("$.contextMaxCharacters").value(16000))
+                .andExpect(jsonPath("$.maxMessageCharacters").value(4000))
+                .andExpect(jsonPath("$.maxMessages").value(20));
             LocalDate day = LocalDate.of(2026, 12, 28);
             when(quota.reserve(user)).thenReturn(day);
             when(chat.stream(any())).thenReturn(Flux.just("Два", " ", "слова\n", " конец"));
@@ -119,8 +133,10 @@ class AssistantHttpTest {
             String error = mvc.perform(asyncDispatch(failure)).andReturn().getResponse().getContentAsString();
             assertTrue(error.contains("event:error") && !error.contains("private"), error);
             verify(quota).refund(user, day);
+            clearInvocations(chat);
             when(quota.reserve(user)).thenThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));
             mvc.perform(question("Повтор")).andExpect(status().isTooManyRequests());
+            verify(chat, never()).stream(any());
         }
     }
 }

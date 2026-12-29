@@ -2,6 +2,7 @@ package com.timecontour;
 
 import com.timecontour.ai.api.RiskAnalysis;
 import com.timecontour.ai.api.RiskContext;
+import com.timecontour.ai.internal.config.RiskModelProperties;
 import com.timecontour.ai.internal.dto.AssistantChatRequest;
 import com.timecontour.ai.internal.dto.ChatTurn;
 import com.timecontour.ai.internal.provider.deepseek.DeepSeekChatClient;
@@ -10,8 +11,8 @@ import com.timecontour.ai.internal.provider.deepseek.DeepSeekChoice;
 import com.timecontour.ai.internal.provider.deepseek.DeepSeekResponseMessage;
 import com.timecontour.ai.internal.provider.deepseek.DeepSeekRiskExplanationProvider;
 import com.timecontour.ai.internal.service.chat.AssistantChatService;
-import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.notifications.internal.entity.UserNotification;
+import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.projects.api.ProjectMemberAssigned;
 import com.timecontour.risks.internal.dto.RiskJob;
 import com.timecontour.risks.internal.service.*;
@@ -35,8 +36,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -172,7 +173,7 @@ class ProjectRiskFlowTest {
                 new DeepSeekChoice(
                     new DeepSeekResponseMessage(content))));
         };
-        DeepSeekRiskExplanationProvider client = new DeepSeekRiskExplanationProvider(stub, objectMapper, "test", "test");
+        DeepSeekRiskExplanationProvider client = new DeepSeekRiskExplanationProvider(stub, objectMapper, "test", "test", new RiskModelProperties(0.1, 4000));
         RiskContext input = new RiskContext("test", LocalDate.now(), List.of());
         assertThrows(IllegalStateException.class, () -> transactionTemplate.execute(s -> client.explain(input)));
         assertEquals(0, calls.get());

@@ -1,10 +1,10 @@
 package com.timecontour.tasks.internal.repository;
 
-import org.springframework.data.domain.Page;
 import com.timecontour.tasks.internal.entity.TaskComment;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 
@@ -24,9 +24,9 @@ public interface TaskCommentRepository extends JpaRepository<TaskComment, UUID> 
      */
     @Query(value = """
         select * from (select c.*, row_number() over(partition by task_id order by created_at desc,id) rn
-        from task_comments c where task_id in (:ids)) recent where rn<=8 order by created_at desc,id
+        from task_comments c where task_id in (:ids)) recent where rn<=:limit order by created_at desc,id
         """, nativeQuery = true)
-    List<TaskComment> recent(Collection<UUID> ids);
+    List<TaskComment> recent(Collection<UUID> ids, int limit);
 
     @Query("""
         select c.taskId as task, c.reportDate as dayOfReport, sum(c.completedVolumeDelta) as total

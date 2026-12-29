@@ -1,10 +1,5 @@
 package com.timecontour.projects.internal.service.impl;
 
-import org.springframework.data.domain.Sort;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Page;
-import com.timecontour.shared.PageResult;
-import com.timecontour.shared.Pagination;
 import com.timecontour.identity.api.Person;
 import com.timecontour.identity.api.UserDirectory;
 import com.timecontour.projects.api.BeforeTransfer;
@@ -14,6 +9,7 @@ import com.timecontour.projects.api.Role;
 import com.timecontour.projects.api.Team;
 import com.timecontour.projects.api.dto.TeamDepartment;
 import com.timecontour.projects.api.dto.TeamMember;
+import com.timecontour.projects.internal.config.ProjectProperties;
 import com.timecontour.projects.internal.dto.CandidateView;
 import com.timecontour.projects.internal.dto.DepartmentRequest;
 import com.timecontour.projects.internal.dto.MemberAssignmentRequest;
@@ -30,6 +26,8 @@ import com.timecontour.projects.internal.repository.ProjectMemberRepository;
 import com.timecontour.projects.internal.repository.ProjectRepository;
 import com.timecontour.projects.internal.service.OrganizationService;
 import com.timecontour.shared.Checks;
+import com.timecontour.shared.PageResult;
+import com.timecontour.shared.Pagination;
 import java.time.*;
 import java.util.*;
 import java.util.List;
@@ -40,6 +38,9 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,6 +52,7 @@ import static com.timecontour.shared.Checks.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class OrganizationServiceImpl implements OrganizationService {
+    private static final int MAX_SEARCH_CHARACTERS = 255;
     private final ProjectAccess projectAccess;
     private final UserDirectory userDirectory;
     private final ProjectRepository projectRepository;
@@ -60,6 +62,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
     private final Pagination pagination;
+    private final ProjectProperties projectProperties;
 
     /**
      * Проверяет, используется ли код проекта.
@@ -74,7 +77,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     public PageResult<ProjectView> list(UUID user, String q, Integer page) {
         boolean admin = userDirectory.admin(user);
         Pageable pageable = pagination.request(page, Sort.by("name", "id"));
-        require(q == null || q.length() <= 255, "Проверьте поиск.");
+        require(q == null || q.length() <= MAX_SEARCH_CHARACTERS, "Проверьте поиск.");
         String search = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
         Page<Project> projects = projectRepository.findVisibleTo(user, admin, search, pageable);
         List<UUID> projectIds = projects.stream().map(Project::getId).toList();
@@ -112,7 +115,7 @@ public class OrganizationServiceImpl implements OrganizationService {
         require(!input.planEndDate().isBefore(input.planStartDate()), "Проверьте даты проекта.");
         Project p = projectRepository.save(Project.builder().name(input.name().strip()).code(input.code().strip())
             .timezone(input.timezone()).planStartDate(input.planStartDate()).planEndDate(input.planEndDate())
-            .location(input.location()).description(input.description()).build());
+            .location(input.location()).description(input.description()).aiDailyLimit(projectProperties.defaultAiDailyLimit()).build());
         if (input.managerId() != null) {
             save(user, projectAccess.write(p.getId(), user), null, new MemberAssignmentRequest(input.managerId(), PROJECT_MANAGER, null, null));
         }
@@ -186,7 +189,7 @@ public class OrganizationServiceImpl implements OrganizationService {
      * Возвращает страницу результатов поиска пользователей с ограниченным размером.
      */
     private PageResult<Person> search(String q, Integer page) {
-        require(q == null || q.length() <= 255, "Проверьте поиск.");
+        require(q == null || q.length() <= MAX_SEARCH_CHARACTERS, "Проверьте поиск.");
         return userDirectory.search(q == null ? "" : q, page == null ? 0 : page);
     }
 

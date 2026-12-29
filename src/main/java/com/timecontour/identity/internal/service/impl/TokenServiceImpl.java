@@ -31,21 +31,26 @@ import org.springframework.stereotype.Service;
 @Service
 public class TokenServiceImpl implements TokenService {
 
-    private static final Duration ACCESS_TOKEN_TTL = Duration.ofHours(2);
     private static final String AUDIENCE = "time-contour-api";
 
     private final SecretKey jwtSecretKey;
     private final Clock clock;
     private final String issuer;
+    private final Duration accessTokenTtl;
 
     public TokenServiceImpl(
         SecretKey jwtSecretKey,
         Clock clock,
-        @Value("${app.jwt.issuer}") String issuer
+        @Value("${app.jwt.issuer}") String issuer,
+        @Value("${app.jwt.access-token-ttl-seconds}") long accessTokenTtlSeconds
     ) {
         this.jwtSecretKey = jwtSecretKey;
         this.clock = clock;
         this.issuer = issuer;
+        if (accessTokenTtlSeconds < 1) {
+            throw new IllegalArgumentException("Access token TTL must be positive");
+        }
+        this.accessTokenTtl = Duration.ofSeconds(accessTokenTtlSeconds);
     }
 
     /**
@@ -54,7 +59,7 @@ public class TokenServiceImpl implements TokenService {
     @Override
     public AuthResponse issue(User user) {
         Instant issuedAt = clock.instant().truncatedTo(ChronoUnit.SECONDS);
-        Instant expiresAt = issuedAt.plus(ACCESS_TOKEN_TTL);
+        Instant expiresAt = issuedAt.plus(accessTokenTtl);
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
             .issuer(issuer)
             .subject(user.getId().toString())
@@ -131,7 +136,7 @@ public class TokenServiceImpl implements TokenService {
             || issuedAt.isAfter(now)
             || !now.isBefore(expiresAt)
             || !expiresAt.isAfter(issuedAt)
-            || expiresAt.isAfter(issuedAt.plus(ACCESS_TOKEN_TTL))
+            || expiresAt.isAfter(issuedAt.plus(accessTokenTtl))
             || (claims.getNotBeforeTime() != null && now.isBefore(claims.getNotBeforeTime().toInstant()))) {
             throw invalidToken();
         }

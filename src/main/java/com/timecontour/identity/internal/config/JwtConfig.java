@@ -11,13 +11,19 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Configuration
 public class JwtConfig {
+    private static final int MIN_HS256_SECRET_BYTES = 32;
+    private static final int MIN_BCRYPT_STRENGTH = 10;
+    private static final int MAX_BCRYPT_STRENGTH = 16;
 
     /**
      * Создаёт кодировщик паролей учётных записей.
      */
     @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(12);
+    public PasswordEncoder passwordEncoder(@Value("${app.security.bcrypt-strength}") int bcryptStrength) {
+        if (bcryptStrength < MIN_BCRYPT_STRENGTH || bcryptStrength > MAX_BCRYPT_STRENGTH) {
+            throw new IllegalArgumentException("BCrypt strength must be between %d and %d".formatted(MIN_BCRYPT_STRENGTH, MAX_BCRYPT_STRENGTH));
+        }
+        return new BCryptPasswordEncoder(bcryptStrength);
     }
 
     @Bean
@@ -29,8 +35,8 @@ public class JwtConfig {
             throw new IllegalStateException("JWT secret must be Base64 encoded", ex);
         }
 
-        if (bytes.length < 32) {
-            throw new IllegalStateException("JWT secret requires at least 32 random bytes");
+        if (bytes.length < MIN_HS256_SECRET_BYTES) {
+            throw new IllegalStateException("JWT secret requires at least %d random bytes".formatted(MIN_HS256_SECRET_BYTES));
         }
 
         return new SecretKeySpec(bytes, "HmacSHA256");

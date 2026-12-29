@@ -1,11 +1,11 @@
 package com.timecontour.ai.internal.service.chat.impl;
 
+import com.timecontour.ai.internal.config.AssistantProperties;
 import com.timecontour.ai.internal.dto.AssistantChatRequest;
 import com.timecontour.ai.internal.dto.ChatEvent;
 import com.timecontour.ai.internal.service.GenerationQuota;
 import com.timecontour.ai.internal.service.chat.AssistantChatService;
 import com.timecontour.ai.internal.service.chat.ChatStreamService;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
@@ -23,32 +23,34 @@ import reactor.core.scheduler.Schedulers;
 public class ChatStreamServiceImpl implements ChatStreamService {
     private final AssistantChatService assistantChatService;
     private final GenerationQuota generationQuota;
+    private final AssistantProperties assistantProperties;
 
     /**
      * Передаёт ответ ассистента потоком через настроенный провайдер.
      */
     public Flux<ChatEvent> stream(UUID userId, AssistantChatRequest request) {
-        Flux<String> tokens = assistantChatService.stream(request);
-        LocalDate day = generationQuota.reserve(userId);
-        AtomicBoolean started = new AtomicBoolean();
-        return tokens.takeUntilOther(Mono.delay(Duration.ofSeconds(165))
+        assistantChatService.validate(request);
+        LocalDate usageDate = generationQuota.reserve(userId);
+        AtomicBoolean hasReceivedContent = new AtomicBoolean();
+        return Flux.defer(() -> assistantChatService.stream(request))
+            .takeUntilOther(Mono.delay(assistantProperties.streamTimeout())
                 .flatMap(ignored -> Mono.error(new TimeoutException())))
             .map(token -> {
                 if (!token.isBlank()) {
-                    started.set(true);
+                    hasReceivedContent.set(true);
                 }
                 return new ChatEvent("token", token);
             })
-            .concatWith(Mono.defer(() -> started.get()
+            .concatWith(Mono.defer(() -> hasReceivedContent.get()
                 ? Mono.just(new ChatEvent("done", "ok"))
                 : Mono.error(new IllegalStateException("Empty AI response"))))
             .onErrorResume(error -> {
                 log.warn("Chat provider failed ({})", error.getClass().getSimpleName());
                 ChatEvent failure = new ChatEvent("error", "generation_failed");
-                if (started.get()) {
+                if (hasReceivedContent.get()) {
                     return Mono.just(failure);
                 }
-                return Mono.fromRunnable(() -> generationQuota.refund(userId, day))
+                return Mono.fromRunnable(() -> generationQuota.refund(userId, usageDate))
                     .subscribeOn(Schedulers.boundedElastic())
                     .thenReturn(failure);
             });

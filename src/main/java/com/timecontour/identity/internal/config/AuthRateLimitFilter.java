@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -15,14 +17,23 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
-    private static final int LIMIT = 20;
-    private static final long WINDOW_MILLIS = 60_000;
+    private static final int INITIAL_CACHE_CAPACITY = 128;
+    private static final float CACHE_LOAD_FACTOR = 0.75f;
+    private final int attemptLimit;
+    private final long windowMillis;
+    private final int maxAddresses;
 
     private final Clock clock;
-    private final Map<String, Window> windows = new LinkedHashMap<>(128, 0.75f, true);
+    private final Map<String, Window> windows = new LinkedHashMap<>(INITIAL_CACHE_CAPACITY, CACHE_LOAD_FACTOR, true);
 
-    public AuthRateLimitFilter(Clock clock) {
+    public AuthRateLimitFilter(Clock clock, int attemptLimit, long windowMillis, int maxAddresses) {
+        if (attemptLimit < 1 || windowMillis < 1 || maxAddresses < 1) {
+            throw new IllegalArgumentException("Invalid authentication rate limit settings");
+        }
         this.clock = clock;
+        this.attemptLimit = attemptLimit;
+        this.windowMillis = windowMillis;
+        this.maxAddresses = maxAddresses;
     }
 
     private static final class Window {
@@ -41,17 +52,17 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private synchronized long retryAfter(String address) {
         long now = clock.millis();
         Window window = windows.get(address);
-        if (window == null || now - window.started >= WINDOW_MILLIS) {
+        if (window == null || now - window.started >= windowMillis) {
             window = new Window(now);
             windows.put(address, window);
         }
 
-        if (windows.size() > 10_000) {
+        if (windows.size() > maxAddresses) {
             windows.remove(windows.keySet().iterator().next());
         }
 
-        return ++window.count > LIMIT
-            ? Math.max(1, (WINDOW_MILLIS - (now - window.started) + 999) / 1000)
+        return ++window.count > attemptLimit
+            ? Math.max(1, Math.ceilDiv(windowMillis - (now - window.started), TimeUnit.SECONDS.toMillis(1)))
             : 0;
     }
 
@@ -80,11 +91,12 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        response.setStatus(429);
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setHeader("Retry-After", Long.toString(wait));
         response.setHeader("Cache-Control", "no-store");
         response.setContentType("application/problem+json");
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write("{\"status\":429,\"detail\":\"Слишком много попыток. Попробуйте через минуту.\"}");
+        response.getWriter().write("{\"status\":%d,\"detail\":\"Слишком много попыток. Повторите через %d сек.\"}"
+            .formatted(HttpStatus.TOO_MANY_REQUESTS.value(), wait));
     }
 }

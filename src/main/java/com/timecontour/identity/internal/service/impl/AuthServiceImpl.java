@@ -1,5 +1,6 @@
 package com.timecontour.identity.internal.service.impl;
 
+import com.timecontour.identity.internal.config.PasswordLimits;
 import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.dto.EmailChangeRequest;
 import com.timecontour.identity.internal.dto.LoginRequest;
@@ -53,9 +54,10 @@ public class AuthServiceImpl implements AuthService {
      * Проверяет соответствие пароля установленным требованиям.
      */
     private static void validatePassword(String password) {
-        if (password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+        if (password.length() < PasswordLimits.MIN_CHARACTERS || password.getBytes(StandardCharsets.UTF_8).length > PasswordLimits.MAX_UTF8_BYTES) {
             throw new AccountException(INVALID_INPUT,
-                "Пароль: минимум 12 символов, максимум 72 байта UTF-8.");
+                "Пароль: минимум %d символов, максимум %d байта UTF-8."
+                    .formatted(PasswordLimits.MIN_CHARACTERS, PasswordLimits.MAX_UTF8_BYTES));
         }
     }
 
@@ -64,7 +66,7 @@ public class AuthServiceImpl implements AuthService {
      */
     private void verifyPassword(User user, String password) {
         String hash = user.getCredentials() == null ? dummyHash : user.getCredentials().getPasswordHash();
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72
+        if (password.getBytes(StandardCharsets.UTF_8).length > PasswordLimits.MAX_UTF8_BYTES
             || !passwordEncoder.matches(password, hash) || user.getCredentials() == null) {
             throw new AccountException(UNAUTHENTICATED, "Неверная почта или пароль.");
         }
@@ -89,7 +91,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(normalizeEmail(request.email())).orElse(null);
         if (user == null) {
-            String candidate = request.password().getBytes(StandardCharsets.UTF_8).length > 72
+            String candidate = request.password().getBytes(StandardCharsets.UTF_8).length > PasswordLimits.MAX_UTF8_BYTES
                 ? "invalid" : request.password();
             passwordEncoder.matches(candidate, dummyHash);
             throw new AccountException(UNAUTHENTICATED, "Неверная почта или пароль.");

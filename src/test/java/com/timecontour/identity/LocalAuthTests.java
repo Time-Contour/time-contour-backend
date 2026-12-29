@@ -63,7 +63,7 @@ class LocalAuthTests {
         jwtConfig = new JwtConfig();
         javax.crypto.SecretKey jwtSecretKey = jwtConfig.jwtSecretKey(TEST_SECRET);
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        tokenService = new TokenServiceImpl(jwtSecretKey, clock, "test-issuer");
+        tokenService = new TokenServiceImpl(jwtSecretKey, clock, "test-issuer", 7200);
         verificationService = tokenService;
         user = User.builder()
             .email("user@example.test")
@@ -129,12 +129,12 @@ class LocalAuthTests {
         TokenServiceImpl expiredVerifier = new TokenServiceImpl(
             jwtSecretKey,
             Clock.fixed(NOW.plusSeconds(7200), ZoneOffset.UTC),
-            "test-issuer"
+            "test-issuer", 7200
         );
         TokenServiceImpl foreignVerifier = new TokenServiceImpl(
             jwtSecretKey,
             Clock.fixed(NOW, ZoneOffset.UTC),
-            "foreign"
+            "foreign", 7200
         );
 
         assertThrows(BadCredentialsException.class, () -> expiredVerifier.verify(token));
@@ -178,7 +178,7 @@ class LocalAuthTests {
         TokenServiceImpl localVerifier = new TokenServiceImpl(
             jwtConfig.jwtSecretKey(Base64.getEncoder().encodeToString(otherSecret)),
             Clock.fixed(NOW, ZoneOffset.UTC),
-            "test-issuer"
+            "test-issuer", 7200
         );
 
         assertThrows(BadCredentialsException.class, () -> localVerifier.verify(token));

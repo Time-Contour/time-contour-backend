@@ -1,6 +1,7 @@
 package com.timecontour.ai.internal.service.chat.impl;
 
 import com.timecontour.ai.internal.NetworkGuard;
+import com.timecontour.ai.internal.config.AssistantProperties;
 import com.timecontour.ai.internal.dto.AssistantChatRequest;
 import com.timecontour.ai.internal.dto.ChatTurn;
 import com.timecontour.ai.internal.service.chat.AssistantChatProvider;
@@ -19,9 +20,11 @@ import reactor.core.publisher.Flux;
 @Service
 public class AssistantChatServiceImpl implements AssistantChatService {
     private final AssistantChatProvider assistantChatProvider;
+    private final AssistantProperties assistantProperties;
 
-    public AssistantChatServiceImpl(AssistantChatProvider assistantChatProvider) {
+    public AssistantChatServiceImpl(AssistantChatProvider assistantChatProvider, AssistantProperties assistantProperties) {
         this.assistantChatProvider = assistantChatProvider;
+        this.assistantProperties = assistantProperties;
     }
 
     /**
@@ -29,7 +32,7 @@ public class AssistantChatServiceImpl implements AssistantChatService {
      */
     public Flux<String> stream(AssistantChatRequest request) {
         NetworkGuard.check();
-        List<Message> messages = context(request.messages());
+        List<Message> messages = context(request.messages(), assistantProperties.contextMaxCharacters());
         return Flux.deferContextual(context -> {
             if (context.hasKey(TransactionContext.class)) {
                 throw new IllegalStateException("Нельзя подписаться на AI-поток внутри транзакции");
@@ -44,14 +47,12 @@ public class AssistantChatServiceImpl implements AssistantChatService {
     /**
      * Формирует проверенный контекст ограниченного размера для AI-провайдера.
      */
-    public static List<Message> context(List<ChatTurn> turns) {
+    public static List<Message> context(List<ChatTurn> turns, int maxContextCharacters) {
+        validateTurns(turns);
         int last = turns.size() - 1;
-        if (!"user".equals(turns.get(last).role())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Завершите запрос вопросом пользователя.");
-        }
         List<Message> messages = new ArrayList<>();
         messages.add(new UserMessage(turns.get(last).content()));
-        int remaining = 16000 - turns.get(last).content().length();
+        int remaining = maxContextCharacters - turns.get(last).content().length();
         for (int i = last - 1; i > 0; i -= 2) {
             ChatTurn question = turns.get(i - 1);
             ChatTurn answer = turns.get(i);
@@ -66,5 +67,19 @@ public class AssistantChatServiceImpl implements AssistantChatService {
             messages.addFirst(new UserMessage(question.content()));
         }
         return messages;
+    }
+
+    /** Проверяет структуру запроса до резервирования квоты. */
+    @Override
+    public void validate(AssistantChatRequest request) {
+        NetworkGuard.check();
+        validateTurns(request.messages());
+    }
+
+    /** Проверяет, что история не пуста и заканчивается вопросом пользователя. */
+    private static void validateTurns(List<ChatTurn> turns) {
+        if (turns == null || turns.isEmpty() || !"user".equals(turns.getLast().role())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Завершите запрос вопросом пользователя.");
+        }
     }
 }

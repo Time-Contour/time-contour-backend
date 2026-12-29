@@ -3,6 +3,7 @@ package com.timecontour.ai.internal.provider.deepseek;
 import com.timecontour.ai.api.RiskContext;
 import com.timecontour.ai.api.dto.RiskAnalysisResult;
 import com.timecontour.ai.internal.NetworkGuard;
+import com.timecontour.ai.internal.config.RiskModelProperties;
 import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
 import com.timecontour.ai.internal.service.risk.RiskSchema;
 import java.util.List;
@@ -17,13 +18,15 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
     private final DeepSeekChatClient deepSeekChatClient;
     private final ObjectMapper objectMapper;
     private final String key, model;
+    private final RiskModelProperties riskModelProperties;
 
     public DeepSeekRiskExplanationProvider(DeepSeekChatClient deepSeekChatClient, ObjectMapper objectMapper,
-                                           @Value("${app.ai.deepseek.api-key}") String key, @Value("${app.ai.deepseek.model}") String model) {
+                                           @Value("${app.ai.deepseek.api-key}") String key, @Value("${app.ai.deepseek.model}") String model, RiskModelProperties riskModelProperties) {
         this.deepSeekChatClient = deepSeekChatClient;
         this.objectMapper = objectMapper;
         this.key = key;
         this.model = model;
+        this.riskModelProperties = riskModelProperties;
     }
 
     /**
@@ -49,7 +52,7 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
         DeepSeekChatRequest request = new DeepSeekChatRequest(model, List.of(
             new DeepSeekChatMessage("system", instructions + RiskSchema.DEFINITION),
             new DeepSeekChatMessage("user", objectMapper.writeValueAsString(context))),
-            new DeepSeekResponseFormat("json_object"), 0.1, 4000);
+            new DeepSeekResponseFormat("json_object"), riskModelProperties.temperature(), riskModelProperties.maxOutputTokens());
         DeepSeekChatResponse response = deepSeekChatClient.createChatCompletion("Bearer " + key, request);
         String content = response.choices().getFirst().message().content();
         RiskSchema.validate(content);

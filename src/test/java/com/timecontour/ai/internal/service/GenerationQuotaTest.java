@@ -1,8 +1,10 @@
 package com.timecontour.ai.internal.service;
 
+import com.timecontour.ai.internal.config.AssistantProperties;
 import com.timecontour.ai.internal.repository.UsageRepository;
 import com.timecontour.ai.internal.service.impl.GenerationQuotaImpl;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -39,11 +41,25 @@ class GenerationQuotaTest {
     private TransactionTemplate tx;
 
     @Test
+    void configuredLimitIsUsedAndDecreaseCannotReturnNegativeRemaining() {
+        UUID user = UUID.randomUUID();
+        Clock clock = Clock.fixed(Instant.parse("2026-12-28T15:00:00Z"), ZoneOffset.UTC);
+        GenerationQuotaImpl quota = new GenerationQuotaImpl(repository, clock, new AssistantProperties(8000, 2, Duration.ofSeconds(10)));
+        tx.execute(status -> quota.reserve(user));
+        tx.execute(status -> quota.reserve(user));
+        assertEquals(2, quota.get(user).limit());
+        assertEquals(0, quota.get(user).remaining());
+        assertThrows(ResponseStatusException.class, () -> tx.execute(status -> quota.reserve(user)));
+        GenerationQuotaImpl reduced = new GenerationQuotaImpl(repository, clock, new AssistantProperties(8000, 1, Duration.ofSeconds(10)));
+        assertEquals(0, reduced.get(user).remaining());
+    }
+
+    @Test
     void concurrentLimitIsolationRefundAndMidnight() throws Exception {
         UUID user = UUID.randomUUID();
         UUID other = UUID.randomUUID();
         Instant midnight = Instant.parse("2026-12-28T21:00:00Z");
-        GenerationQuotaImpl quota = new GenerationQuotaImpl(repository, Clock.fixed(midnight.minusSeconds(1), ZoneOffset.UTC));
+        GenerationQuotaImpl quota = new GenerationQuotaImpl(repository, Clock.fixed(midnight.minusSeconds(1), ZoneOffset.UTC), new AssistantProperties(16000, 50, Duration.ofSeconds(165)));
         assertEquals(midnight, quota.get(user).resetsAt());
         AtomicInteger accepted = new AtomicInteger();
         AtomicInteger rejected = new AtomicInteger();
@@ -63,7 +79,7 @@ class GenerationQuotaTest {
         assertEquals(10, rejected.get());
         assertEquals(0, quota.get(user).remaining());
         assertEquals(50, quota.get(other).remaining());
-        GenerationQuotaImpl next = new GenerationQuotaImpl(repository, Clock.fixed(midnight, ZoneOffset.UTC));
+        GenerationQuotaImpl next = new GenerationQuotaImpl(repository, Clock.fixed(midnight, ZoneOffset.UTC), new AssistantProperties(16000, 50, Duration.ofSeconds(165)));
         assertEquals(50, next.get(user).remaining());
         LocalDate day = tx.execute(status -> next.reserve(user));
         tx.executeWithoutResult(status -> next.refund(user, day.minusDays(1)));

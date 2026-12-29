@@ -17,6 +17,11 @@ import org.springframework.stereotype.Component;
 
 @Component
 class TaskMetricsCalculator {
+    private static final int DAYS_PER_WEEK = 7;
+    private static final int WORKDAYS_PER_WEEK = 5;
+    private static final int MAX_FORECAST_WORKDAYS = 36_500;
+    private static final int MAX_FACT_TEXT_CHARACTERS = 350;
+    private static final int VOLUME_SCALE = 3;
     /**
      * Формирует проверенный контекст ограниченного размера для AI-провайдера.
      */
@@ -42,7 +47,7 @@ class TaskMetricsCalculator {
                 shifts.isEmpty() ? null : shifts.lastKey(), List.copyOf(shifts.values()));
             if (remaining.signum() > 0 && daily != null && daily.signum() > 0) {
                 BigDecimal count = remaining.divide(daily, 0, RoundingMode.CEILING);
-                if (count.compareTo(BigDecimal.valueOf(36500)) < 0) {
+                if (count.compareTo(BigDecimal.valueOf(MAX_FORECAST_WORKDAYS)) < 0) {
                     forecast = plus(start, count.intValue() - 1);
                 }
             }
@@ -59,7 +64,7 @@ class TaskMetricsCalculator {
      * Вычисляет округлённое среднее значение; при отсутствии дней возвращает null.
      */
     private static BigDecimal divide(BigDecimal amount, long days) {
-        return days <= 0 ? null : amount.divide(BigDecimal.valueOf(days), 3, RoundingMode.HALF_UP);
+        return days <= 0 ? null : amount.divide(BigDecimal.valueOf(days), VOLUME_SCALE, RoundingMode.HALF_UP);
     }
 
     /**
@@ -67,9 +72,9 @@ class TaskMetricsCalculator {
      */
     static long days(LocalDate a, LocalDate b) {
         long length = Math.max(0, b.toEpochDay() - a.toEpochDay() + 1);
-        long total = length / 7 * 5;
-        for (int i = 0; i < length % 7; i++) {
-            if (a.plusDays(i).getDayOfWeek().getValue() <= 5) {
+        long total = length / DAYS_PER_WEEK * WORKDAYS_PER_WEEK;
+        for (int i = 0; i < length % DAYS_PER_WEEK; i++) {
+            if (a.plusDays(i).getDayOfWeek().getValue() <= DayOfWeek.FRIDAY.getValue()) {
                 total++;
             }
         }
@@ -80,11 +85,11 @@ class TaskMetricsCalculator {
      * Прибавляет к дате рабочие дни, пропуская выходные.
      */
     static LocalDate plus(LocalDate date, int days) {
-        while (date.getDayOfWeek().getValue() > 5) {
+        while (date.getDayOfWeek().getValue() > DayOfWeek.FRIDAY.getValue()) {
             date = date.plusDays(1);
         }
-        date = date.plusWeeks(days / 5);
-        for (int i = 0; i < days % 5; i++) {
+        date = date.plusWeeks(days / WORKDAYS_PER_WEEK);
+        for (int i = 0; i < days % WORKDAYS_PER_WEEK; i++) {
             date = date.plusDays(1);
             if (date.getDayOfWeek() == DayOfWeek.SATURDAY) {
                 date = date.plusDays(2);
@@ -101,6 +106,6 @@ class TaskMetricsCalculator {
             return null;
         }
         String s = value.replaceAll("\\S+@\\S+|\\+?\\d[() \\d-]{8,}\\d|(?i)(?:bearer |sk-)\\S+", "[скрыто]");
-        return s.substring(0, Math.min(350, s.length()));
+        return s.substring(0, Math.min(MAX_FACT_TEXT_CHARACTERS, s.length()));
     }
 }

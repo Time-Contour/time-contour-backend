@@ -1,5 +1,6 @@
 package com.timecontour.ai.internal.service.impl;
 
+import com.timecontour.ai.internal.config.AssistantProperties;
 import com.timecontour.ai.internal.dto.GenerationUsage;
 import com.timecontour.ai.internal.repository.UsageRepository;
 import com.timecontour.ai.internal.service.GenerationQuota;
@@ -16,11 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @RequiredArgsConstructor
 public class GenerationQuotaImpl implements GenerationQuota {
-    private static final int LIMIT = 50;
     private static final ZoneId ZONE = ZoneId.of("Europe/Moscow");
 
     private final UsageRepository usageRepository;
     private final Clock clock;
+    private final AssistantProperties assistantProperties;
 
     /**
      * Возвращает остаток суточной квоты генераций пользователя.
@@ -28,7 +29,7 @@ public class GenerationQuotaImpl implements GenerationQuota {
     public GenerationUsage get(UUID userId) {
         LocalDate day = LocalDate.now(clock.withZone(ZONE));
         int used = usageRepository.used(userId, day);
-        return new GenerationUsage(LIMIT, LIMIT - used, day.plusDays(1).atStartOfDay(ZONE).toInstant());
+        return new GenerationUsage(assistantProperties.dailyLimit(), Math.max(0, assistantProperties.dailyLimit() - used), day.plusDays(1).atStartOfDay(ZONE).toInstant());
     }
 
     // Одна запись на учётную запись. Условное обновление упорядочивает конкурирующие запросы разных экземпляров приложения.
@@ -40,7 +41,7 @@ public class GenerationQuotaImpl implements GenerationQuota {
     public LocalDate reserve(UUID userId) {
         LocalDate day = LocalDate.now(clock.withZone(ZONE));
         usageRepository.initialize(userId, day);
-        if (usageRepository.reserve(userId, day, LIMIT) == 0) {
+        if (usageRepository.reserve(userId, day, assistantProperties.dailyLimit()) == 0) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                 "Лимит генераций исчерпан. Он обновится в 00:00 по Москве.");
         }

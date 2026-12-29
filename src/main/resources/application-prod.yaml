@@ -3,9 +3,6 @@ server:
   forward-headers-strategy: framework
 
 spring:
-  mvc:
-    async:
-      request-timeout: 180s
   ai:
     model:
       chat: deepseek

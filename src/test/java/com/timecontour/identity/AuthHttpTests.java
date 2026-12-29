@@ -12,16 +12,16 @@ import com.timecontour.identity.internal.entity.User;
 import com.timecontour.identity.internal.service.AuthService;
 import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.identity.internal.service.UserService;
-import com.timecontour.identity.internal.service.exception.AccountException;
 import com.timecontour.identity.internal.service.exception.AccountException.Reason;
+import com.timecontour.identity.internal.service.exception.AccountException;
 import com.timecontour.identity.internal.service.impl.TokenServiceImpl;
 import com.timecontour.shared.ClockConfig;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Map;
 import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.AfterEach;
@@ -120,7 +120,13 @@ class AuthHttpTests {
             "test",
             Map.of(
                 "app.jwt.secret", Base64.getEncoder().encodeToString(new byte[32]),
-                "app.jwt.issuer", "test-issuer"
+                "app.jwt.issuer", "test-issuer",
+                "app.jwt.access-token-ttl-seconds", "7200",
+                "app.security.bcrypt-strength", "12",
+                "app.security.cors-max-age-seconds", "3600",
+                "app.security.auth-rate-limit.attempts", "20",
+                "app.security.auth-rate-limit.window-ms", "60000",
+                "app.security.auth-rate-limit.max-addresses", "10000"
             )
         ));
         applicationContext.register(TestConfig.class);
@@ -131,7 +137,7 @@ class AuthHttpTests {
         tokenService = new TokenServiceImpl(
             applicationContext.getBean(SecretKey.class),
             Clock.systemUTC(),
-            "test-issuer"
+            "test-issuer", 7200
         );
         user = User.builder()
             .email("user@example.test")
@@ -158,7 +164,7 @@ class AuthHttpTests {
         AuthResponse expired = new TokenServiceImpl(
             applicationContext.getBean(SecretKey.class),
             Clock.offset(Clock.systemUTC(), Duration.ofHours(-3)),
-            "test-issuer"
+            "test-issuer", 7200
         ).issue(user);
 
         mockMvc.perform(get("/api/v1/users/me")

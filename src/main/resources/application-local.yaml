@@ -2,9 +2,6 @@ server:
   port: 8080
 
 spring:
-  mvc:
-    async:
-      request-timeout: 180s
   ai:
     model:
       chat: none

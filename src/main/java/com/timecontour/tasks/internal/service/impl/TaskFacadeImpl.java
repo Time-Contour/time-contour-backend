@@ -7,14 +7,15 @@ import com.timecontour.tasks.api.dto.TaskAnalysisSummary;
 import com.timecontour.tasks.api.dto.TaskClaim;
 import com.timecontour.tasks.api.dto.TaskLink;
 import com.timecontour.tasks.api.dto.TaskSnapshot;
+import com.timecontour.tasks.internal.config.TaskAnalysisProperties;
 import com.timecontour.tasks.internal.entity.Task;
 import com.timecontour.tasks.internal.entity.TaskComment;
 import com.timecontour.tasks.internal.entity.TaskRelation;
 import com.timecontour.tasks.internal.mapper.TaskSnapshotMapper;
 import com.timecontour.tasks.internal.repository.TaskCommentRepository;
 import com.timecontour.tasks.internal.repository.TaskRelationRepository;
-import com.timecontour.tasks.internal.repository.TaskRepository;
 import com.timecontour.tasks.internal.repository.TaskRepository.StateTotals;
+import com.timecontour.tasks.internal.repository.TaskRepository;
 import java.math.BigDecimal;
 import java.time.*;
 import java.time.Instant;
@@ -33,22 +34,20 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class TaskFacadeImpl implements TaskFacade {
-    private static final int MAX_GROUP_DEPTH = 3;
-    private static final int MAX_GROUP_SIZE = 12;
-
     private final TaskRepository taskRepository;
     private final TaskCommentRepository taskCommentRepository;
     private final TaskRelationRepository taskRelationRepository;
     private final ProjectAccess projectAccess;
     private final TaskPolicy taskPolicy;
     private final Clock clock;
+    private final TaskAnalysisProperties taskAnalysisProperties;
 
     /**
      * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     @Transactional(readOnly = true)
     public List<UUID> candidates(UUID project) {
-        return taskRepository.candidates(project, clock.instant(), PageRequest.of(0, 200));
+        return taskRepository.candidates(project, clock.instant(), PageRequest.of(0, taskAnalysisProperties.batchSize()));
     }
 
     private record Group(List<Task> rows, Map<UUID, SortedSet<UUID>> neighbors) {
@@ -61,7 +60,7 @@ public class TaskFacadeImpl implements TaskFacade {
         Set<UUID> visited = new LinkedHashSet<>(List.of(anchor));
         Set<UUID> frontier = Set.of(anchor);
         Map<UUID, SortedSet<UUID>> neighbors = new HashMap<>();
-        for (int depth = 0; depth <= MAX_GROUP_DEPTH && !frontier.isEmpty(); depth++) {
+        for (int depth = 0; depth <= taskAnalysisProperties.maxGroupDepth() && !frontier.isEmpty(); depth++) {
             TreeSet<UUID> next = new TreeSet<UUID>();
             for (TaskRelation edge : taskRelationRepository.touching(frontier)) {
                 UUID taskId = edge.getTaskId();
@@ -75,8 +74,8 @@ public class TaskFacadeImpl implements TaskFacade {
                     next.add(relatedTaskId);
                 }
             }
-            frontier = next.stream().limit(MAX_GROUP_SIZE - visited.size()).collect(Collectors.toSet());
-            if (depth < MAX_GROUP_DEPTH) {
+            frontier = next.stream().limit(taskAnalysisProperties.maxGroupSize() - visited.size()).collect(Collectors.toSet());
+            if (depth < taskAnalysisProperties.maxGroupDepth()) {
                 visited.addAll(frontier);
             }
         }
@@ -98,7 +97,7 @@ public class TaskFacadeImpl implements TaskFacade {
         LocalDate today = LocalDate.now(clock.withZone(projectZone));
 
         Map<UUID, Map<LocalDate, BigDecimal>> dailyOutput = loadDailyOutput(taskIds, today);
-        Map<UUID, List<TaskComment>> recentComments = taskCommentRepository.recent(taskIds)
+        Map<UUID, List<TaskComment>> recentComments = taskCommentRepository.recent(taskIds, taskAnalysisProperties.recentComments())
             .stream()
             .collect(Collectors.groupingBy(TaskComment::getTaskId));
 
@@ -114,11 +113,11 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Группирует объёмы выполненных работ по задачам и датам смен за предыдущие четырнадцать дней.
+     * Группирует объёмы выполненных работ по задачам и датам смен за настроенный период.
      */
     private Map<UUID, Map<LocalDate, BigDecimal>> loadDailyOutput(List<UUID> taskIds, LocalDate today) {
         List<TaskCommentRepository.DailyTotal> dailyTotals =
-            taskCommentRepository.output(taskIds, today.minusDays(14), today);
+            taskCommentRepository.output(taskIds, today.minusDays(taskAnalysisProperties.historyDays()), today);
         return dailyTotals.stream().collect(Collectors.groupingBy(
             TaskCommentRepository.DailyTotal::getTask,
             Collectors.toMap(TaskCommentRepository.DailyTotal::getDayOfReport,
@@ -142,7 +141,7 @@ public class TaskFacadeImpl implements TaskFacade {
         UUID token = UUID.randomUUID();
         TaskClaim claim = new TaskClaim(project, anchor, token, snapshot(taskGroup));
         for (Task row : taskGroup.rows()) {
-            row.claim(token, now);
+            row.claim(token, now, taskAnalysisProperties.leaseDuration());
         }
         return claim;
     }
@@ -161,10 +160,10 @@ public class TaskFacadeImpl implements TaskFacade {
     public boolean needsAnalysis(TaskClaim claim, String hash) {
         List<Task> rows = owned(claim);
         if (rows.stream().anyMatch(row -> !hash.equals(row.getAiInputHash())
-            || row.getAiAnalyzedAt() == null || !row.getAiAnalyzedAt().plus(Duration.ofHours(24)).isAfter(clock.instant()))) {
+            || row.getAiAnalyzedAt() == null || !row.getAiAnalyzedAt().plus(taskAnalysisProperties.refreshInterval()).isAfter(clock.instant()))) {
             return true;
         }
-        rows.forEach(Task::unchanged);
+        rows.forEach(row -> row.unchanged(taskAnalysisProperties.refreshInterval()));
         return false;
     }
 
@@ -180,7 +179,7 @@ public class TaskFacadeImpl implements TaskFacade {
             rows.forEach(t -> t.release("PENDING"));
             return false;
         }
-        rows.forEach(t -> t.finish(now, hash));
+        rows.forEach(t -> t.finish(now, hash, taskAnalysisProperties.refreshInterval()));
         return true;
     }
 
@@ -190,7 +189,7 @@ public class TaskFacadeImpl implements TaskFacade {
     public void failed(TaskClaim claim) {
         projectAccess.lock(claim.project());
         for (Task row : owned(claim)) {
-            row.fail(clock.instant());
+            row.fail(clock.instant(), taskAnalysisProperties.maxAttempts(), taskAnalysisProperties.retryInterval(), taskAnalysisProperties.refreshInterval());
         }
     }
 

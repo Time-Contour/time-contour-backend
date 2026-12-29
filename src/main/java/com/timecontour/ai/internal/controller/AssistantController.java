@@ -1,5 +1,6 @@
 package com.timecontour.ai.internal.controller;
 
+import com.timecontour.ai.internal.config.ChatRequestLimits;
 import com.timecontour.ai.internal.dto.AssistantChatRequest;
 import com.timecontour.ai.internal.dto.ChatPayload;
 import com.timecontour.ai.internal.service.chat.ChatStreamService;
@@ -37,6 +38,7 @@ public class AssistantController {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail invalidMessage() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-            "Сообщения не должны быть пустыми или длиннее 4000 символов. В запросе допускается до 20 сообщений.");
+            "Сообщения не должны быть пустыми или длиннее %d символов. В запросе допускается до %d сообщений."
+                .formatted(ChatRequestLimits.MAX_MESSAGE_CHARACTERS, ChatRequestLimits.MAX_MESSAGES));
     }
 }

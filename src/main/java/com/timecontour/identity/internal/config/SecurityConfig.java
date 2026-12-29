@@ -41,7 +41,10 @@ public class SecurityConfig {
         HttpSecurity http,
         TokenService tokenService,
         AuthenticationEntryPoint authenticationEntryPoint,
-        Clock clock
+        Clock clock,
+        @Value("${app.security.auth-rate-limit.attempts}") int attempts,
+        @Value("${app.security.auth-rate-limit.window-ms}") long windowMillis,
+        @Value("${app.security.auth-rate-limit.max-addresses}") int maxAddresses
     ) throws Exception {
         return http
             .cors(Customizer.withDefaults())
@@ -49,7 +52,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(errors -> errors.authenticationEntryPoint(authenticationEntryPoint))
-            .addFilterBefore(new AuthRateLimitFilter(clock), UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(new AuthRateLimitFilter(clock, attempts, windowMillis, maxAddresses), UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(
                 new JwtAuthenticationFilter(tokenService, authenticationEntryPoint),
                 UsernamePasswordAuthenticationFilter.class
@@ -67,13 +70,14 @@ public class SecurityConfig {
 
     @Bean
     public UrlBasedCorsConfigurationSource corsConfigurationSource(
-        @Value("${app.cors.allowed-origins:http://localhost:5173}") List<String> allowedOrigins
+        @Value("${app.cors.allowed-origins:http://localhost:5173}") List<String> allowedOrigins,
+        @Value("${app.security.cors-max-age-seconds}") long corsMaxAgeSeconds
     ) {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
-        configuration.setMaxAge(3600L);
+        configuration.setMaxAge(corsMaxAgeSeconds);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", configuration);

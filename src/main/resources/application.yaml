@@ -1,12 +1,44 @@
 spring:
+  mvc:
+    async:
+      request-timeout: ${APP_MVC_ASYNC_TIMEOUT:PT180S}
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
 
 app:
+  jwt:
+    access-token-ttl-seconds: ${APP_JWT_ACCESS_TOKEN_TTL_SECONDS:7200}
+  security:
+    bcrypt-strength: ${APP_SECURITY_BCRYPT_STRENGTH:12}
+    cors-max-age-seconds: ${APP_SECURITY_CORS_MAX_AGE_SECONDS:3600}
+    auth-rate-limit:
+      attempts: ${APP_AUTH_RATE_LIMIT_ATTEMPTS:20}
+      window-ms: ${APP_AUTH_RATE_LIMIT_WINDOW_MS:60000}
+      max-addresses: ${APP_AUTH_RATE_LIMIT_MAX_ADDRESSES:10000}
+  ai:
+    assistant:
+      context-max-characters: ${APP_AI_CONTEXT_MAX_CHARACTERS:16000}
+      daily-limit: ${APP_AI_DAILY_LIMIT:50}
+      stream-timeout: ${APP_AI_STREAM_TIMEOUT:PT165S}
+    risk-model:
+      temperature: ${APP_AI_RISK_TEMPERATURE:0.1}
+      max-output-tokens: ${APP_AI_RISK_MAX_OUTPUT_TOKENS:4000}
+  projects:
+    default-ai-daily-limit: ${APP_PROJECT_DEFAULT_AI_DAILY_LIMIT:100}
   pagination:
     page-size: ${APP_PAGINATION_PAGE_SIZE:20}
     max-page: ${APP_PAGINATION_MAX_PAGE:99999}
   risk:
+    analysis:
+      lease-duration: ${APP_RISK_LEASE_DURATION:PT180S}
+      refresh-interval: ${APP_RISK_REFRESH_INTERVAL:PT24H}
+      retry-interval: ${APP_RISK_RETRY_INTERVAL:PT1H}
+      max-attempts: ${APP_RISK_MAX_ATTEMPTS:3}
+      batch-size: ${APP_RISK_BATCH_SIZE:200}
+      max-group-depth: ${APP_RISK_MAX_GROUP_DEPTH:3}
+      max-group-size: ${APP_RISK_MAX_GROUP_SIZE:12}
+      history-days: ${APP_RISK_HISTORY_DAYS:14}
+      recent-comments: ${APP_RISK_RECENT_COMMENTS:8}
     schedule:
       fixed-delay: ${APP_RISK_SCHEDULE_FIXED_DELAY:PT1H}
       initial-delay: ${APP_RISK_SCHEDULE_INITIAL_DELAY:PT10S}

@@ -139,6 +139,7 @@ public final class RiskSchema {
          }
         }
         """;
+    private static final int MAX_RESPONSE_CHARACTERS = 64_000;
     private static final Schema SCHEMA = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12,
         builder -> builder.schemas(Map.of(ID, DEFINITION))).getSchema(SchemaLocation.of(ID));
 
@@ -146,7 +147,7 @@ public final class RiskSchema {
      * Проверяет соответствие входных данных установленным ограничениям.
      */
     public static void validate(String content) {
-        if (content == null || content.length() > 64000 || !SCHEMA.validate(content, InputFormat.JSON).isEmpty()) {
+        if (content == null || content.length() > MAX_RESPONSE_CHARACTERS || !SCHEMA.validate(content, InputFormat.JSON).isEmpty()) {
             throw new IllegalStateException("Ответ не соответствует схеме рисков");
         }
     }

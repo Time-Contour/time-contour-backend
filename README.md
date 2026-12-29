@@ -42,6 +42,37 @@ $env:SPRING_PROFILES_ACTIVE = "local"
 
 Размер страницы задаётся APP_PAGINATION_PAGE_SIZE (20 по умолчанию, от 1 до 100) и общий предел номера страницы — APP_PAGINATION_MAX_PAGE. Настройки общие для local и prod, можно изменить через .env и окружение процесса.
 
+## Настраиваемые ограничения
+
+Общие настройки обоих профилей находятся в `src/main/resources/application.yaml`; переопределение — через переменные окружения (см. `.env.example`). Неизменяемые ограничения DTO, схемы JSON и алгоритмов остаются в коде.
+
+| Переменная | По умолчанию | Назначение |
+|---|---:|---|
+| APP_AI_CONTEXT_MAX_CHARACTERS | 16000 | Контекст диалога в UTF-16-символах, не в токенах |
+| APP_AI_DAILY_LIMIT | 50 | Суточная квота пользователя |
+| APP_AI_STREAM_TIMEOUT | PT165S | Максимальная длительность потока ответа |
+| APP_MVC_ASYNC_TIMEOUT | PT180S | Таймаут Servlet async (должен быть больше таймаута потока) |
+| APP_AI_RISK_TEMPERATURE | 0.1 | Температура прогноза рисков |
+| APP_AI_RISK_MAX_OUTPUT_TOKENS | 4000 | Выходные токены прогноза рисков |
+| APP_PROJECT_DEFAULT_AI_DAILY_LIMIT | 100 | Начальный бюджет нового проекта (существующие проекты не меняются) |
+| APP_RISK_LEASE_DURATION | PT180S | Срок резервирования фонового анализа; учитывайте таймауты провайдера и повторы |
+| APP_RISK_REFRESH_INTERVAL | PT24H | Повторный анализ неизменённых задач |
+| APP_RISK_RETRY_INTERVAL | PT1H | Базовый интервал повторной попытки |
+| APP_RISK_MAX_ATTEMPTS | 3 | Число попыток перед состоянием FAILED |
+| APP_RISK_BATCH_SIZE | 200 | Кандидаты за обход проекта |
+| APP_RISK_MAX_GROUP_DEPTH | 3 | Глубина обхода графа |
+| APP_RISK_MAX_GROUP_SIZE | 12 | Размер связанной группы (не более 16) |
+| APP_RISK_HISTORY_DAYS | 14 | Период анализа объёмов |
+| APP_RISK_RECENT_COMMENTS | 8 | Последние комментарии на задачу |
+| APP_JWT_ACCESS_TOKEN_TTL_SECONDS | 7200 | Срок действия access-токена |
+| APP_SECURITY_BCRYPT_STRENGTH | 12 | Стоимость BCrypt (10–16) |
+| APP_SECURITY_CORS_MAX_AGE_SECONDS | 3600 | Кеширование CORS preflight |
+| APP_AUTH_RATE_LIMIT_ATTEMPTS | 20 | Попытки входа/регистрации в окне |
+| APP_AUTH_RATE_LIMIT_WINDOW_MS | 60000 | Длительность окна |
+| APP_AUTH_RATE_LIMIT_MAX_ADDRESSES | 10000 | Максимум записей локального ограничителя |
+
+Размер контекста может быть между 4000 и 80000 символами. Ограничения одного сообщения (4000 символов) и числа сообщений (20) — часть контракта HTTP-запроса, а не размер контекста. API `/api/v1/assistant/usage` передаёт эти значения клиенту. При уменьшении квоты остаток не становится отрицательным.
+
 ## Проверки
 
 `./mvnw clean verify` запускает тесты JPA, MockMvc, Spring Modulith и AI без платных вызовов. В CI с `TC_MIGRATION_TEST=true` дополнительно используется пустая изолированная база PostgreSQL `timecontour_ci` для переноса старых данных. Не используйте рабочую базу для этого теста.

@@ -14,6 +14,9 @@ import static com.timecontour.shared.Checks.*;
 @Entity
 @Table(name = "tasks", uniqueConstraints = @UniqueConstraint(columnNames = {"project_id", "code"}))
 public class Task {
+    private static final BigDecimal FULL_PROGRESS = BigDecimal.valueOf(100);
+    private static final int PERCENT_DECIMAL_SHIFT = 2;
+    private static final int PROGRESS_SCALE = 2;
     @Id
     @GeneratedValue
     private UUID id;
@@ -118,7 +121,7 @@ public class Task {
             actualStart = LocalDate.ofInstant(now, zone);
         }
         actualEnd = "COMPLETED".equals(next) ? LocalDate.ofInstant(now, zone) : null;
-        progress = BigDecimal.valueOf(actualEnd == null ? 0 : 100);
+        progress = actualEnd == null ? BigDecimal.ZERO : FULL_PROGRESS;
         changed(now);
     }
 
@@ -134,7 +137,7 @@ public class Task {
      * Пересчитывает показатель выполнения задачи по имеющимся данным.
      */
     private void calculate() {
-        progress = completedVolume.movePointRight(2).divide(plannedVolume, 2, RoundingMode.HALF_UP);
+        progress = completedVolume.movePointRight(PERCENT_DECIMAL_SHIFT).divide(plannedVolume, PROGRESS_SCALE, RoundingMode.HALF_UP);
     }
 
     /**
@@ -194,19 +197,19 @@ public class Task {
     /**
      * Резервирует анализ связанной группы задач на ограниченное время.
      */
-    public void claim(UUID token, Instant now) {
+    public void claim(UUID token, Instant now, Duration leaseDuration) {
         aiClaimToken = token;
         aiStatus = "PROCESSING";
-        aiLeaseUntil = now.plusSeconds(180);
+        aiLeaseUntil = now.plus(leaseDuration);
         aiAttempts++;
     }
 
     /**
      * Освобождает резервирование анализа, если входные данные не изменились.
      */
-    public void unchanged() {
+    public void unchanged(Duration refreshInterval) {
         aiAttempts = 0;
-        aiNextAttemptAt = aiAnalyzedAt.plus(Duration.ofHours(24));
+        aiNextAttemptAt = aiAnalyzedAt.plus(refreshInterval);
         aiLastError = null;
         release("ANALYZED");
     }
@@ -214,11 +217,11 @@ public class Task {
     /**
      * Отмечает анализ задачи успешным и освобождает его резервирование.
      */
-    public void finish(Instant now, String hash) {
+    public void finish(Instant now, String hash, Duration refreshInterval) {
         aiInputHash = hash;
         aiAnalyzedAt = now;
         aiAttempts = 0;
-        aiNextAttemptAt = now.plus(Duration.ofHours(24));
+        aiNextAttemptAt = now.plus(refreshInterval);
         aiLastError = null;
         release("ANALYZED");
     }
@@ -226,10 +229,11 @@ public class Task {
     /**
      * Фиксирует ошибку анализа и назначает время следующей попытки.
      */
-    public void fail(Instant now) {
+    public void fail(Instant now, int maxAttempts, Duration retryInterval, Duration refreshInterval) {
         aiLastError = "Не удалось выполнить анализ";
-        aiNextAttemptAt = now.plus(Duration.ofHours(aiAttempts >= 3 ? 24 : aiAttempts));
-        release(aiAttempts >= 3 ? "FAILED" : "RETRY");
+        boolean attemptsExhausted = aiAttempts >= maxAttempts;
+        aiNextAttemptAt = now.plus(attemptsExhausted ? refreshInterval : retryInterval.multipliedBy(aiAttempts));
+        release(attemptsExhausted ? "FAILED" : "RETRY");
     }
 
     /**

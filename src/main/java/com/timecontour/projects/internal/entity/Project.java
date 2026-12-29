@@ -50,7 +50,7 @@ public class Project {
 
     private LocalDate aiUsageDay;
     private int aiUsed;
-    private int aiDailyLimit = 100;
+    private int aiDailyLimit;
 
     /**
      * Атомарно резервирует генерацию или отклоняет запрос при исчерпании суточного лимита.
@@ -69,7 +69,7 @@ public class Project {
 
     @Builder
     private Project(String code, String name, String location, String description,
-                    LocalDate planStartDate, LocalDate planEndDate, String timezone) {
+                    LocalDate planStartDate, LocalDate planEndDate, String timezone, int aiDailyLimit) {
         this.code = code;
         this.name = name;
         this.location = location;
@@ -77,5 +77,6 @@ public class Project {
         this.planStartDate = planStartDate;
         this.planEndDate = planEndDate;
         this.timezone = timezone;
+        this.aiDailyLimit = aiDailyLimit;
     }
 }
