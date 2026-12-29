@@ -5,8 +5,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "user_notifications", indexes = {
-    @Index(name = "user_notifications_user_created_idx", columnList = "user_id, created_at")
+@Table(name = "notifications", indexes = {
+    @Index(name = "notifications_user_created_idx", columnList = "user_id, created_at")
 })
 public class UserNotification {
     @Id

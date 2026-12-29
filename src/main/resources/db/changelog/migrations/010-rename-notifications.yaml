@@ -1,0 +1,27 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-rename-notifications
+      author: imareev
+      dbms: postgresql
+      comment: Переименование таблицы уведомлений с сохранением данных и связей.
+      changes:
+        - renameTable:
+            oldTableName: user_notifications
+            newTableName: notifications
+        # Liquibase Community не поддерживает декларативное переименование ограничений и индексов.
+        - sql:
+            splitStatements: true
+            sql: |
+              ALTER TABLE notifications RENAME CONSTRAINT user_notifications_pkey TO notifications_pkey;
+              ALTER TABLE notifications RENAME CONSTRAINT user_notifications_user_id_fk TO notifications_user_id_fk;
+              ALTER INDEX user_notifications_user_created_idx RENAME TO notifications_user_created_idx;
+      rollback:
+        - sql:
+            splitStatements: true
+            sql: |
+              ALTER TABLE notifications RENAME CONSTRAINT notifications_pkey TO user_notifications_pkey;
+              ALTER TABLE notifications RENAME CONSTRAINT notifications_user_id_fk TO user_notifications_user_id_fk;
+              ALTER INDEX notifications_user_created_idx RENAME TO user_notifications_user_created_idx;
+        - renameTable:
+            oldTableName: notifications
+            newTableName: user_notifications

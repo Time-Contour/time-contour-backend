@@ -79,6 +79,8 @@ class ConstructionSchemaTests {
                     statement.execute("""
                         insert into users(id,email,first_name,last_name)
                         values(md5('user')::uuid,'demo@example.org','Анна','Тест');
+                        insert into user_notifications(id, user_id, message, kind, is_read)
+                        values(md5('notification')::uuid, md5('user')::uuid, 'Уведомление до миграции', 'INFO', true);
                         insert into projects(id,code,name,plan_start_date,plan_end_date)
                         values(md5('p')::uuid,'P','Проект',current_date,current_date+10);
                         insert into departments(id,project_id,code,name)
@@ -114,9 +116,26 @@ class ConstructionSchemaTests {
     }
 
     @Test
+    void migrationRenamesNotificationsPreservingDataAndConstraints() {
+        Assertions.assertEquals(1, count("""
+            select count(*) from notifications
+            where id = md5('notification')::uuid and user_id = md5('user')::uuid
+                and message = 'Уведомление до миграции' and kind = 'INFO' and is_read
+            """));
+        Assertions.assertEquals(1, count("select count(*) where to_regclass('user_notifications') is null"));
+        Assertions.assertEquals(1, count("select count(*) where to_regclass('notifications_user_created_idx') is not null"));
+        Assertions.assertEquals(2, count("""
+            select count(*) from pg_constraint where conrelid = 'notifications'::regclass
+                and (conname = 'notifications_pkey' and contype = 'p'
+                    or conname = 'notifications_user_id_fk' and contype = 'f'
+                    and confrelid = 'users'::regclass and confdeltype = 'c')
+            """));
+    }
+
+    @Test
     void liquibaseCreatesConstructionWorkspaceSchema() {
         for (String table : List.of("users", "user_credentials", "user_roles", "projects",
-            "departments", "project_members", "tasks", "task_relations", "task_comments", "ai_risk", "ai_usage", "user_notifications")) {
+            "departments", "project_members", "tasks", "task_relations", "task_comments", "ai_risk", "ai_usage", "notifications")) {
             assertNotNull(count("select count(*) from " + table));
         }
     }

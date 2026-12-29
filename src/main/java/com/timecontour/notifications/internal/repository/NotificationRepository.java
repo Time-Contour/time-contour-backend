@@ -31,8 +31,8 @@ public interface NotificationRepository extends JpaRepository<UserNotification, 
 
     @Modifying
     @Query(value = """
-        insert into user_notifications(id,user_id,message,kind,is_read,created_at)
-        values(:id,:user,:message,:kind,false,:now) on conflict do nothing
+        insert into notifications(id, user_id, message, kind, is_read, created_at)
+        values(:id, :user, :message, :kind, false, :now) on conflict do nothing
         """, nativeQuery = true)
     int deliver(UUID id, UUID user, String message, String kind, Instant now);
 }
