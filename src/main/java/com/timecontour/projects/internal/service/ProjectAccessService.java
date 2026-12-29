@@ -1,8 +1,9 @@
 package com.timecontour.projects.internal.service;
 
 import com.timecontour.projects.api.*;
+import com.timecontour.projects.internal.mapper.ProjectMapper;
 import com.timecontour.projects.internal.repository.*;
-import com.timecontour.projects.internal.domain.ProjectMember;
+import com.timecontour.projects.internal.entity.ProjectMember;
 import com.timecontour.identity.api.UserDirectory;
 import com.timecontour.shared.Checks;
 import lombok.RequiredArgsConstructor;
@@ -53,7 +54,7 @@ public class ProjectAccessService implements ProjectAccess {
 
     private Team load(UUID id, UUID user, boolean lock) {
         var p = (lock ? projects.lock(id) : projects.findById(id)).orElseThrow(Checks::missing);
-        var rows = members.findByProjectId(id).stream().map(ProjectMember::view)
+        var rows = members.findByProjectId(id).stream().map(ProjectMapper::member)
                 .collect(Collectors.toMap(Team.Member::id, m -> m));
         var me = rows.values().stream().filter(m -> m.userId().equals(user)).findFirst().orElse(null);
         boolean admin = user != null && users.admin(user);

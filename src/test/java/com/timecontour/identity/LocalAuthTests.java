@@ -5,13 +5,13 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.timecontour.identity.internal.config.JwtConfig;
 import com.timecontour.identity.internal.dto.*;
-import com.timecontour.identity.internal.domain.User;
-import com.timecontour.identity.internal.domain.RoleName;
-import com.timecontour.identity.internal.persistence.UserRepository;
-import com.timecontour.identity.internal.application.TokenService;
-import com.timecontour.identity.internal.application.exception.AccountException;
-import com.timecontour.identity.internal.application.impl.AuthServiceImpl;
-import com.timecontour.identity.internal.application.impl.TokenServiceImpl;
+import com.timecontour.identity.internal.entity.User;
+import com.timecontour.identity.internal.entity.RoleName;
+import com.timecontour.identity.internal.repository.UserRepository;
+import com.timecontour.identity.internal.service.TokenService;
+import com.timecontour.identity.internal.service.exception.AccountException;
+import com.timecontour.identity.internal.service.impl.AuthServiceImpl;
+import com.timecontour.identity.internal.service.impl.TokenServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -235,6 +235,7 @@ class LocalAuthTests {
     void duplicateEmailAndWrongPasswordsAreRejectedWithoutIssuingTokens() {
         var passwordEncoder = new BCryptPasswordEncoder(4);
         var authService = new AuthServiceImpl(userRepository, passwordEncoder, tokenService);
+        when(userRepository.existsByEmail(user.getEmail())).thenReturn(true);
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
 
         assertEquals(AccountException.Reason.EMAIL_ALREADY_USED, assertThrows(AccountException.class, () -> authService.register(

@@ -2,7 +2,7 @@ package com.timecontour.risks.internal.controller;
 
 import com.timecontour.risks.internal.service.RiskService;
 import com.timecontour.risks.internal.dto.RiskView.*;
-import com.timecontour.risks.internal.domain.AiRisk.*;
+import com.timecontour.risks.internal.entity.AiRisk.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,6 +35,11 @@ public class RiskController {
             @RequestParam(required=false) Boolean current,
             @RequestParam(required=false) Integer page) {
         return service.history(user, id, task, status, severity, current, page);
+    }
+
+    @GetMapping("/tasks/{task}/risks/preview")
+    public List<Preview> preview(@AuthenticationPrincipal UUID user, @PathVariable UUID id, @PathVariable UUID task) {
+        return service.preview(user, id, task);
     }
 
     @PatchMapping("/risks/{risk}")

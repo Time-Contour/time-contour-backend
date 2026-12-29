@@ -1,0 +1,21 @@
+package com.timecontour.ai.internal.controller;
+
+import com.timecontour.ai.internal.service.GenerationUsageService;
+import com.timecontour.ai.internal.service.GenerationUsageService.UsageView;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+@RestController
+@RequiredArgsConstructor
+public class UsageController {
+    private final GenerationUsageService usageService;
+
+    @GetMapping("/api/v1/assistant/usage")
+    public UsageView usage(@AuthenticationPrincipal UUID userId) {
+        return usageService.usage(userId);
+    }
+}

@@ -7,6 +7,6 @@ import org.springframework.context.annotation.*;
 public class Providers {
     @Profile("prod")
     @Configuration
-    @EnableFeignClients(basePackages = "com.timecontour.ai.internal.risk.deepseek")
+    @EnableFeignClients(basePackages = "com.timecontour.ai.internal.provider.deepseek")
     static class DeepSeekConfig {}
 }

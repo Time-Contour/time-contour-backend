@@ -1,6 +1,6 @@
 package com.timecontour.tasks.internal.repository;
 
-import com.timecontour.tasks.internal.domain.TaskRelation;
+import com.timecontour.tasks.internal.entity.TaskRelation;
 import java.util.*;
 import org.springframework.data.jpa.repository.*;
 

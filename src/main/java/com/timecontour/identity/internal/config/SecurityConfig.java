@@ -1,7 +1,7 @@
 package com.timecontour.identity.internal.config;
 
 import com.timecontour.identity.internal.security.JwtAuthenticationFilter;
-import com.timecontour.identity.internal.application.TokenService;
+import com.timecontour.identity.internal.service.TokenService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

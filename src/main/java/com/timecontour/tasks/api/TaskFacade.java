@@ -1,5 +1,6 @@
 package com.timecontour.tasks.api;
 
+import com.timecontour.projects.api.Team;
 import java.time.*;
 import java.util.*;
 import java.math.BigDecimal;
@@ -19,6 +20,7 @@ public interface TaskFacade {
     boolean needsAnalysis(Claim claim,String hash);
     boolean complete(Claim claim,String hash);
     void failed(Claim claim);
-    Summary summary(UUID project);
-    List<Link> links(UUID project,UUID user,Collection<UUID> ids);
+    Summary summary(Team team);
+    boolean exists(UUID project, UUID task);
+    List<Link> links(Team team, Collection<UUID> ids);
 }

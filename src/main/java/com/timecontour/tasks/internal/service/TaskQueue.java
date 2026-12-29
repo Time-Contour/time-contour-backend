@@ -1,9 +1,10 @@
 package com.timecontour.tasks.internal.service;
 
 import com.timecontour.tasks.api.TaskFacade;
-import com.timecontour.tasks.internal.domain.*;
+import com.timecontour.tasks.internal.entity.*;
 import com.timecontour.tasks.internal.repository.*;
 import com.timecontour.projects.api.ProjectAccess;
+import com.timecontour.projects.api.Team;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -118,18 +119,31 @@ public class TaskQueue implements TaskFacade {
     }
 
     @Transactional(readOnly=true)
-    public Summary summary(UUID project) {
-        Map<String,Long> states=new HashMap<>();
-        for (var row:tasks.counts(project)) states.put((String)row[0],(Long)row[1]);
-        LocalDate today=LocalDate.now(clock.withZone(ZoneId.of(access.timezone(project))));
-        return new Summary(tasks.lastAnalysis(project),states,tasks.overdue(project,today),
-                tasks.countByProjectIdAndStatus(project,"BLOCKED"));
+    public Summary summary(Team team) {
+        var today = LocalDate.now(clock.withZone(ZoneId.of(team.timezone())));
+        Map<String, Long> states = new HashMap<>();
+        long overdue = 0, blocked = 0;
+        Instant latest = null;
+        for (var row : tasks.totals(team.projectId(), today)) {
+            states.put(row.getState(), row.getAmount());
+            overdue += row.getOverdue();
+            blocked += row.getBlocked();
+            if (row.getAnalyzed() != null && (latest == null || row.getAnalyzed().isAfter(latest))) {
+                latest = row.getAnalyzed();
+            }
+        }
+        return new Summary(latest, states, overdue, blocked);
     }
 
-    @Transactional(readOnly=true)
-    public List<Link> links(UUID project,UUID user,Collection<UUID> ids) {
-        var t=access.read(project,user);
-        return tasks.findAllById(ids).stream().filter(task -> project.equals(task.getProjectId()))
-                .map(task -> new Link(task.getId(),task.getCode(),task.getTitle(),policy.reads(t,task))).toList();
+    @Transactional(readOnly = true)
+    public boolean exists(UUID project, UUID task) {
+        return tasks.existsByProjectIdAndId(project, task);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Link> links(Team team, Collection<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
+        return tasks.findAllById(ids).stream().filter(task -> team.projectId().equals(task.getProjectId()))
+                .map(task -> new Link(task.getId(), task.getCode(), task.getTitle(), policy.reads(team, task))).toList();
     }
 }

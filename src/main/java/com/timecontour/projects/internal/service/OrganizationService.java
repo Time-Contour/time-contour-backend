@@ -1,7 +1,8 @@
 package com.timecontour.projects.internal.service;
 
 import com.timecontour.projects.api.*;
-import com.timecontour.projects.internal.domain.*;
+import com.timecontour.projects.internal.mapper.ProjectMapper;
+import com.timecontour.projects.internal.entity.*;
 import com.timecontour.projects.internal.repository.*;
 import com.timecontour.projects.internal.dto.Organization.*;
 import com.timecontour.identity.api.*;
@@ -36,15 +37,15 @@ public class OrganizationService {
     public List<ProjectView> list(UUID user) {
         boolean admin = users.admin(user);
         var mine = members.findByUserId(user).stream().collect(Collectors.toMap(ProjectMember::getProjectId,m -> m));
-        var units = departments.findByProjectIdIn(mine.keySet()).stream()
+        var departmentIds = mine.values().stream().map(ProjectMember::getDepartmentId)
+                .filter(Objects::nonNull).distinct().toList();
+        var units = departments.findAllById(departmentIds).stream()
                 .collect(Collectors.toMap(Department::getId,Department::getName));
         var rows = admin ? projects.findAll() : projects.findAllById(mine.keySet());
         return rows.stream().sorted(Comparator.comparing(Project::getName)).map(p -> {
             var m = mine.get(p.getId());
             UUID d = m == null ? null : m.getDepartmentId();
-            return new ProjectView(p.getId(),p.getCode(),p.getName(),p.getPlanStartDate(),p.getPlanEndDate(),
-                    p.getTimezone(),p.getLocation(),p.getDescription(),m == null ? null : m.getRole(),d,
-                    units.get(d),m == null ? null : m.getId(),admin);
+            return ProjectMapper.project(p, m, units.get(d), admin);
         }).toList();
     }
 
@@ -166,7 +167,7 @@ public class OrganizationService {
     }
 
     private void changed(UUID actor, Team.Member old, ProjectMember row) {
-        log.info("membership actor={} project={} before={} after={}",actor,row.getProjectId(),old,row.view());
+        log.info("membership actor={} project={} before={} after={}",actor,row.getProjectId(),old,ProjectMapper.member(row));
         events.publishEvent(new ProjectMemberAssigned(UUID.randomUUID(),row.getProjectId(),row.getId(),
                 row.getUserId(),clock.instant()));
     }

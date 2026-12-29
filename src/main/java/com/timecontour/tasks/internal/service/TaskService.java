@@ -4,7 +4,7 @@ import com.timecontour.projects.api.*;
 import com.timecontour.tasks.api.TaskAssigned;
 import com.timecontour.tasks.internal.dto.TaskInput;
 import com.timecontour.tasks.internal.dto.TaskInput.*;
-import com.timecontour.tasks.internal.domain.*;
+import com.timecontour.tasks.internal.entity.*;
 import com.timecontour.tasks.internal.repository.*;
 import com.timecontour.shared.Checks;
 import lombok.RequiredArgsConstructor;

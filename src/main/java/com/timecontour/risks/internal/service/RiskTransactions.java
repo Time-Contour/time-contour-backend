@@ -4,7 +4,7 @@ import com.timecontour.projects.api.*;
 import com.timecontour.tasks.api.TaskFacade;
 import com.timecontour.tasks.api.TaskFacade.*;
 import com.timecontour.ai.api.*;
-import com.timecontour.risks.internal.domain.AiRisk;
+import com.timecontour.risks.internal.entity.AiRisk;
 import com.timecontour.risks.internal.repository.Risks;
 import com.timecontour.risks.api.RiskDetected;
 import lombok.RequiredArgsConstructor;

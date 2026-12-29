@@ -1,0 +1,29 @@
+package com.timecontour.notifications.internal.controller;
+
+import com.timecontour.notifications.api.NotificationView;
+import com.timecontour.notifications.internal.service.NotificationApplicationService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/v1/notifications")
+public class NotificationController {
+    private final NotificationApplicationService notificationService;
+
+    @GetMapping
+    public ResponseEntity<List<NotificationView>> list(@AuthenticationPrincipal UUID userId) {
+        return ResponseEntity.ok(notificationService.listForUser(userId));
+    }
+
+    @PatchMapping("/{notificationId}/read")
+    public ResponseEntity<Void> markRead(@AuthenticationPrincipal UUID userId,
+                                          @PathVariable UUID notificationId) {
+        notificationService.markRead(userId, notificationId);
+        return ResponseEntity.noContent().build();
+    }
+}

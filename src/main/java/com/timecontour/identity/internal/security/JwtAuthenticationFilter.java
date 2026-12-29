@@ -1,6 +1,6 @@
 package com.timecontour.identity.internal.security;
 
-import com.timecontour.identity.internal.application.TokenService;
+import com.timecontour.identity.internal.service.TokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

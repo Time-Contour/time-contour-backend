@@ -1,6 +1,6 @@
 package com.timecontour.tasks.internal.repository;
 
-import com.timecontour.tasks.internal.domain.Task;
+import com.timecontour.tasks.internal.entity.Task;
 import java.util.*;
 import java.time.Instant;
 import org.springframework.data.jpa.repository.*;
@@ -17,16 +17,23 @@ public interface Tasks extends JpaRepository<Task,UUID>, JpaSpecificationExecuto
         order by t.updatedAt,t.id
         """)
     List<UUID> candidates(UUID project,Instant now,Pageable page);
+
+    interface StateTotals {
+        String getState();
+        long getAmount();
+        Instant getAnalyzed();
+        long getOverdue();
+        long getBlocked();
+    }
+
     @Query("""
-            select count(t) from Task t where t.projectId=:project and t.plannedEnd<:today
-            and t.status not in ('ACCEPTED','COMPLETED','ON_REVIEW')
+            select t.aiStatus as state, count(t) as amount, max(t.aiAnalyzedAt) as analyzed,
+                   sum(case when t.plannedEnd < :today and t.status not in ('ACCEPTED','COMPLETED','ON_REVIEW')
+                            then 1 else 0 end) as overdue,
+                   sum(case when t.status = 'BLOCKED' then 1 else 0 end) as blocked
+            from Task t where t.projectId = :project group by t.aiStatus
             """)
-    long overdue(UUID project,java.time.LocalDate today);
+    List<StateTotals> totals(UUID project, java.time.LocalDate today);
 
-    long countByProjectIdAndStatus(UUID project,String status);
-
-    @Query("select max(aiAnalyzedAt) from Task where projectId=:project")
-    Instant lastAnalysis(UUID project);
-    @Query("select aiStatus,count(*) from Task where projectId=:project group by aiStatus")
-    List<Object[]> counts(UUID project);
+    boolean existsByProjectIdAndId(UUID projectId, UUID id);
 }

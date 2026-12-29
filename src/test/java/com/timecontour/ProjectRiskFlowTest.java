@@ -37,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.liquibase.enabled=false", "app.demo=true",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.open-in-view=false",
+        "spring.jpa.properties.hibernate.generate_statistics=true",
         "spring.ai.model.chat=none",
         "app.jwt.secret=dGltZS1jb250b3VyLXRlc3Qtc2lnbmluZy1rZXktMzItYnl0ZXM=",
         "app.jwt.issuer=project-flow-test"
@@ -81,16 +82,17 @@ class ProjectRiskFlowTest {
         return value(read(project+"/tasks?q="+code,manager).andExpect(status().isOk()),"/items/0/id");
     }
 
-    @Autowired private com.timecontour.ai.internal.chat.application.AssistantChatService chat;
+    @Autowired private com.timecontour.ai.internal.service.chat.AssistantChatService chat;
     @Autowired private org.springframework.context.ApplicationContext context;
     @Autowired private org.springframework.context.ApplicationEventPublisher events;
-    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private jakarta.persistence.EntityManager em;
+    @Autowired private com.timecontour.notifications.internal.repository.NotificationRepository notifications;
 
     @Test
     void localProvidersAndDeferredChatGuard() {
-        assertTrue(context.getBeansOfType(com.timecontour.ai.internal.risk.deepseek.DeepSeekChatClient.class).isEmpty());
-        var question=new com.timecontour.ai.internal.chat.api.AssistantChatRequest(java.util.List.of(
-                new com.timecontour.ai.internal.chat.api.ChatTurn("user","План работ")));
+        assertTrue(context.getBeansOfType(com.timecontour.ai.internal.provider.deepseek.DeepSeekChatClient.class).isEmpty());
+        var question=new com.timecontour.ai.internal.dto.AssistantChatRequest(java.util.List.of(
+                new com.timecontour.ai.internal.dto.ChatTurn("user","План работ")));
         var stream=chat.stream(question);
         assertThrows(IllegalStateException.class,()->tx.execute(s -> chat.stream(question)));
         assertThrows(IllegalStateException.class,()->tx.execute(s -> stream.blockFirst()));
@@ -116,14 +118,14 @@ class ProjectRiskFlowTest {
     @Test
     void productionAdapterRejectsTransactionsAndInvalidJsonWithoutRealHttp() {
         var calls=new java.util.concurrent.atomic.AtomicInteger();
-        com.timecontour.ai.internal.risk.deepseek.DeepSeekChatClient stub=(auth,body) -> {
+        com.timecontour.ai.internal.provider.deepseek.DeepSeekChatClient stub=(auth,body) -> {
             assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
             String content=calls.incrementAndGet()==1 ? "{\"risks\":[]}" : "{\"unexpected\":[]}";
-            return new com.timecontour.ai.internal.risk.deepseek.DeepSeekChatResponse(java.util.List.of(
-                    new com.timecontour.ai.internal.risk.deepseek.DeepSeekChoice(
-                            new com.timecontour.ai.internal.risk.deepseek.DeepSeekResponseMessage(content))));
+            return new com.timecontour.ai.internal.provider.deepseek.DeepSeekChatResponse(java.util.List.of(
+                    new com.timecontour.ai.internal.provider.deepseek.DeepSeekChoice(
+                            new com.timecontour.ai.internal.provider.deepseek.DeepSeekResponseMessage(content))));
         };
-        var client=new com.timecontour.ai.internal.risk.deepseek.DeepSeekRiskExplanationProvider(stub,json,"test","test");
+        var client=new com.timecontour.ai.internal.provider.deepseek.DeepSeekRiskExplanationProvider(stub,json,"test","test");
         var input=new com.timecontour.ai.api.RiskContext("test",LocalDate.now(),java.util.List.of());
         assertThrows(IllegalStateException.class,()->tx.execute(s -> client.explain(input)));
         assertEquals(0,calls.get());
@@ -136,12 +138,24 @@ class ProjectRiskFlowTest {
         UUID id=UUID.fromString(project.substring(project.lastIndexOf('/')+1));
         UUID user=UUID.fromString(value(read("/api/v1/users/me",manager),"/id"));
         var event=new com.timecontour.projects.api.ProjectMemberAssigned(UUID.randomUUID(),id,UUID.randomUUID(),user,clock.instant());
-        String sql="select count(*) from user_notifications where user_id=?";
-        int before=jdbc.queryForObject(sql,Integer.class,user);
+        long before=notifications.countByUserId(user);
         tx.executeWithoutResult(status -> { events.publishEvent(event); status.setRollbackOnly(); });
-        assertEquals(before,jdbc.queryForObject(sql,Integer.class,user));
+        assertEquals(before,notifications.countByUserId(user));
         tx.executeWithoutResult(status -> { events.publishEvent(event); events.publishEvent(event); });
-        assertEquals(before+1,jdbc.queryForObject(sql,Integer.class,user));
+        assertEquals(before+1,notifications.countByUserId(user));
+    }
+
+    @Test
+    void taskAndRiskFeedsUseBoundedQueries() throws Exception {
+        var statistics = em.getEntityManagerFactory().unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        statistics.clear();
+        read(project + "/tasks", manager).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(org.hamcrest.Matchers.greaterThan(1)));
+        assertTrue(statistics.getPrepareStatementCount() <= 7, () -> "Task queries: " + statistics.getPrepareStatementCount());
+        var taskId = task("W-002");
+        statistics.clear();
+        read(project + "/tasks/" + taskId + "/risks?current=true", manager).andExpect(status().isOk());
+        assertTrue(statistics.getPrepareStatementCount() <= 10, () -> "Risk queries: " + statistics.getPrepareStatementCount());
     }
 
     @Test
@@ -182,11 +196,16 @@ class ProjectRiskFlowTest {
                 """.formatted(UUID.randomUUID())).andExpect(status().isCreated());
         jobs.commit(job,ai.analyze(job.input()));
         read(project+"/risks",worker).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        String preview = project + "/tasks/" + target + "/risks/preview";
+        read(preview, worker).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
         scheduler.run();
         var feed=read(project+"/risks",worker).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].relatedTasks.affectedTaskIds",hasItem(target)))
                 .andExpect(jsonPath("$.analysis.blocked").value(1))
                 .andExpect(jsonPath("$.provider").value("LOCAL_MOCK")).andExpect(jsonPath("$.total").value(1));
+        read(preview, worker).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(value(feed,"/items/0/id")))
+                .andExpect(jsonPath("$[0].evidence").doesNotExist());
+        read(preview, login("admin")).andExpect(status().isForbidden());
         assertTrue(tasks.candidates(id).isEmpty());
         scheduler.run();
         assertEquals(value(feed,"/items/0/id"),value(read(project+"/risks",worker),"/items/0/id"));
@@ -205,17 +224,17 @@ class ProjectRiskFlowTest {
         var id=UUID.fromString(project.substring(project.lastIndexOf('/')+1));
         var task=UUID.fromString(task("W-002"));
         var before=value(read(project+"/risks",manager),"/items/0/id");
-        jdbc.update("update tasks set ai_status='PENDING', ai_next_attempt_at=null where id=?",task);
+        tx.executeWithoutResult(status -> em.createNativeQuery("update tasks set ai_status='PENDING', ai_next_attempt_at=null where id=?").setParameter(1, task).executeUpdate());
         var old=tasks.claim(id,task);
         assertNotNull(old);
-        jdbc.update("update tasks set ai_lease_until=current_timestamp - interval '1' hour where project_id=?",id);
+        tx.executeWithoutResult(status -> em.createNativeQuery("update tasks set ai_lease_until=current_timestamp - interval '1' hour where project_id=?").setParameter(1, id).executeUpdate());
         var replacement=tasks.claim(id,task);
         assertNotNull(replacement);
         assertFalse(tasks.complete(old,"invalid"));
         tasks.failed(replacement);
         assertTrue(tasks.candidates(id).isEmpty());
         assertEquals(before,value(read(project+"/risks",manager),"/items/0/id"));
-        assertEquals("RETRY",jdbc.queryForObject("select ai_status from tasks where id=?",String.class,task));
+        assertEquals("RETRY",em.createNativeQuery("select ai_status from tasks where id=?").setParameter(1, task).getSingleResult());
     }
 
     @Test

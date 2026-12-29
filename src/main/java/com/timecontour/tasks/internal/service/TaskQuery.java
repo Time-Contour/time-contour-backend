@@ -1,10 +1,11 @@
 package com.timecontour.tasks.internal.service;
 
 import com.timecontour.projects.api.*;
+import com.timecontour.tasks.internal.mapper.TaskMapper;
 import com.timecontour.tasks.internal.dto.TaskView;
 import com.timecontour.tasks.internal.dto.TaskView.*;
 import com.timecontour.tasks.internal.repository.*;
-import com.timecontour.tasks.internal.domain.Task;
+import com.timecontour.tasks.internal.entity.Task;
 import com.timecontour.shared.Checks;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
@@ -56,7 +57,7 @@ public class TaskQuery {
     }
 
     private TaskView view(Team t, Task task) {
-        return TaskView.of(task,policy.actions(t,task));
+        return TaskMapper.of(task,policy.actions(t,task));
     }
 
     Task readable(Team t, UUID task) {
@@ -78,6 +79,6 @@ public class TaskQuery {
 
     public List<Note> comments(UUID user,UUID id,UUID task,Integer page) {
         readable(access.read(id,user),task);
-        return notes.findByTaskIdOrderByCreatedAtDescIdDesc(task,page(page)).stream().map(Note::of).toList();
+        return notes.findByTaskIdOrderByCreatedAtDescIdDesc(task,page(page)).stream().map(TaskMapper::of).toList();
     }
 }

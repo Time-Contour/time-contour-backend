@@ -1,6 +1,6 @@
 package com.timecontour.risks.internal.repository;
 
-import com.timecontour.risks.internal.domain.AiRisk;
+import com.timecontour.risks.internal.entity.AiRisk;
 import java.util.*;
 import org.springframework.data.jpa.repository.*;
 

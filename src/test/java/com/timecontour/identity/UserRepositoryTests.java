@@ -1,8 +1,8 @@
 package com.timecontour.identity;
 
-import com.timecontour.identity.internal.domain.User;
-import com.timecontour.identity.internal.domain.RoleName;
-import com.timecontour.identity.internal.persistence.UserRepository;
+import com.timecontour.identity.internal.entity.User;
+import com.timecontour.identity.internal.entity.RoleName;
+import com.timecontour.identity.internal.repository.UserRepository;
 import jakarta.persistence.OptimisticLockException;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;

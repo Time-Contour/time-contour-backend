@@ -3,11 +3,11 @@ package com.timecontour.identity;
 import com.timecontour.identity.api.UserDeleted;
 import com.timecontour.identity.internal.dto.*;
 import com.timecontour.identity.internal.dto.AuthResponse;
-import com.timecontour.identity.internal.domain.User;
-import com.timecontour.identity.internal.persistence.UserRepository;
-import com.timecontour.identity.internal.application.AuthService;
-import com.timecontour.identity.internal.application.TokenService;
-import com.timecontour.identity.internal.application.UserService;
+import com.timecontour.identity.internal.entity.User;
+import com.timecontour.identity.internal.repository.UserRepository;
+import com.timecontour.identity.internal.service.AuthService;
+import com.timecontour.identity.internal.service.TokenService;
+import com.timecontour.identity.internal.service.UserService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
@@ -18,7 +18,6 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.ApplicationContext;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -86,9 +85,6 @@ class AccountTransactionTests {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -135,12 +131,10 @@ class AccountTransactionTests {
                 user.getId(), new PasswordChangeRequest("correct-password", "new-password-strong")
         ));
 
-        assertEquals(oldHash, jdbcTemplate.queryForObject(
-                "select password_hash from user_credentials where user_id = ?", String.class, user.getId()
-        ));
-        assertEquals(0L, jdbcTemplate.queryForObject(
-                "select version from user_credentials where user_id = ?", Long.class, user.getId()
-        ));
+        assertEquals(oldHash, entityManager.createNativeQuery("select password_hash from user_credentials where user_id = ?", String.class)
+                .setParameter(1, user.getId()).getSingleResult());
+        assertEquals(0L, entityManager.createNativeQuery("select version from user_credentials where user_id = ?", Long.class)
+                .setParameter(1, user.getId()).getSingleResult());
     }
 
     @Test
@@ -210,12 +204,10 @@ class AccountTransactionTests {
 
         assertTrue(userRepository.findById(user.getId()).isEmpty());
         assertEquals(List.of(new UserDeleted(user.getId())), committedAccountEvents.events);
-        assertEquals(0L, jdbcTemplate.queryForObject(
-                "select count(*) from user_credentials where user_id = ?", Long.class, user.getId()
-        ));
-        assertEquals(0L, jdbcTemplate.queryForObject(
-                "select count(*) from user_roles where user_id = ?", Long.class, user.getId()
-        ));
+        assertEquals(0L, entityManager.createNativeQuery("select count(*) from user_credentials where user_id = ?", Long.class)
+                .setParameter(1, user.getId()).getSingleResult());
+        assertEquals(0L, entityManager.createNativeQuery("select count(*) from user_roles where user_id = ?", Long.class)
+                .setParameter(1, user.getId()).getSingleResult());
     }
 
     private void failTokenIssuanceAfterFlush() {
@@ -226,6 +218,6 @@ class AccountTransactionTests {
     }
 
     private long count(String tableName) {
-        return jdbcTemplate.queryForObject("select count(*) from " + tableName, Long.class);
+        return ((Number) entityManager.createNativeQuery("select count(*) from " + tableName).getSingleResult()).longValue();
     }
 }

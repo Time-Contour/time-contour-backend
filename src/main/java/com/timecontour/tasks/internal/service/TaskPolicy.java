@@ -1,7 +1,7 @@
 package com.timecontour.tasks.internal.service;
 
 import com.timecontour.projects.api.Team;
-import com.timecontour.tasks.internal.domain.Task;
+import com.timecontour.tasks.internal.entity.Task;
 import java.util.*;
 import static com.timecontour.projects.api.Role.*;
 import org.springframework.stereotype.Component;

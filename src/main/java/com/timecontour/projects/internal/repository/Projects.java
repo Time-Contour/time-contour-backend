@@ -1,6 +1,6 @@
 package com.timecontour.projects.internal.repository;
 
-import com.timecontour.projects.internal.domain.Project;
+import com.timecontour.projects.internal.entity.Project;
 import org.springframework.data.jpa.repository.*;
 import jakarta.persistence.LockModeType;
 import java.util.*;

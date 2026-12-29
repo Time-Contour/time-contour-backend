@@ -1,6 +1,6 @@
 package com.timecontour.tasks.internal.repository;
 
-import com.timecontour.tasks.internal.domain.TaskComment;
+import com.timecontour.tasks.internal.entity.TaskComment;
 import java.util.*;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.domain.Pageable;
