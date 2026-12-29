@@ -18,10 +18,10 @@ import reactor.core.publisher.Flux;
 
 @Service
 public class AssistantChatServiceImpl implements AssistantChatService {
-    private final AssistantChatProvider provider;
+    private final AssistantChatProvider assistantChatProvider;
 
-    public AssistantChatServiceImpl(AssistantChatProvider provider) {
-        this.provider = provider;
+    public AssistantChatServiceImpl(AssistantChatProvider assistantChatProvider) {
+        this.assistantChatProvider = assistantChatProvider;
     }
 
     /**
@@ -35,7 +35,7 @@ public class AssistantChatServiceImpl implements AssistantChatService {
                 throw new IllegalStateException("Нельзя подписаться на AI-поток внутри транзакции");
             }
             NetworkGuard.check();
-            return provider.stream(messages);
+            return assistantChatProvider.stream(messages);
         });
     }
 

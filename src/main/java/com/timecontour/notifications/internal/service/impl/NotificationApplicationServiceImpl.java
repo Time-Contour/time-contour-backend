@@ -1,12 +1,13 @@
 package com.timecontour.notifications.internal.service.impl;
 
-import com.timecontour.notifications.api.NotificationView;
+import org.springframework.data.domain.Page;
+import com.timecontour.shared.Pagination;
+import com.timecontour.notifications.internal.dto.NotificationFeed;
 import com.timecontour.notifications.internal.entity.UserNotification;
 import com.timecontour.notifications.internal.mapper.NotificationMapper;
 import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.notifications.internal.service.NotificationApplicationService;
 import com.timecontour.notifications.internal.service.NotificationNotFoundException;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,18 +16,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class NotificationApplicationServiceImpl implements NotificationApplicationService {
     private final NotificationRepository notificationRepository;
+    private final Pagination pagination;
 
-    public NotificationApplicationServiceImpl(NotificationRepository notificationRepository) {
+    public NotificationApplicationServiceImpl(NotificationRepository notificationRepository, Pagination pagination) {
         this.notificationRepository = notificationRepository;
+        this.pagination = pagination;
     }
 
     /**
      * Возвращает последние уведомления пользователя.
      */
-    public List<NotificationView> listForUser(UUID userId) {
-        return notificationRepository.findTop50ByUserIdOrderByCreatedAtDesc(userId).stream()
-            .map(NotificationMapper::toView)
-            .toList();
+    public NotificationFeed listForUser(UUID userId, Integer page) {
+        Page<UserNotification> notifications = notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId, pagination.request(page));
+        return new NotificationFeed(notifications.stream().map(NotificationMapper::toView).toList(),
+            notifications.getTotalElements(), notificationRepository.countByUserIdAndReadFalse(userId));
     }
 
     /**

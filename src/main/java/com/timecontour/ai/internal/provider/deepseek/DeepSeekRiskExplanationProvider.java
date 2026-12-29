@@ -14,14 +14,14 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @Profile("prod")
 public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider {
-    private final DeepSeekChatClient client;
-    private final ObjectMapper mapper;
+    private final DeepSeekChatClient deepSeekChatClient;
+    private final ObjectMapper objectMapper;
     private final String key, model;
 
-    public DeepSeekRiskExplanationProvider(DeepSeekChatClient client, ObjectMapper mapper,
+    public DeepSeekRiskExplanationProvider(DeepSeekChatClient deepSeekChatClient, ObjectMapper objectMapper,
                                            @Value("${app.ai.deepseek.api-key}") String key, @Value("${app.ai.deepseek.model}") String model) {
-        this.client = client;
-        this.mapper = mapper;
+        this.deepSeekChatClient = deepSeekChatClient;
+        this.objectMapper = objectMapper;
         this.key = key;
         this.model = model;
     }
@@ -48,11 +48,11 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
             """;
         DeepSeekChatRequest request = new DeepSeekChatRequest(model, List.of(
             new DeepSeekChatMessage("system", instructions + RiskSchema.DEFINITION),
-            new DeepSeekChatMessage("user", mapper.writeValueAsString(context))),
+            new DeepSeekChatMessage("user", objectMapper.writeValueAsString(context))),
             new DeepSeekResponseFormat("json_object"), 0.1, 4000);
-        DeepSeekChatResponse response = client.createChatCompletion("Bearer " + key, request);
+        DeepSeekChatResponse response = deepSeekChatClient.createChatCompletion("Bearer " + key, request);
         String content = response.choices().getFirst().message().content();
         RiskSchema.validate(content);
-        return mapper.readValue(content, RiskAnalysisResult.class);
+        return objectMapper.readValue(content, RiskAnalysisResult.class);
     }
 }

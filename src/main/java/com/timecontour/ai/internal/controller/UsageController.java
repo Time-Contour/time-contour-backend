@@ -11,13 +11,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class UsageController {
-    private final GenerationUsageService usageService;
+    private final GenerationUsageService generationUsageService;
 
     /**
      * Возвращает суточную квоту генераций и сведения о провайдере анализа рисков.
      */
     @GetMapping("/api/v1/assistant/usage")
     public GenerationUsageResponse usage(@AuthenticationPrincipal UUID userId) {
-        return usageService.usage(userId);
+        return generationUsageService.usage(userId);
     }
 }

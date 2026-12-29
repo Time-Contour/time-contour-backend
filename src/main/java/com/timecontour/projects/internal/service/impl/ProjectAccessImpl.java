@@ -28,7 +28,7 @@ public class ProjectAccessImpl implements ProjectAccess {
     private final ProjectRepository projectRepository;
     private final DepartmentRepository departmentRepository;
     private final ProjectMemberRepository projectMemberRepository;
-    private final UserDirectory users;
+    private final UserDirectory userDirectory;
 
     /**
      * Проверяет участие пользователя в выбранном проекте.
@@ -98,7 +98,7 @@ public class ProjectAccessImpl implements ProjectAccess {
         Map<UUID, TeamMember> rows = projectMemberRepository.findByProjectId(id).stream().map(ProjectMapper::member)
             .collect(Collectors.toMap(TeamMember::id, m -> m));
         TeamMember me = rows.values().stream().filter(m -> m.userId().equals(user)).findFirst().orElse(null);
-        boolean admin = user != null && users.admin(user);
+        boolean admin = user != null && userDirectory.admin(user);
         Checks.allow(user == null || admin || me != null);
         List<TeamDepartment> units = departmentRepository.findByProjectIdOrderByCode(id).stream()
             .map(d -> new TeamDepartment(d.getId(), d.getCode(), d.getName(), d.getKind())).toList();

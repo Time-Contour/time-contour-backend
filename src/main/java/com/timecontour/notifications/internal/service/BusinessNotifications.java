@@ -10,14 +10,14 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 @RequiredArgsConstructor
 class BusinessNotifications {
-    private final Delivery delivery;
+    private final Delivery notificationDelivery;
 
     /**
      * Обрабатывает событие назначения участника проекта после завершения транзакции.
      */
     @TransactionalEventListener
     void membership(ProjectMemberAssigned e) {
-        delivery.send(e.eventId(), e.projectId(), e.userId(), "Изменилось ваше назначение в проекте", "success");
+        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Изменилось ваше назначение в проекте", "success");
     }
 
     /**
@@ -25,7 +25,7 @@ class BusinessNotifications {
      */
     @TransactionalEventListener
     void task(TaskAssigned e) {
-        delivery.send(e.eventId(), e.projectId(), e.userId(), "Вам назначена задача", "success");
+        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Вам назначена задача", "success");
     }
 
     /**
@@ -33,6 +33,6 @@ class BusinessNotifications {
      */
     @TransactionalEventListener
     void risk(RiskDetected e) {
-        delivery.send(e.eventId(), e.projectId(), e.userId(), "Обнаружен новый риск или выросла критичность", "error");
+        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Обнаружен новый риск или выросла критичность", "error");
     }
 }

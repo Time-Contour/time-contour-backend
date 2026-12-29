@@ -32,13 +32,13 @@ import tools.jackson.databind.ObjectMapper;
 @Transactional
 @RequiredArgsConstructor
 public class RiskTransactionsImpl implements RiskTransactions {
-    private final TaskFacade tasks;
-    private final ProjectAccess access;
-    private final TaskMetricsCalculator metrics;
+    private final TaskFacade taskFacade;
+    private final ProjectAccess projectAccess;
+    private final TaskMetricsCalculator taskMetricsCalculator;
     private final RiskRepository riskRepository;
-    private final ApplicationEventPublisher events;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
-    private final ObjectMapper json;
+    private final ObjectMapper objectMapper;
 
     /**
      * Вычисляет стабильный хеш SHA-256 входных данных анализа.
@@ -56,23 +56,23 @@ public class RiskTransactionsImpl implements RiskTransactions {
      * Формирует проверенный контекст ограниченного размера для AI-провайдера.
      */
     private RiskContext context(Team team, TaskClaim claim) {
-        return metrics.context(team, claim.group(), LocalDate.now(clock.withZone(ZoneId.of(team.timezone()))));
+        return taskMetricsCalculator.context(team, claim.group(), LocalDate.now(clock.withZone(ZoneId.of(team.timezone()))));
     }
 
     /**
      * Резервирует лимит анализа проекта и формирует согласованный снимок входных данных.
      */
     public RiskJob prepare(UUID project, UUID task) {
-        TaskClaim claim = tasks.claim(project, task);
+        TaskClaim claim = taskFacade.claim(project, task);
         if (claim == null) {
             return null;
         }
-        RiskContext input = context(access.snapshot(project), claim);
-        String hash = digest(json.writeValueAsString(input));
-        if (!tasks.needsAnalysis(claim, hash)) {
+        RiskContext input = context(projectAccess.snapshot(project), claim);
+        String hash = digest(objectMapper.writeValueAsString(input));
+        if (!taskFacade.needsAnalysis(claim, hash)) {
             return null;
         }
-        if (!access.reserve(project, clock.instant())) {
+        if (!projectAccess.reserve(project, clock.instant())) {
             // Отменяем также резервирование анализа. Проект будет проверен при следующем запуске планировщика.
             throw new BudgetExhausted();
         }
@@ -85,13 +85,13 @@ public class RiskTransactionsImpl implements RiskTransactions {
     public void commit(RiskJob job, RiskAnalysisResult result) {
         TaskClaim claim = job.claim();
         UUID project = claim.project();
-        access.lock(project);
-        Team team = access.snapshot(project);
-        if (!job.hash().equals(digest(json.writeValueAsString(context(team, claim))))) {
-            tasks.failed(claim);
+        projectAccess.lock(project);
+        Team team = projectAccess.snapshot(project);
+        if (!job.hash().equals(digest(objectMapper.writeValueAsString(context(team, claim))))) {
+            taskFacade.failed(claim);
             return;
         }
-        if (!tasks.complete(claim, job.hash()) || result.risks().isEmpty()) {
+        if (!taskFacade.complete(claim, job.hash()) || result.risks().isEmpty()) {
             return;
         }
         Map<String, RiskFinding> unique = new HashMap<>();
@@ -135,7 +135,7 @@ public class RiskTransactionsImpl implements RiskTransactions {
                 .forEach(m -> recipients.add(m.userId()));
         }
         for (UUID user : recipients) {
-            events.publishEvent(new RiskDetected(risk.getId(), team.projectId(), risk.getId(), user, now));
+            eventPublisher.publishEvent(new RiskDetected(risk.getId(), team.projectId(), risk.getId(), user, now));
         }
     }
 }

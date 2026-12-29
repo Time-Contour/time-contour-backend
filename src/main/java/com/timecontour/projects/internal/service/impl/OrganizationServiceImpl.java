@@ -1,5 +1,10 @@
 package com.timecontour.projects.internal.service.impl;
 
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
+import com.timecontour.shared.PageResult;
+import com.timecontour.shared.Pagination;
 import com.timecontour.identity.api.Person;
 import com.timecontour.identity.api.UserDirectory;
 import com.timecontour.projects.api.BeforeTransfer;
@@ -46,14 +51,15 @@ import static com.timecontour.shared.Checks.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class OrganizationServiceImpl implements OrganizationService {
-    private final ProjectAccess access;
-    private final UserDirectory users;
+    private final ProjectAccess projectAccess;
+    private final UserDirectory userDirectory;
     private final ProjectRepository projectRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final DepartmentRepository departmentRepository;
-    private final ProjectMembershipPolicy policy;
-    private final ApplicationEventPublisher events;
+    private final ProjectMembershipPolicy projectMembershipPolicy;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    private final Pagination pagination;
 
     /**
      * Проверяет, используется ли код проекта.
@@ -65,19 +71,35 @@ public class OrganizationServiceImpl implements OrganizationService {
     /**
      * Возвращает ресурсы, доступные текущему пользователю.
      */
-    public List<ProjectView> list(UUID user) {
-        boolean admin = users.admin(user);
-        Map<UUID, ProjectMember> mine = projectMemberRepository.findByUserId(user).stream().collect(Collectors.toMap(ProjectMember::getProjectId, m -> m));
+    public PageResult<ProjectView> list(UUID user, String q, Integer page) {
+        boolean admin = userDirectory.admin(user);
+        Pageable pageable = pagination.request(page, Sort.by("name", "id"));
+        require(q == null || q.length() <= 255, "Проверьте поиск.");
+        String search = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
+        Page<Project> projects = projectRepository.findVisibleTo(user, admin, search, pageable);
+        List<UUID> projectIds = projects.stream().map(Project::getId).toList();
+        Map<UUID, ProjectMember> mine = projectMemberRepository.findByUserIdAndProjectIdIn(user, projectIds)
+            .stream().collect(Collectors.toMap(ProjectMember::getProjectId, member -> member));
         List<UUID> departmentIds = mine.values().stream().map(ProjectMember::getDepartmentId)
             .filter(Objects::nonNull).distinct().toList();
         Map<UUID, String> units = departmentRepository.findAllById(departmentIds).stream()
             .collect(Collectors.toMap(Department::getId, Department::getName));
-        List<Project> rows = admin ? projectRepository.findAll() : projectRepository.findAllById(mine.keySet());
-        return rows.stream().sorted(Comparator.comparing(Project::getName)).map(p -> {
+        return PageResult.from(projects.map(p -> {
             ProjectMember m = mine.get(p.getId());
             UUID d = m == null ? null : m.getDepartmentId();
             return ProjectMapper.project(p, m, units.get(d), admin);
-        }).toList();
+        }));
+    }
+
+    /** Возвращает данные одного доступного проекта, независимо от его позиции в списке. */
+    public ProjectView project(UUID user, UUID projectId) {
+        Team team = projectAccess.read(projectId, user);
+        Project project = projectRepository.findById(projectId).orElseThrow(Checks::missing);
+        ProjectMember membership = projectMemberRepository.findByUserIdAndProjectIdIn(user, List.of(projectId))
+            .stream().findFirst().orElse(null);
+        String departmentName = membership == null || membership.getDepartmentId() == null
+            ? null : team.department(membership.getDepartmentId()).name();
+        return ProjectMapper.project(project, membership, departmentName, team.admin());
     }
 
     /**
@@ -85,14 +107,14 @@ public class OrganizationServiceImpl implements OrganizationService {
      */
     @Transactional
     public UUID create(UUID user, ProjectCreateRequest input) {
-        allow(users.admin(user));
+        allow(userDirectory.admin(user));
         require(ZoneId.getAvailableZoneIds().contains(input.timezone()), "Выберите часовой пояс.");
         require(!input.planEndDate().isBefore(input.planStartDate()), "Проверьте даты проекта.");
         Project p = projectRepository.save(Project.builder().name(input.name().strip()).code(input.code().strip())
             .timezone(input.timezone()).planStartDate(input.planStartDate()).planEndDate(input.planEndDate())
             .location(input.location()).description(input.description()).build());
         if (input.managerId() != null) {
-            save(user, access.write(p.getId(), user), null, new MemberAssignmentRequest(input.managerId(), PROJECT_MANAGER, null, null));
+            save(user, projectAccess.write(p.getId(), user), null, new MemberAssignmentRequest(input.managerId(), PROJECT_MANAGER, null, null));
         }
         return p.getId();
     }
@@ -101,7 +123,7 @@ public class OrganizationServiceImpl implements OrganizationService {
      * Загружает проект с правом записи и проверяет полномочия управления.
      */
     private Team manage(UUID id, UUID user) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         allow(t.admin() || t.manager());
         return t;
     }
@@ -109,8 +131,10 @@ public class OrganizationServiceImpl implements OrganizationService {
     /**
      * Возвращает отделы выбранного проекта.
      */
-    public List<TeamDepartment> units(UUID user, UUID id) {
-        return access.read(id, user).departments();
+    public PageResult<TeamDepartment> units(UUID user, UUID id, Integer page) {
+        projectAccess.read(id, user);
+        return PageResult.from(departmentRepository.findByProjectId(id, pagination.request(page, Sort.by("code", "id")))
+            .map(department -> new TeamDepartment(department.getId(), department.getCode(), department.getName(), department.getKind())));
     }
 
     /**
@@ -140,7 +164,7 @@ public class OrganizationServiceImpl implements OrganizationService {
         Team t = manage(id, user);
         t.department(unit);
         conflict(t.members().values().stream().noneMatch(m -> unit.equals(m.departmentId())), "В отделе есть сотрудники.");
-        events.publishEvent(new BeforeTransfer(id, null, unit));
+        eventPublisher.publishEvent(new BeforeTransfer(id, null, unit));
         departmentRepository.deleteById(unit);
     }
 
@@ -148,40 +172,40 @@ public class OrganizationServiceImpl implements OrganizationService {
      * Возвращает отделы проекта, иерархию участников и полномочия управления.
      */
     public OrganizationTree tree(UUID user, UUID id) {
-        Team t = access.read(id, user);
-        Map<UUID, String> names = users.people(t.members().values().stream().map(TeamMember::userId).toList())
+        Team t = projectAccess.read(id, user);
+        Map<UUID, String> names = userDirectory.people(t.members().values().stream().map(TeamMember::userId).toList())
             .stream().collect(Collectors.toMap(Person::id, Person::name));
         List<MemberView> nodes = t.members().values().stream().map(m -> new MemberView(m.id(), m.userId(),
             names.getOrDefault(m.userId(), "Нет данных"), m.role(), m.departmentId(), m.supervisorMemberId(),
-            policy.editable(t, m))).sorted(Comparator.comparing(MemberView::name)).toList();
-        return new OrganizationTree(nodes, t.departments(), policy.roles(t), t.admin() || t.manager(), t.admin(),
-            t.actor() == null ? null : t.actor().id());
+            projectMembershipPolicy.editable(t, m))).sorted(Comparator.comparing(MemberView::name)).toList();
+        return new OrganizationTree(nodes, t.departments(), projectMembershipPolicy.roles(t), t.admin() || t.manager(), t.admin(),
+            t.actor() == null ? null : t.actor().id(), pagination.pageSize());
     }
 
     /**
      * Возвращает страницу результатов поиска пользователей с ограниченным размером.
      */
-    private List<Person> search(String q, Integer page) {
-        require((q == null || q.length() <= 255) && (page == null || page >= 0 && page < 100000), "Проверьте поиск.");
-        return users.search(q == null ? "" : q, page == null ? 0 : page);
+    private PageResult<Person> search(String q, Integer page) {
+        require(q == null || q.length() <= 255, "Проверьте поиск.");
+        return userDirectory.search(q == null ? "" : q, page == null ? 0 : page);
     }
 
     /**
      * Выполняет поиск пользователей для уполномоченных администраторов.
      */
-    public List<Person> directory(UUID user, String q, Integer page) {
-        allow(users.admin(user));
+    public PageResult<Person> directory(UUID user, String q, Integer page) {
+        allow(userDirectory.admin(user));
         return search(q, page);
     }
 
     /**
      * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
-    public List<CandidateView> candidates(UUID user, UUID id, String q, Integer page) {
-        Team t = access.read(id, user);
-        allow(!policy.roles(t).isEmpty());
+    public PageResult<CandidateView> candidates(UUID user, UUID id, String q, Integer page) {
+        Team t = projectAccess.read(id, user);
+        allow(!projectMembershipPolicy.roles(t).isEmpty());
         Set<UUID> ids = t.members().values().stream().map(TeamMember::userId).collect(Collectors.toSet());
-        return search(q, page).stream().map(p -> new CandidateView(p, ids.contains(p.id()))).toList();
+        return search(q, page).map(person -> new CandidateView(person, ids.contains(person.id())));
     }
 
     /**
@@ -189,7 +213,7 @@ public class OrganizationServiceImpl implements OrganizationService {
      */
     public List<UUID> supervisors(UUID user, UUID id, Role role, UUID departmentId) {
         require(role != null, "Выберите должность.");
-        return policy.supervisors(access.read(id, user), role, departmentId).stream().map(TeamMember::id).toList();
+        return projectMembershipPolicy.supervisors(projectAccess.read(id, user), role, departmentId).stream().map(TeamMember::id).toList();
     }
 
     /**
@@ -197,7 +221,7 @@ public class OrganizationServiceImpl implements OrganizationService {
      */
     @Transactional
     public UUID assign(UUID user, UUID id, MemberAssignmentRequest input) {
-        return save(user, access.write(id, user), null, input);
+        return save(user, projectAccess.write(id, user), null, input);
     }
 
     /**
@@ -205,7 +229,7 @@ public class OrganizationServiceImpl implements OrganizationService {
      */
     @Transactional
     public void change(UUID user, UUID id, UUID member, MemberAssignmentRequest input) {
-        save(user, access.write(id, user), member, input);
+        save(user, projectAccess.write(id, user), member, input);
     }
 
     /**
@@ -214,11 +238,11 @@ public class OrganizationServiceImpl implements OrganizationService {
     private UUID save(UUID user, Team t, UUID member, MemberAssignmentRequest input) {
         TeamMember old = member == null ? null : t.member(member);
         if (old != null) {
-            allow(policy.editable(t, old) && old.userId().equals(input.userId()));
+            allow(projectMembershipPolicy.editable(t, old) && old.userId().equals(input.userId()));
             allow(old.role() != PROJECT_MANAGER || input.role() == PROJECT_MANAGER);
         }
-        policy.validate(t, input.userId(), input.role(), input.departmentId(), input.supervisorMemberId());
-        require(users.exists(input.userId()), "Аккаунт не найден.");
+        projectMembershipPolicy.validate(t, input.userId(), input.role(), input.departmentId(), input.supervisorMemberId());
+        require(userDirectory.exists(input.userId()), "Аккаунт не найден.");
         if (old == null) {
             conflict(!projectMemberRepository.existsByProjectIdAndUserId(t.projectId(), input.userId()), "Участник уже в проекте.");
         } else {
@@ -246,7 +270,7 @@ public class OrganizationServiceImpl implements OrganizationService {
      */
     private void changed(UUID actor, TeamMember old, ProjectMember row) {
         log.info("membership actor={} project={} before={} after={}", actor, row.getProjectId(), old, ProjectMapper.member(row));
-        events.publishEvent(new ProjectMemberAssigned(UUID.randomUUID(), row.getProjectId(), row.getId(),
+        eventPublisher.publishEvent(new ProjectMemberAssigned(UUID.randomUUID(), row.getProjectId(), row.getId(),
             row.getUserId(), clock.instant()));
     }
 
@@ -255,7 +279,7 @@ public class OrganizationServiceImpl implements OrganizationService {
      */
     @Transactional
     public void replace(UUID user, UUID id, MemberAssignmentRequest input) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         allow(t.admin());
         require(input.role() == PROJECT_MANAGER, "Выберите руководителя проекта.");
         TeamMember prev = t.members().values().stream().filter(m -> m.role() == PROJECT_MANAGER).findFirst().orElseThrow(Checks::missing);
@@ -266,8 +290,8 @@ public class OrganizationServiceImpl implements OrganizationService {
         if (existing != null) {
             detachable(t, existing.id());
         }
-        policy.validate(t, input.userId(), input.role(), input.departmentId(), input.supervisorMemberId());
-        require(users.exists(input.userId()), "Аккаунт не найден.");
+        projectMembershipPolicy.validate(t, input.userId(), input.role(), input.departmentId(), input.supervisorMemberId());
+        require(userDirectory.exists(input.userId()), "Аккаунт не найден.");
         ProjectMember next = existing == null ? new ProjectMember(id, input.userId()) : projectMemberRepository.findById(existing.id()).orElseThrow();
         List<ProjectMember> children = projectMemberRepository.findByProjectId(id).stream().filter(m -> prev.id().equals(m.getSupervisorMemberId())).toList();
         // Временно отвязываем непосредственных подчинённых в пределах транзакции, чтобы не нарушить уникальность руководителя проекта.
@@ -292,7 +316,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     private void detachable(Team t, UUID member) {
         conflict(t.members().values().stream().noneMatch(m -> member.equals(m.supervisorMemberId())),
             "Сначала переназначьте подчинённых.");
-        events.publishEvent(new BeforeTransfer(t.projectId(), member, null));
+        eventPublisher.publishEvent(new BeforeTransfer(t.projectId(), member, null));
     }
 
     /**
@@ -300,9 +324,9 @@ public class OrganizationServiceImpl implements OrganizationService {
      */
     @Transactional
     public void remove(UUID user, UUID id, UUID member) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         TeamMember old = t.member(member);
-        allow(policy.editable(t, old));
+        allow(projectMembershipPolicy.editable(t, old));
         detachable(t, member);
         projectMemberRepository.deleteById(member);
         log.info("membership removed actor={} project={} before={}", user, id, old);

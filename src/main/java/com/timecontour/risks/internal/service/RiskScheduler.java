@@ -20,10 +20,10 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class RiskScheduler {
-    private final ProjectAccess projects;
-    private final TaskFacade tasks;
-    private final RiskTransactions transactions;
-    private final RiskAnalysis ai;
+    private final ProjectAccess projectAccess;
+    private final TaskFacade taskFacade;
+    private final RiskTransactions riskTransactions;
+    private final RiskAnalysis riskAnalysis;
 
     @Configuration
     @ConditionalOnProperty(name = "app.scheduling", matchIfMissing = true)
@@ -37,7 +37,7 @@ public class RiskScheduler {
     @Scheduled(fixedDelayString = "${app.risk.schedule.fixed-delay}",
         initialDelayString = "${app.risk.schedule.initial-delay}")
     public void run() {
-        for (UUID projectId : projects.projectIds()) {
+        for (UUID projectId : projectAccess.projectIds()) {
             analyzeProject(projectId);
         }
     }
@@ -47,14 +47,14 @@ public class RiskScheduler {
      */
     private void analyzeProject(UUID projectId) {
         Set<UUID> handledTaskIds = new HashSet<>();
-        for (UUID taskId : tasks.candidates(projectId)) {
+        for (UUID taskId : taskFacade.candidates(projectId)) {
             if (handledTaskIds.contains(taskId)) {
                 continue;
             }
 
             RiskJob job = null;
             try {
-                job = transactions.prepare(projectId, taskId);
+                job = riskTransactions.prepare(projectId, taskId);
                 if (job == null) {
                     continue;
                 }
@@ -62,15 +62,15 @@ public class RiskScheduler {
                 for (TaskSnapshot snapshot : job.claim().group()) {
                     handledTaskIds.add(snapshot.id());
                 }
-                RiskAnalysisResult result = ai.analyze(job.input());
-                transactions.commit(job, result);
+                RiskAnalysisResult result = riskAnalysis.analyze(job.input());
+                riskTransactions.commit(job, result);
             } catch (RiskTransactions.BudgetExhausted exhausted) {
                 break;
             } catch (RuntimeException error) {
                 log.warn("Risk analysis project={} task={} error={}", projectId, taskId,
                     error.getClass().getSimpleName());
                 if (job != null) {
-                    tasks.failed(job.claim());
+                    taskFacade.failed(job.claim());
                 }
             }
         }

@@ -18,14 +18,14 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class RiskAnalysisImpl implements RiskAnalysis {
-    private final RiskExplanationProvider provider;
-    private final ObjectMapper json;
+    private final RiskExplanationProvider riskExplanationProvider;
+    private final ObjectMapper objectMapper;
 
     /**
      * Возвращает настроенный провайдер анализа рисков.
      */
     public String provider() {
-        return provider.name();
+        return riskExplanationProvider.name();
     }
 
     /**
@@ -34,8 +34,8 @@ public class RiskAnalysisImpl implements RiskAnalysis {
     @Transactional(propagation = Propagation.NEVER)
     public RiskAnalysisResult analyze(RiskContext context) {
         NetworkGuard.check();
-        RiskAnalysisResult result = provider.explain(context);
-        RiskSchema.validate(json.writeValueAsString(result));
+        RiskAnalysisResult result = riskExplanationProvider.explain(context);
+        RiskSchema.validate(objectMapper.writeValueAsString(result));
         List<UUID> ids = context.tasks().stream().map(RiskTaskFact::id).toList();
         for (RiskFinding risk : result.risks()) {
             if (!ids.containsAll(risk.causeTaskIds()) || !ids.containsAll(risk.affectedTaskIds())) {

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/projects/{id}")
 @RequiredArgsConstructor
 public class RiskController {
-    private final RiskService service;
+    private final RiskService riskService;
 
     /**
      * Возвращает ресурсы, доступные текущему пользователю.
@@ -29,7 +29,7 @@ public class RiskController {
                          @RequestParam(required = false) Severity severity,
                          @RequestParam(required = false) String category,
                          @RequestParam(required = false) Integer page) {
-        return service.list(user, id, status, severity, category, page);
+        return riskService.list(user, id, status, severity, category, page);
     }
 
     /**
@@ -43,7 +43,7 @@ public class RiskController {
                             @RequestParam(required = false) Severity severity,
                             @RequestParam(required = false) Boolean current,
                             @RequestParam(required = false) Integer page) {
-        return service.history(user, id, task, status, severity, current, page);
+        return riskService.history(user, id, task, status, severity, current, page);
     }
 
     /**
@@ -51,7 +51,7 @@ public class RiskController {
      */
     @GetMapping("/tasks/{task}/risks/preview")
     public List<RiskPreview> preview(@AuthenticationPrincipal UUID user, @PathVariable UUID id, @PathVariable UUID task) {
-        return service.preview(user, id, task);
+        return riskService.preview(user, id, task);
     }
 
     /**
@@ -63,6 +63,6 @@ public class RiskController {
                        @PathVariable UUID id,
                        @PathVariable UUID risk,
                        @Valid @RequestBody RiskStatusRequest input) {
-        service.change(user, id, risk, input);
+        riskService.change(user, id, risk, input);
     }
 }

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Profile("local")
 @RequiredArgsConstructor
 class DemoTasks {
-    private final TaskService tasks;
+    private final TaskService taskService;
 
     /**
      * Инициализирует демонстрационные задачи после создания проекта.
@@ -30,12 +30,12 @@ class DemoTasks {
         UUID worker = demo.worker();
         UUID head = demo.head();
         LocalDate today = demo.today();
-        UUID delivery = tasks.create(user, project, new TaskInput(supply, head, "S-001", "Закупить плитку", null, null,
+        UUID delivery = taskService.create(user, project, new TaskInput(supply, head, "S-001", "Закупить плитку", null, null,
             today.plusDays(2), today.plusDays(7), "Поставщик перенёс отгрузку", "BLOCKED", null, null, null, null, null));
-        UUID floor = tasks.create(user, project, new TaskInput(site, worker, "W-002", "Укладка плитки в коридоре",
+        UUID floor = taskService.create(user, project, new TaskInput(site, worker, "W-002", "Укладка плитки в коридоре",
             "Подготовить основание и уложить плитку", today.plusDays(3), today.plusDays(8), null, null, null,
             BigDecimal.valueOf(200), "м²", "1 этаж", null, Set.of(delivery)));
-        tasks.create(user, project, new TaskInput(site, lead, "W-003", "Затирка швов", null, today.plusDays(9),
+        taskService.create(user, project, new TaskInput(site, lead, "W-003", "Затирка швов", null, today.plusDays(9),
             today.plusDays(10), null, null, null, BigDecimal.valueOf(200), "м²", null, null, Set.of(floor)));
     }
 }

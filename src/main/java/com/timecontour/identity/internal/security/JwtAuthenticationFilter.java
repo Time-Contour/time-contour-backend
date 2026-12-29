@@ -18,7 +18,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final RequestAttributeSecurityContextRepository requestContexts =
+    private final RequestAttributeSecurityContextRepository requestContextRepository =
         new RequestAttributeSecurityContextRepository();
     private final TokenService tokenService;
     private final AuthenticationEntryPoint authenticationEntryPoint;
@@ -54,7 +54,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             securityContext.setAuthentication(authentication);
             SecurityContextHolder.setContext(securityContext);
             // Восстанавливаем аутентифицированного пользователя при заключительной асинхронной диспетчеризации MVC без использования сессии.
-            requestContexts.saveContext(securityContext, request, response);
+            requestContextRepository.saveContext(securityContext, request, response);
         } catch (AuthenticationException ex) {
             SecurityContextHolder.clearContext();
             authenticationEntryPoint.commence(request, response, ex);

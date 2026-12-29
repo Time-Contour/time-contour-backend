@@ -39,8 +39,8 @@ public class TaskFacadeImpl implements TaskFacade {
     private final TaskRepository taskRepository;
     private final TaskCommentRepository taskCommentRepository;
     private final TaskRelationRepository taskRelationRepository;
-    private final ProjectAccess access;
-    private final TaskPolicy policy;
+    private final ProjectAccess projectAccess;
+    private final TaskPolicy taskPolicy;
     private final Clock clock;
 
     /**
@@ -94,7 +94,7 @@ public class TaskFacadeImpl implements TaskFacade {
     private List<TaskSnapshot> snapshot(Group group) {
         List<UUID> taskIds = group.rows().stream().map(Task::getId).toList();
         UUID projectId = group.rows().getFirst().getProjectId();
-        ZoneId projectZone = ZoneId.of(access.timezone(projectId));
+        ZoneId projectZone = ZoneId.of(projectAccess.timezone(projectId));
         LocalDate today = LocalDate.now(clock.withZone(projectZone));
 
         Map<UUID, Map<LocalDate, BigDecimal>> dailyOutput = loadDailyOutput(taskIds, today);
@@ -129,7 +129,7 @@ public class TaskFacadeImpl implements TaskFacade {
      * Резервирует анализ связанной группы задач на ограниченное время.
      */
     public TaskClaim claim(UUID project, UUID anchor) {
-        access.lock(project);
+        projectAccess.lock(project);
         Task task = taskRepository.findByProjectIdAndId(project, anchor).orElse(null);
         Instant now = clock.instant();
         if (task == null || task.busy(now) || task.getAiNextAttemptAt() != null && task.getAiNextAttemptAt().isAfter(now)) {
@@ -172,7 +172,7 @@ public class TaskFacadeImpl implements TaskFacade {
      * Завершает зарезервированный анализ, если резервирование и снимок задач остаются действительными.
      */
     public boolean complete(TaskClaim claim, String hash) {
-        access.lock(claim.project());
+        projectAccess.lock(claim.project());
         List<Task> rows = owned(claim);
         Instant now = clock.instant();
         if (rows.size() != claim.group().size() || rows.stream().anyMatch(t -> !t.busy(now))
@@ -188,7 +188,7 @@ public class TaskFacadeImpl implements TaskFacade {
      * Освобождает резервирование после ошибки анализа и сохраняет состояние повторной попытки.
      */
     public void failed(TaskClaim claim) {
-        access.lock(claim.project());
+        projectAccess.lock(claim.project());
         for (Task row : owned(claim)) {
             row.fail(clock.instant());
         }
@@ -231,6 +231,6 @@ public class TaskFacadeImpl implements TaskFacade {
             return List.of();
         }
         return taskRepository.findAllById(ids).stream().filter(task -> team.projectId().equals(task.getProjectId()))
-            .map(task -> new TaskLink(task.getId(), task.getCode(), task.getTitle(), policy.reads(team, task))).toList();
+            .map(task -> new TaskLink(task.getId(), task.getCode(), task.getTitle(), taskPolicy.reads(team, task))).toList();
     }
 }

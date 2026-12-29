@@ -1,8 +1,9 @@
 package com.timecontour.notifications.internal.repository;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import com.timecontour.notifications.internal.entity.UserNotification;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,9 +17,12 @@ public interface NotificationRepository extends JpaRepository<UserNotification, 
     long countByUserId(UUID userId);
 
     /**
-     * Возвращает до пятидесяти последних записей указанного пользователя.
+     * Возвращает страницу последних уведомлений указанного пользователя.
      */
-    List<UserNotification> findTop50ByUserIdOrderByCreatedAtDesc(UUID userId);
+    Page<UserNotification> findByUserIdOrderByCreatedAtDescIdDesc(UUID userId, Pageable pageable);
+
+    /** Подсчитывает все непрочитанные уведомления пользователя. */
+    long countByUserIdAndReadFalse(UUID userId);
 
     /**
      * Находит запись по идентификатору и идентификатору пользователя.

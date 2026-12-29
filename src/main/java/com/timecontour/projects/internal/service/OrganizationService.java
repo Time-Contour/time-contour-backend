@@ -1,5 +1,6 @@
 package com.timecontour.projects.internal.service;
 
+import com.timecontour.shared.PageResult;
 import com.timecontour.identity.api.Person;
 import com.timecontour.projects.api.Role;
 import com.timecontour.projects.api.dto.TeamDepartment;
@@ -25,7 +26,10 @@ public interface OrganizationService {
     /**
      * Возвращает ресурсы, доступные текущему пользователю.
      */
-    List<ProjectView> list(UUID user);
+    PageResult<ProjectView> list(UUID user, String q, Integer page);
+
+    /** Возвращает карточку доступного проекта. */
+    ProjectView project(UUID user, UUID projectId);
 
     /**
      * Создаёт запрошенный ресурс после проверки данных и полномочий.
@@ -35,7 +39,7 @@ public interface OrganizationService {
     /**
      * Возвращает отделы выбранного проекта.
      */
-    List<TeamDepartment> units(UUID user, UUID id);
+    PageResult<TeamDepartment> units(UUID user, UUID id, Integer page);
 
     /**
      * Создаёт отдел после проверки полномочий управления проектом.
@@ -60,12 +64,12 @@ public interface OrganizationService {
     /**
      * Выполняет поиск пользователей для уполномоченных администраторов.
      */
-    List<Person> directory(UUID user, String q, Integer page);
+    PageResult<Person> directory(UUID user, String q, Integer page);
 
     /**
      * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
-    List<CandidateView> candidates(UUID user, UUID id, String q, Integer page);
+    PageResult<CandidateView> candidates(UUID user, UUID id, String q, Integer page);
 
     /**
      * Возвращает допустимых руководителей для выбранного отдела и роли.

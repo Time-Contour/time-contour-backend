@@ -1,5 +1,6 @@
 package com.timecontour.risks.internal.service.impl;
 
+import com.timecontour.shared.Pagination;
 import com.timecontour.ai.api.RiskAnalysis;
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.projects.api.Role;
@@ -31,11 +32,12 @@ import static com.timecontour.shared.Checks.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class RiskServiceImpl implements RiskService {
-    private final ProjectAccess access;
-    private final TaskFacade tasks;
-    private final RiskAnalysis ai;
+    private final ProjectAccess projectAccess;
+    private final TaskFacade taskFacade;
+    private final RiskAnalysis riskAnalysis;
     private final RiskRepository riskRepository;
     private final Clock clock;
+    private final Pagination pagination;
 
     /**
      * Проверяет право пользователя управлять рисками.
@@ -48,14 +50,14 @@ public class RiskServiceImpl implements RiskService {
      * Возвращает ресурсы, доступные текущему пользователю.
      */
     public RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page) {
-        return feed(access.read(id, user), null, status, severity, category, true, page);
+        return feed(projectAccess.read(id, user), null, status, severity, category, true, page);
     }
 
     /**
      * Возвращает историю рисков выбранной задачи.
      */
     public RiskFeed history(UUID user, UUID id, UUID task, Status status, Severity severity, Boolean current, Integer page) {
-        return feed(access.read(id, user), task, status, severity, null, current, page);
+        return feed(projectAccess.read(id, user), task, status, severity, null, current, page);
     }
 
     /**
@@ -70,8 +72,8 @@ public class RiskServiceImpl implements RiskService {
      * Возвращает краткую информацию о последнем актуальном риске задачи.
      */
     public List<RiskPreview> preview(UUID user, UUID project, UUID task) {
-        allow(access.participant(project, user));
-        require(tasks.exists(project, task), "Проверьте задачу.");
+        allow(projectAccess.participant(project, user));
+        require(taskFacade.exists(project, task), "Проверьте задачу.");
         Specification<AiRisk> current = (r, q, b) -> b.and(
             b.equal(r.get("projectId"), project), b.isTrue(r.get("current")));
         return riskRepository.findBy(current.and(concerns(task)), query -> query.as(RiskPreview.class)
@@ -85,9 +87,8 @@ public class RiskServiceImpl implements RiskService {
         allow(t.actor() != null);
         UUID id = t.projectId();
         if (task != null) {
-            require(tasks.exists(id, task), "Проверьте задачу.");
+            require(taskFacade.exists(id, task), "Проверьте задачу.");
         }
-        require(page == null || page >= 0 && page < 100000, "Проверьте номер страницы.");
         Specification<AiRisk> spec = (r, q, b) -> b.equal(r.get("projectId"), id);
         if (current != null) {
             spec = spec.and((r, q, b) -> b.equal(r.get("current"), current));
@@ -104,14 +105,14 @@ public class RiskServiceImpl implements RiskService {
         if (task != null) {
             spec = spec.and(concerns(task));
         }
-        Page<AiRisk> result = riskRepository.findAll(spec, PageRequest.of(page == null ? 0 : page, 20, Sort.by("lastDetectedAt", "id").descending()));
+        Page<AiRisk> result = riskRepository.findAll(spec, pagination.request(page, Sort.by("lastDetectedAt", "id").descending()));
         HashSet<UUID> ids = new HashSet<UUID>();
         result.forEach(r -> {
             ids.addAll(r.getRelatedTasks().causeTaskIds());
             ids.addAll(r.getRelatedTasks().affectedTaskIds());
         });
         return new RiskFeed(result.stream().map(RiskMapper::of).toList(), result.getTotalElements(),
-            tasks.links(t, ids), tasks.summary(t), manages(t), ai.provider());
+            taskFacade.links(t, ids), taskFacade.summary(t), manages(t), riskAnalysis.provider());
     }
 
     /**
@@ -119,7 +120,7 @@ public class RiskServiceImpl implements RiskService {
      */
     @Transactional
     public void change(UUID user, UUID id, UUID risk, RiskStatusRequest input) {
-        allow(manages(access.write(id, user)));
+        allow(manages(projectAccess.write(id, user)));
         AiRisk row = riskRepository.findByProjectIdAndId(id, risk).orElseThrow(Checks::missing);
         conflict(row.isCurrent(), "Откройте актуальную версию риска.");
         if (row.getStatus() != input.status()) {

@@ -19,7 +19,7 @@ import reactor.core.publisher.Flux;
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/assistant")
 public class AssistantController {
-    private final ChatStreamService chat;
+    private final ChatStreamService chatStreamService;
 
     /**
      * Принимает запрос к ассистенту и возвращает поток событий SSE.
@@ -27,7 +27,7 @@ public class AssistantController {
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<ChatPayload>> chat(@AuthenticationPrincipal UUID userId,
                                                    @Valid @RequestBody AssistantChatRequest request) {
-        return chat.stream(userId, request)
+        return chatStreamService.stream(userId, request)
             .map(event -> ServerSentEvent.builder(new ChatPayload(event.text())).event(event.type()).build());
     }
 

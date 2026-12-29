@@ -22,7 +22,7 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
-    private final ApplicationEventPublisher events;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Возвращает профиль текущего аутентифицированного пользователя.
@@ -55,7 +55,7 @@ public class UserServiceImpl implements UserService {
     public void deleteAccount(UUID userId) {
         userRepository.findById(userId).ifPresent(user -> {
             userRepository.delete(user);
-            events.publishEvent(new UserDeleted(userId));
+            eventPublisher.publishEvent(new UserDeleted(userId));
         });
     }
 }

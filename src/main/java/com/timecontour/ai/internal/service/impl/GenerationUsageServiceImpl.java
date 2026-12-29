@@ -12,14 +12,14 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class GenerationUsageServiceImpl implements GenerationUsageService {
-    private final GenerationQuota quota;
-    private final RiskExplanationProvider risks;
+    private final GenerationQuota generationQuota;
+    private final RiskExplanationProvider riskExplanationProvider;
 
     /**
      * Возвращает суточную квоту генераций и сведения о провайдере анализа рисков.
      */
     public GenerationUsageResponse usage(UUID userId) {
-        GenerationUsage usage = quota.get(userId);
-        return new GenerationUsageResponse(usage.limit(), usage.remaining(), usage.resetsAt(), "DEEPSEEK".equals(risks.name()));
+        GenerationUsage usage = generationQuota.get(userId);
+        return new GenerationUsageResponse(usage.limit(), usage.remaining(), usage.resetsAt(), "DEEPSEEK".equals(riskExplanationProvider.name()));
     }
 }

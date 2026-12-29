@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/projects/{id}/tasks")
 @RequiredArgsConstructor
 public class TaskController {
-    private final TaskService service;
+    private final TaskService taskService;
 
     /**
      * Создаёт запрошенный ресурс после проверки данных и полномочий.
@@ -28,7 +28,7 @@ public class TaskController {
     public UUID create(@AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @Valid @RequestBody TaskInput input) {
-        return service.create(user, id, input);
+        return taskService.create(user, id, input);
     }
 
     /**
@@ -40,7 +40,7 @@ public class TaskController {
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @Valid @RequestBody TaskInput input) {
-        service.update(user, id, task, input);
+        taskService.update(user, id, task, input);
     }
 
     /**
@@ -51,7 +51,7 @@ public class TaskController {
     public void delete(@AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task) {
-        service.delete(user, id, task);
+        taskService.delete(user, id, task);
     }
 
     /**
@@ -63,7 +63,7 @@ public class TaskController {
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @Valid @RequestBody TaskAssignmentRequest input) {
-        service.assign(user, id, task, input);
+        taskService.assign(user, id, task, input);
     }
 
     /**
@@ -75,7 +75,7 @@ public class TaskController {
                         @PathVariable UUID id,
                         @PathVariable UUID task,
                         @Valid @RequestBody TaskCommentRequest input) {
-        return service.comment(user, id, task, input);
+        return taskService.comment(user, id, task, input);
     }
 
     /**
@@ -87,7 +87,7 @@ public class TaskController {
                      @PathVariable UUID id,
                      @PathVariable UUID task,
                      @Valid @RequestBody TaskRelationRequest input) {
-        service.link(user, id, task, input);
+        taskService.link(user, id, task, input);
     }
 
     /**
@@ -99,7 +99,7 @@ public class TaskController {
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @PathVariable UUID other) {
-        service.unlink(user, id, task, other);
+        taskService.unlink(user, id, task, other);
     }
 
     /**
@@ -110,7 +110,7 @@ public class TaskController {
     public void accept(@AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task) {
-        service.accept(user, id, task);
+        taskService.accept(user, id, task);
     }
 
     /**
@@ -122,7 +122,7 @@ public class TaskController {
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @Valid @RequestBody TaskReviewRequest input) {
-        service.revise(user, id, task, input);
+        taskService.revise(user, id, task, input);
     }
 
     /**
@@ -133,7 +133,7 @@ public class TaskController {
     public void submit(@AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task) {
-        service.submit(user, id, task);
+        taskService.submit(user, id, task);
     }
 
     /**
@@ -145,6 +145,6 @@ public class TaskController {
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @Valid @RequestBody TaskStatusRequest input) {
-        service.status(user, id, task, input);
+        taskService.status(user, id, task, input);
     }
 }

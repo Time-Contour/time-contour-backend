@@ -1,5 +1,6 @@
 package com.timecontour.tasks.internal.repository;
 
+import org.springframework.data.domain.Page;
 import com.timecontour.tasks.internal.entity.TaskComment;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -11,7 +12,7 @@ public interface TaskCommentRepository extends JpaRepository<TaskComment, UUID> 
     /**
      * Находит комментарии задачи с сортировкой по времени создания и идентификатору по убыванию.
      */
-    List<TaskComment> findByTaskIdOrderByCreatedAtDescIdDesc(UUID task, Pageable page);
+    Page<TaskComment> findByTaskIdOrderByCreatedAtDescIdDesc(UUID task, Pageable page);
 
     /**
      * Проверяет наличие записи по идентификатору задачи.

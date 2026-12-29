@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.*;
 @RequiredArgsConstructor
 class Delivery {
     private final NotificationRepository notificationRepository;
-    private final ProjectAccess access;
+    private final ProjectAccess projectAccess;
     private final Clock clock;
 
     /**
@@ -21,7 +21,7 @@ class Delivery {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void send(UUID event, UUID project, UUID user, String message, String kind) {
-        if (!access.participant(project, user)) {
+        if (!projectAccess.participant(project, user)) {
             return;
         }
         UUID id = UUID.nameUUIDFromBytes((event + ":" + user + ":" + kind).getBytes(StandardCharsets.UTF_8));

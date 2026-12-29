@@ -1,11 +1,11 @@
 package com.timecontour.tasks.internal.service;
 
+import com.timecontour.shared.PageResult;
 import com.timecontour.projects.api.Team;
 import com.timecontour.tasks.internal.dto.TaskCommentView;
 import com.timecontour.tasks.internal.dto.TaskDetail;
 import com.timecontour.tasks.internal.dto.TaskFeed;
 import com.timecontour.tasks.internal.entity.Task;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.*;
 
@@ -26,7 +26,7 @@ public interface TaskQuery {
     /**
      * Возвращает страницу комментариев задачи, доступной пользователю для чтения.
      */
-    List<TaskCommentView> comments(UUID user, UUID id, UUID task, Integer page);
+    PageResult<TaskCommentView> comments(UUID user, UUID id, UUID task, Integer page);
 
     /**
      * Загружает задачу указанного проекта и проверяет право на чтение.

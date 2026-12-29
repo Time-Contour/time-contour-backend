@@ -21,15 +21,15 @@ import reactor.core.scheduler.Schedulers;
 @Service
 @RequiredArgsConstructor
 public class ChatStreamServiceImpl implements ChatStreamService {
-    private final AssistantChatService chat;
-    private final GenerationQuota quota;
+    private final AssistantChatService assistantChatService;
+    private final GenerationQuota generationQuota;
 
     /**
      * Передаёт ответ ассистента потоком через настроенный провайдер.
      */
     public Flux<ChatEvent> stream(UUID userId, AssistantChatRequest request) {
-        Flux<String> tokens = chat.stream(request);
-        LocalDate day = quota.reserve(userId);
+        Flux<String> tokens = assistantChatService.stream(request);
+        LocalDate day = generationQuota.reserve(userId);
         AtomicBoolean started = new AtomicBoolean();
         return tokens.takeUntilOther(Mono.delay(Duration.ofSeconds(165))
                 .flatMap(ignored -> Mono.error(new TimeoutException())))
@@ -48,7 +48,7 @@ public class ChatStreamServiceImpl implements ChatStreamService {
                 if (started.get()) {
                     return Mono.just(failure);
                 }
-                return Mono.fromRunnable(() -> quota.refund(userId, day))
+                return Mono.fromRunnable(() -> generationQuota.refund(userId, day))
                     .subscribeOn(Schedulers.boundedElastic())
                     .thenReturn(failure);
             });

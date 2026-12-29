@@ -1,5 +1,6 @@
 package com.timecontour.projects.internal.controller;
 
+import com.timecontour.shared.PageResult;
 import com.timecontour.identity.api.Person;
 import com.timecontour.projects.api.Role;
 import com.timecontour.projects.api.dto.TeamDepartment;
@@ -22,14 +23,21 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/projects")
 @RequiredArgsConstructor
 public class OrganizationController {
-    private final OrganizationService service;
+    private final OrganizationService organizationService;
 
     /**
      * Возвращает ресурсы, доступные текущему пользователю.
      */
     @GetMapping
-    public List<ProjectView> list(@AuthenticationPrincipal UUID user) {
-        return service.list(user);
+    public PageResult<ProjectView> list(@AuthenticationPrincipal UUID user, @RequestParam(required = false) String q,
+                                        @RequestParam(required = false) Integer page) {
+        return organizationService.list(user, q, page);
+    }
+
+    /** Возвращает доступный пользователю проект. */
+    @GetMapping("/{id}")
+    public ProjectView project(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
+        return organizationService.project(user, id);
     }
 
     /**
@@ -39,17 +47,17 @@ public class OrganizationController {
     @ResponseStatus(HttpStatus.CREATED)
     public UUID create(@AuthenticationPrincipal UUID user,
                        @Valid @RequestBody ProjectCreateRequest input) {
-        return service.create(user, input);
+        return organizationService.create(user, input);
     }
 
     /**
      * Выполняет поиск пользователей для уполномоченных администраторов.
      */
     @GetMapping("/candidates")
-    public List<Person> directory(@AuthenticationPrincipal UUID user,
+    public PageResult<Person> directory(@AuthenticationPrincipal UUID user,
                                   @RequestParam(required = false) String q,
                                   @RequestParam(required = false) Integer page) {
-        return service.directory(user, q, page);
+        return organizationService.directory(user, q, page);
     }
 
     /**
@@ -58,16 +66,16 @@ public class OrganizationController {
     @GetMapping("/{id}/organization")
     public OrganizationTree tree(@AuthenticationPrincipal UUID user,
                                  @PathVariable UUID id) {
-        return service.tree(user, id);
+        return organizationService.tree(user, id);
     }
 
     /**
      * Возвращает отделы выбранного проекта.
      */
     @GetMapping("/{id}/departments")
-    public List<TeamDepartment> units(@AuthenticationPrincipal UUID user,
-                                      @PathVariable UUID id) {
-        return service.units(user, id);
+    public PageResult<TeamDepartment> units(@AuthenticationPrincipal UUID user,
+                                      @PathVariable UUID id, @RequestParam(required = false) Integer page) {
+        return organizationService.units(user, id, page);
     }
 
     /**
@@ -78,7 +86,7 @@ public class OrganizationController {
     public UUID addUnit(@AuthenticationPrincipal UUID user,
                         @PathVariable UUID id,
                         @Valid @RequestBody DepartmentRequest input) {
-        return service.addUnit(user, id, input);
+        return organizationService.addUnit(user, id, input);
     }
 
     /**
@@ -90,7 +98,7 @@ public class OrganizationController {
                        @PathVariable UUID id,
                        @PathVariable UUID unit,
                        @Valid @RequestBody DepartmentRequest input) {
-        service.rename(user, id, unit, input);
+        organizationService.rename(user, id, unit, input);
     }
 
     /**
@@ -101,18 +109,18 @@ public class OrganizationController {
     public void removeUnit(@AuthenticationPrincipal UUID user,
                            @PathVariable UUID id,
                            @PathVariable UUID unit) {
-        service.removeUnit(user, id, unit);
+        organizationService.removeUnit(user, id, unit);
     }
 
     /**
      * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     @GetMapping({"/{id}/candidates", "/{id}/member-candidates"})
-    public List<CandidateView> candidates(@AuthenticationPrincipal UUID user,
+    public PageResult<CandidateView> candidates(@AuthenticationPrincipal UUID user,
                                           @PathVariable UUID id,
                                           @RequestParam(required = false) String q,
                                           @RequestParam(required = false) Integer page) {
-        return service.candidates(user, id, q, page);
+        return organizationService.candidates(user, id, q, page);
     }
 
     /**
@@ -123,7 +131,7 @@ public class OrganizationController {
                                   @PathVariable UUID id,
                                   @RequestParam(required = false) Role role,
                                   @RequestParam(required = false) UUID departmentId) {
-        return service.supervisors(user, id, role, departmentId);
+        return organizationService.supervisors(user, id, role, departmentId);
     }
 
     /**
@@ -134,7 +142,7 @@ public class OrganizationController {
     public UUID assign(@AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @Valid @RequestBody MemberAssignmentRequest input) {
-        return service.assign(user, id, input);
+        return organizationService.assign(user, id, input);
     }
 
     /**
@@ -146,7 +154,7 @@ public class OrganizationController {
                        @PathVariable UUID id,
                        @PathVariable UUID member,
                        @Valid @RequestBody MemberAssignmentRequest input) {
-        service.change(user, id, member, input);
+        organizationService.change(user, id, member, input);
     }
 
     /**
@@ -157,7 +165,7 @@ public class OrganizationController {
     public void remove(@AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID member) {
-        service.remove(user, id, member);
+        organizationService.remove(user, id, member);
     }
 
     /**
@@ -168,6 +176,6 @@ public class OrganizationController {
     public void replace(@AuthenticationPrincipal UUID user,
                         @PathVariable UUID id,
                         @Valid @RequestBody MemberAssignmentRequest input) {
-        service.replace(user, id, input);
+        organizationService.replace(user, id, input);
     }
 }

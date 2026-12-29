@@ -7,5 +7,5 @@ import java.util.List;
 import java.util.UUID;
 
 public record OrganizationTree(List<MemberView> members, List<TeamDepartment> departments, List<Role> roles,
-                               boolean manageDepartments, boolean admin, UUID memberId) {
+                               boolean manageDepartments, boolean admin, UUID memberId, int pageSize) {
 }

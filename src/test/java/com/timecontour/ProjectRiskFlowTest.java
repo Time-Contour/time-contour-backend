@@ -11,6 +11,7 @@ import com.timecontour.ai.internal.provider.deepseek.DeepSeekResponseMessage;
 import com.timecontour.ai.internal.provider.deepseek.DeepSeekRiskExplanationProvider;
 import com.timecontour.ai.internal.service.chat.AssistantChatService;
 import com.timecontour.notifications.internal.repository.NotificationRepository;
+import com.timecontour.notifications.internal.entity.UserNotification;
 import com.timecontour.projects.api.ProjectMemberAssigned;
 import com.timecontour.risks.internal.dto.RiskJob;
 import com.timecontour.risks.internal.service.*;
@@ -81,7 +82,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProjectRiskFlowTest {
     private static final String PROJECTS = "/api/v1/projects";
     @Autowired
-    private ObjectMapper json;
+    private ObjectMapper objectMapper;
     @Autowired
     private Clock clock;
     private MockMvc mvc;
@@ -97,20 +98,20 @@ class ProjectRiskFlowTest {
             """)).andExpect(status().isOk());
         manager = "Bearer " + value(login, "/accessToken");
         ResultActions projects = read(PROJECTS, manager).andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].code").value("ZHK-SEVERNY"));
-        project = PROJECTS + "/" + value(projects, "/0/id");
+            .andExpect(jsonPath("$.items[0].code").value("ZHK-SEVERNY"));
+        project = PROJECTS + "/" + value(projects, "/items/0/id");
     }
 
     @Autowired
-    private RiskScheduler scheduler;
+    private RiskScheduler riskScheduler;
     @Autowired
-    private TaskFacade tasks;
+    private TaskFacade taskFacade;
     @Autowired
-    private RiskTransactions jobs;
+    private RiskTransactions riskTransactions;
     @Autowired
-    private RiskAnalysis ai;
+    private RiskAnalysis riskAnalysis;
     @Autowired
-    private TransactionTemplate tx;
+    private TransactionTemplate transactionTemplate;
 
     private String login(String login) throws Exception {
         ResultActions result = send("/api/v1/auth/login", "", """
@@ -124,24 +125,24 @@ class ProjectRiskFlowTest {
     }
 
     @Autowired
-    private AssistantChatService chat;
+    private AssistantChatService assistantChatService;
     @Autowired
     private ApplicationContext context;
     @Autowired
-    private ApplicationEventPublisher events;
+    private ApplicationEventPublisher eventPublisher;
     @Autowired
-    private EntityManager em;
+    private EntityManager entityManager;
     @Autowired
-    private NotificationRepository notifications;
+    private NotificationRepository notificationRepository;
 
     @Test
     void localProvidersAndDeferredChatGuard() {
         assertTrue(context.getBeansOfType(DeepSeekChatClient.class).isEmpty());
         AssistantChatRequest question = new AssistantChatRequest(List.of(
             new ChatTurn("user", "План работ")));
-        Flux<String> stream = chat.stream(question);
-        assertThrows(IllegalStateException.class, () -> tx.execute(s -> chat.stream(question)));
-        assertThrows(IllegalStateException.class, () -> tx.execute(s -> stream.blockFirst()));
+        Flux<String> stream = assistantChatService.stream(question);
+        assertThrows(IllegalStateException.class, () -> transactionTemplate.execute(s -> assistantChatService.stream(question)));
+        assertThrows(IllegalStateException.class, () -> transactionTemplate.execute(s -> stream.blockFirst()));
         assertTrue(stream.blockFirst().startsWith("LOCAL_MOCK"));
     }
 
@@ -171,9 +172,9 @@ class ProjectRiskFlowTest {
                 new DeepSeekChoice(
                     new DeepSeekResponseMessage(content))));
         };
-        DeepSeekRiskExplanationProvider client = new DeepSeekRiskExplanationProvider(stub, json, "test", "test");
+        DeepSeekRiskExplanationProvider client = new DeepSeekRiskExplanationProvider(stub, objectMapper, "test", "test");
         RiskContext input = new RiskContext("test", LocalDate.now(), List.of());
-        assertThrows(IllegalStateException.class, () -> tx.execute(s -> client.explain(input)));
+        assertThrows(IllegalStateException.class, () -> transactionTemplate.execute(s -> client.explain(input)));
         assertEquals(0, calls.get());
         assertTrue(client.explain(input).risks().isEmpty());
         assertThrows(IllegalStateException.class, () -> client.explain(input));
@@ -184,22 +185,22 @@ class ProjectRiskFlowTest {
         UUID id = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
         UUID user = UUID.fromString(value(read("/api/v1/users/me", manager), "/id"));
         ProjectMemberAssigned event = new ProjectMemberAssigned(UUID.randomUUID(), id, UUID.randomUUID(), user, clock.instant());
-        long before = notifications.countByUserId(user);
-        tx.executeWithoutResult(status -> {
-            events.publishEvent(event);
+        long before = notificationRepository.countByUserId(user);
+        transactionTemplate.executeWithoutResult(status -> {
+            eventPublisher.publishEvent(event);
             status.setRollbackOnly();
         });
-        assertEquals(before, notifications.countByUserId(user));
-        tx.executeWithoutResult(status -> {
-            events.publishEvent(event);
-            events.publishEvent(event);
+        assertEquals(before, notificationRepository.countByUserId(user));
+        transactionTemplate.executeWithoutResult(status -> {
+            eventPublisher.publishEvent(event);
+            eventPublisher.publishEvent(event);
         });
-        assertEquals(before + 1, notifications.countByUserId(user));
+        assertEquals(before + 1, notificationRepository.countByUserId(user));
     }
 
     @Test
     void taskAndRiskFeedsUseBoundedQueries() throws Exception {
-        Statistics statistics = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
         read(project + "/tasks", manager).andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(Matchers.greaterThan(1)));
@@ -229,7 +230,7 @@ class ProjectRiskFlowTest {
         send(url + "/comments", manager, shift).andExpect(status().isCreated());
         send(url + "/comments", manager, shift).andExpect(status().isCreated());
         read(url, manager).andExpect(jsonPath("$.task.completedVolume").value(5));
-        read("/api/v1/notifications", worker).andExpect(jsonPath("$[*].kind", hasItem("success")));
+        read("/api/v1/notifications", worker).andExpect(jsonPath("$.items[*].kind", hasItem("success")));
     }
 
     @Test
@@ -239,18 +240,18 @@ class ProjectRiskFlowTest {
         UUID id = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
         String target = task("W-002");
         UUID anchor = UUID.fromString(task("S-001"));
-        RiskJob job = jobs.prepare(id, anchor);
+        RiskJob job = riskTransactions.prepare(id, anchor);
         assertEquals(3, job.input().tasks().size());
-        assertNull(jobs.prepare(id, anchor));
-        assertThrows(RuntimeException.class, () -> tx.execute(s -> ai.analyze(job.input())));
+        assertNull(riskTransactions.prepare(id, anchor));
+        assertThrows(RuntimeException.class, () -> transactionTemplate.execute(s -> riskAnalysis.analyze(job.input())));
         send(project + "/tasks/" + target + "/comments", worker, """
             {"text":"Ждём материалы","requestId":"%s"}
             """.formatted(UUID.randomUUID())).andExpect(status().isCreated());
-        jobs.commit(job, ai.analyze(job.input()));
+        riskTransactions.commit(job, riskAnalysis.analyze(job.input()));
         read(project + "/risks", worker).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
         String preview = project + "/tasks/" + target + "/risks/preview";
         read(preview, worker).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
-        scheduler.run();
+        riskScheduler.run();
         ResultActions feed = read(project + "/risks", worker).andExpect(status().isOk())
             .andExpect(jsonPath("$.items[0].relatedTasks.affectedTaskIds", hasItem(target)))
             .andExpect(jsonPath("$.analysis.blocked").value(1))
@@ -258,13 +259,13 @@ class ProjectRiskFlowTest {
         read(preview, worker).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(value(feed, "/items/0/id")))
             .andExpect(jsonPath("$[0].evidence").doesNotExist());
         read(preview, login("admin")).andExpect(status().isForbidden());
-        assertTrue(tasks.candidates(id).isEmpty());
-        scheduler.run();
+        assertTrue(taskFacade.candidates(id).isEmpty());
+        riskScheduler.run();
         assertEquals(value(feed, "/items/0/id"), value(read(project + "/risks", worker), "/items/0/id"));
         send(project + "/tasks/" + target + "/comments", worker, """
             {"text":"Новости поставки","requestId":"%s"}
             """.formatted(UUID.randomUUID())).andExpect(status().isCreated());
-        scheduler.run();
+        riskScheduler.run();
         read(project + "/tasks/" + target + "/risks", worker).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2));
         read(project + "/risks", worker).andExpect(jsonPath("$.total").value(1));
         read(project + "/risks", login("admin")).andExpect(status().isForbidden());
@@ -276,17 +277,17 @@ class ProjectRiskFlowTest {
         UUID id = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
         UUID task = UUID.fromString(task("W-002"));
         String before = value(read(project + "/risks", manager), "/items/0/id");
-        tx.executeWithoutResult(status -> em.createNativeQuery("update tasks set ai_status='PENDING', ai_next_attempt_at=null where id=?").setParameter(1, task).executeUpdate());
-        TaskClaim old = tasks.claim(id, task);
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_status='PENDING', ai_next_attempt_at=null where id=?").setParameter(1, task).executeUpdate());
+        TaskClaim old = taskFacade.claim(id, task);
         assertNotNull(old);
-        tx.executeWithoutResult(status -> em.createNativeQuery("update tasks set ai_lease_until=current_timestamp - interval '1' hour where project_id=?").setParameter(1, id).executeUpdate());
-        TaskClaim replacement = tasks.claim(id, task);
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_lease_until=current_timestamp - interval '1' hour where project_id=?").setParameter(1, id).executeUpdate());
+        TaskClaim replacement = taskFacade.claim(id, task);
         assertNotNull(replacement);
-        assertFalse(tasks.complete(old, "invalid"));
-        tasks.failed(replacement);
-        assertTrue(tasks.candidates(id).isEmpty());
+        assertFalse(taskFacade.complete(old, "invalid"));
+        taskFacade.failed(replacement);
+        assertTrue(taskFacade.candidates(id).isEmpty());
         assertEquals(before, value(read(project + "/risks", manager), "/items/0/id"));
-        assertEquals("RETRY", em.createNativeQuery("select ai_status from tasks where id=?").setParameter(1, task).getSingleResult());
+        assertEquals("RETRY", entityManager.createNativeQuery("select ai_status from tasks where id=?").setParameter(1, task).getSingleResult());
     }
 
     @Test
@@ -298,15 +299,15 @@ class ProjectRiskFlowTest {
         send(url, manager, link.formatted(b)).andExpect(status().isConflict());
         send(url, manager, link.formatted(c)).andExpect(status().isCreated());
         send(project + "/tasks/" + c + "/relations", manager, link.formatted(a)).andExpect(status().isConflict());
-        TaskClaim claim = tasks.claim(UUID.fromString(project.substring(project.lastIndexOf('/') + 1)), UUID.fromString(a));
+        TaskClaim claim = taskFacade.claim(UUID.fromString(project.substring(project.lastIndexOf('/') + 1)), UUID.fromString(a));
         assertEquals(3, claim.group().size());
-        tasks.failed(claim);
+        taskFacade.failed(claim);
     }
 
     @Test
     @Order(3)
     void parallelProgressAndReviewLifecycle() throws Exception {
-        String unit = value(read(PROJECTS, login("brigadier")), "/0/departmentId");
+        String unit = value(read(PROJECTS, login("brigadier")), "/items/0/departmentId");
         String created = value(send(project + "/tasks", manager, """
             {"departmentId":"%s","code":"L-1","title":"Покраска","plannedVolume":10,"unit":"м²",
             "plannedStart":"2026-01-01","plannedEnd":"2026-02-01"}
@@ -372,7 +373,7 @@ class ProjectRiskFlowTest {
         ResultActions actor = read(PROJECTS, brigadier);
         String body = """
             {"userId":"%s","role":"WORKER","departmentId":"%s","supervisorMemberId":"%s"}
-            """.formatted(value(read("/api/v1/users/me", newcomer), "/id"), value(actor, "/0/departmentId"), value(actor, "/0/memberId"));
+            """.formatted(value(read("/api/v1/users/me", newcomer), "/id"), value(actor, "/items/0/departmentId"), value(actor, "/items/0/memberId"));
         send(project + "/members", login("supply"), body).andExpect(status().isForbidden());
         send(project + "/members", brigadier, body).andExpect(status().isCreated());
         send(project + "/members", foreman, body).andExpect(status().isConflict());
@@ -386,6 +387,52 @@ class ProjectRiskFlowTest {
         read(PROJECTS + "/" + second + "/organization", manager).andExpect(status().isForbidden());
     }
 
+    @Test
+    @Order(100)
+    void paginationReturnsDisjointPagesAndRejectsInvalidPage() throws Exception {
+        String supplyDepartment = value(read(PROJECTS, login("supply")), "/items/0/departmentId");
+        for (int index = 0; index < 21; index++) {
+            send(project + "/tasks", manager, """
+                {"departmentId":"%s","code":"PAGE-%02d","title":"Проверка пагинации",
+                 "plannedEnd":"2027-01-01"}
+                """.formatted(supplyDepartment, index)).andExpect(status().isCreated());
+        }
+        ResultActions first = read(project + "/tasks?q=PAGE-&page=0", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.total").value(21));
+        ResultActions second = read(project + "/tasks?q=PAGE-&page=1", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.total").value(21));
+        String lastId = value(second, "/items/0/id");
+        assertFalse(first.andReturn().getResponse().getContentAsString().contains(lastId));
+        read(project + "/tasks?q=PAGE-&page=2", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(0));
+        read(project + "/tasks?page=-1", manager).andExpect(status().isBadRequest());
+        read(PROJECTS + "?page=-1", manager).andExpect(status().isBadRequest());
+        read(PROJECTS + "?q=ZHK-SEVERNY", manager).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+
+        String notesPath = project + "/tasks/" + lastId + "/comments";
+        for (int index = 0; index < 21; index++) {
+            send(notesPath, manager, """
+                {"text":"Комментарий","requestId":"%s"}
+                """.formatted(UUID.randomUUID()))
+                .andExpect(status().isCreated());
+        }
+        read(notesPath, manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.total").value(21));
+        read(notesPath + "?page=1", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.total").value(21));
+
+        UUID userId = UUID.fromString(value(read("/api/v1/users/me", manager), "/id"));
+        transactionTemplate.executeWithoutResult(status -> {
+            for (int index = 0; index < 21; index++) {
+                notificationRepository.save(new UserNotification(userId, "Проверка страницы", "info"));
+            }
+        });
+        read("/api/v1/notifications", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.unread").value(Matchers.greaterThanOrEqualTo(21)));
+        read("/api/v1/notifications?page=1", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(Matchers.greaterThanOrEqualTo(1)));
+    }
+
     private ResultActions read(String url, String bearer) throws Exception {
         return mvc.perform(get(url).header("Authorization", bearer));
     }
@@ -396,6 +443,6 @@ class ProjectRiskFlowTest {
     }
 
     private String value(ResultActions result, String pointer) throws Exception {
-        return json.readTree(result.andReturn().getResponse().getContentAsByteArray()).at(pointer).asString();
+        return objectMapper.readTree(result.andReturn().getResponse().getContentAsByteArray()).at(pointer).asString();
     }
 }

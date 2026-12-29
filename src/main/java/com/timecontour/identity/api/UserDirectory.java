@@ -1,5 +1,6 @@
 package com.timecontour.identity.api;
 
+import com.timecontour.shared.PageResult;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -23,5 +24,5 @@ public interface UserDirectory {
     /**
      * Возвращает страницу результатов поиска пользователей с ограниченным размером.
      */
-    List<Person> search(String query, int page);
+    PageResult<Person> search(String query, int page);
 }

@@ -37,13 +37,13 @@ import static com.timecontour.shared.Checks.*;
 @Transactional
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
-    private final ProjectAccess access;
-    private final TaskQuery query;
-    private final TaskPolicy policy;
+    private final ProjectAccess projectAccess;
+    private final TaskQuery taskQuery;
+    private final TaskPolicy taskPolicy;
     private final TaskRepository taskRepository;
     private final TaskCommentRepository taskCommentRepository;
     private final TaskRelationRepository taskRelationRepository;
-    private final ApplicationEventPublisher events;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     /**
@@ -59,8 +59,8 @@ public class TaskServiceImpl implements TaskService {
      * Загружает задачу и проверяет право пользователя на запрошенное действие.
      */
     private Task authorize(Team t, UUID task, String action) {
-        Task row = query.readable(t, task);
-        allow(policy.actions(t, row).contains(action));
+        Task row = taskQuery.readable(t, task);
+        allow(taskPolicy.actions(t, row).contains(action));
         return row;
     }
 
@@ -76,7 +76,7 @@ public class TaskServiceImpl implements TaskService {
      */
     @Transactional
     public UUID create(UUID user, UUID id, TaskInput input) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         allow(t.leads(input.departmentId()));
         Task row = new Task(id, clock.instant());
         row.plan(input, t.department(input.departmentId()).construction(), clock.instant(), ZoneId.of(t.timezone()));
@@ -94,7 +94,7 @@ public class TaskServiceImpl implements TaskService {
      * Применяет проверенное обновление с контролем полномочий и версии.
      */
     public void update(UUID user, UUID id, UUID task, TaskInput input) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         Task row = authorize(t, task, "edit");
         checkVersion(row, input.version());
         allow(t.leads(input.departmentId()));
@@ -108,7 +108,7 @@ public class TaskServiceImpl implements TaskService {
      * Удаляет ресурс после проверки полномочий и зависимых данных.
      */
     public void delete(UUID user, UUID id, UUID task) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         Task row = authorize(t, task, "edit");
         conflict(taskRelationRepository.touching(List.of(task)).isEmpty() && !taskCommentRepository.existsByTaskId(task),
             "Сохраните историю. У задачи есть связи или комментарии.");
@@ -119,7 +119,7 @@ public class TaskServiceImpl implements TaskService {
      * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
      */
     public void assign(UUID user, UUID id, UUID task, TaskAssignmentRequest input) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         Task row = authorize(t, task, "assign");
         checkVersion(row, input.version());
         allow(input.assigneeMemberId() != null || t.admin() || t.leads(row.getDepartmentId()));
@@ -131,7 +131,7 @@ public class TaskServiceImpl implements TaskService {
      */
     private void assign(Team t, Task row, UUID member) {
         if (member != null && !Objects.equals(member, row.getAssigneeMemberId())) {
-            allow(policy.candidate(t, row, t.member(member)));
+            allow(taskPolicy.candidate(t, row, t.member(member)));
         } else if (member != null) {
             require(row.getDepartmentId().equals(t.member(member).departmentId()), "Исполнитель из другого отдела.");
         }
@@ -140,7 +140,7 @@ public class TaskServiceImpl implements TaskService {
         }
         row.assign(member, clock.instant());
         if (member != null) {
-            events.publishEvent(new TaskAssigned(UUID.randomUUID(), t.projectId(),
+            eventPublisher.publishEvent(new TaskAssigned(UUID.randomUUID(), t.projectId(),
                 row.getId(), t.member(member).userId(), clock.instant()));
         }
     }
@@ -156,7 +156,7 @@ public class TaskServiceImpl implements TaskService {
      * Идемпотентно сохраняет комментарий задачи и допустимые данные о выполнении работ за смену.
      */
     public UUID comment(UUID user, UUID id, UUID task, TaskCommentRequest input) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         Task row = authorize(t, task, "comment");
         UUID key = UUID.nameUUIDFromBytes((user + ":" + task + ":" + input.requestId()).getBytes(StandardCharsets.UTF_8));
         Optional<TaskComment> previous = taskCommentRepository.findById(key);
@@ -172,7 +172,7 @@ public class TaskServiceImpl implements TaskService {
         }
         LocalDate date = input.reportDate();
         if (input.completedVolumeDelta() != null) {
-            allow(policy.actions(t, row).contains("progress"));
+            allow(taskPolicy.actions(t, row).contains("progress"));
             LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(t.timezone())));
             if (date == null) {
                 date = today;
@@ -192,7 +192,7 @@ public class TaskServiceImpl implements TaskService {
      * Создаёт проверенную связь между двумя задачами.
      */
     public void link(UUID user, UUID id, UUID task, TaskRelationRequest input) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         connect(t, authorize(t, task, "edit"), input.relatedTaskId(), true);
     }
 
@@ -200,7 +200,7 @@ public class TaskServiceImpl implements TaskService {
      * Удаляет указанную связь между задачами.
      */
     public void unlink(UUID user, UUID id, UUID task, UUID other) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         connect(t, authorize(t, task, "edit"), other, false);
     }
 
@@ -209,7 +209,7 @@ public class TaskServiceImpl implements TaskService {
      */
     private void connect(Team t, Task row, UUID other, boolean add) {
         require(!row.getId().equals(other), "Задача не может ссылаться на себя.");
-        Task target = query.readable(t, other);
+        Task target = taskQuery.readable(t, other);
         TaskRelation edge = new TaskRelation(row.getId(), other);
         Optional<TaskRelation> prev = taskRelationRepository.findByTaskIdAndRelatedTaskId(edge.getTaskId(), edge.getRelatedTaskId());
         if (add) {
@@ -226,7 +226,7 @@ public class TaskServiceImpl implements TaskService {
      * Проверяет и применяет запрошенный переход статуса.
      */
     public void status(UUID user, UUID id, UUID task, TaskStatusRequest input) {
-        Team t = access.write(id, user);
+        Team t = projectAccess.write(id, user);
         Task row = authorize(t, task, "status");
         checkVersion(row, input.version());
         row.ordinaryStatus(input.status(), input.blockedReason(), input.expectedCompletionDate(), clock.instant(), ZoneId.of(t.timezone()));
@@ -236,20 +236,20 @@ public class TaskServiceImpl implements TaskService {
      * Отправляет завершённую работу на проверку.
      */
     public void submit(UUID user, UUID id, UUID task) {
-        authorize(access.write(id, user), task, "submit").review("submit", null, clock.instant());
+        authorize(projectAccess.write(id, user), task, "submit").review("submit", null, clock.instant());
     }
 
     /**
      * Принимает завершённую строительную работу после проверки полномочий приёмки.
      */
     public void accept(UUID user, UUID id, UUID task) {
-        authorize(access.write(id, user), task, "review").review("accept", null, clock.instant());
+        authorize(projectAccess.write(id, user), task, "review").review("accept", null, clock.instant());
     }
 
     /**
      * Возвращает работу на доработку с комментарием проверяющего.
      */
     public void revise(UUID user, UUID id, UUID task, TaskReviewRequest input) {
-        authorize(access.write(id, user), task, "review").review("return", input.comment(), clock.instant());
+        authorize(projectAccess.write(id, user), task, "review").review("return", input.comment(), clock.instant());
     }
 }

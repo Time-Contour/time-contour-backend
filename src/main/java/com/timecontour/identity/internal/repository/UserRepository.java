@@ -1,5 +1,6 @@
 package com.timecontour.identity.internal.repository;
 
+import org.springframework.data.domain.Page;
 import com.timecontour.identity.api.Person;
 import com.timecontour.identity.internal.entity.User;
 import java.util.Collection;
@@ -40,7 +41,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
         from User u where locate(:q, lower(concat(u.firstName,' ',u.lastName,' ',u.firstName)))>0
             or locate(:q, u.email)>0 order by u.lastName, u.firstName, u.id
         """)
-    List<Person> search(String q, Pageable page);
+    Page<Person> search(String q, Pageable page);
 
     /**
      * Загружает сущность вместе со связями, необходимыми для аутентификации.

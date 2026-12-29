@@ -38,6 +38,10 @@ $env:SPRING_PROFILES_ACTIVE = "local"
 
 Чат доступен через `POST /api/v1/assistant/chat` (SSE) и `GET /api/v1/assistant/usage`. Лимит чата — 50 генераций в сутки по Москве. В local оба AI-провайдера работают без сети. Фоновая проверка учитывается отдельно на проекте.
 
+## Пагинация
+
+Размер страницы задаётся APP_PAGINATION_PAGE_SIZE (20 по умолчанию, от 1 до 100) и общий предел номера страницы — APP_PAGINATION_MAX_PAGE. Настройки общие для local и prod, можно изменить через .env и окружение процесса.
+
 ## Проверки
 
 `./mvnw clean verify` запускает тесты JPA, MockMvc, Spring Modulith и AI без платных вызовов. В CI с `TC_MIGRATION_TEST=true` дополнительно используется пустая изолированная база PostgreSQL `timecontour_ci` для переноса старых данных. Не используйте рабочую базу для этого теста.
