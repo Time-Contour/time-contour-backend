@@ -1,26 +1,24 @@
 package com.timecontour.identity.internal.persistence;
 
-import com.timecontour.identity.internal.application.port.out.UserStore;
 import com.timecontour.identity.internal.domain.User;
-import org.springframework.data.jpa.repository.EntityGraph;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.timecontour.identity.api.Person;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.domain.Pageable;
+import java.util.*;
 
-import java.util.Optional;
-import java.util.UUID;
+public interface UserRepository extends JpaRepository<User, UUID> {
+    @Query("select count(r)>0 from UserRole r where r.user.id=:id and r.name=com.timecontour.identity.internal.domain.RoleName.ADMIN")
+    boolean isAdmin(UUID id);
 
-public interface UserRepository extends JpaRepository<User, UUID>, UserStore {
+    @Query("select new com.timecontour.identity.api.Person(u.id, concat(u.firstName, ' ', u.lastName), u.email) from User u where u.id in :ids")
+    List<Person> people(Collection<UUID> ids);
 
-    @Override
-    Optional<User> findById(UUID id);
-
-    @Override
-    <S extends User> S save(S user);
-
-    @Override
-    <S extends User> S saveAndFlush(S user);
-
-    @Override
-    void delete(User user);
+    @Query("""
+            select new com.timecontour.identity.api.Person(u.id, concat(u.firstName, ' ', u.lastName), u.email)
+            from User u where locate(:q, lower(concat(u.firstName,' ',u.lastName,' ',u.firstName)))>0
+                or locate(:q, u.email)>0 order by u.lastName, u.firstName, u.id
+            """)
+    List<Person> search(String q, Pageable page);
 
     @EntityGraph(attributePaths = {"credentials", "roles"})
     Optional<User> findWithCredentialsAndRolesById(UUID id);

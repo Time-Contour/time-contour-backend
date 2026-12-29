@@ -2,11 +2,10 @@ package com.timecontour.ai.internal.chat.application;
 
 import com.timecontour.ai.internal.chat.api.AssistantChatRequest;
 import com.timecontour.ai.internal.chat.api.ChatTurn;
-import org.springframework.ai.chat.client.ChatClient;
+import com.timecontour.ai.internal.NetworkGuard;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -16,31 +15,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
-@ConditionalOnProperty(prefix = "spring.ai.model", name = "chat", havingValue = "deepseek")
 public class AssistantChatService {
-    private static final String SYSTEM_PROMPT = """
-            Ты — AI-ассистент системы «Контур сроков», предназначенной для управления строительным проектом.
-            Отвечай на русском языке, кратко и предметно. Помогай разбираться в сроках, зависимостях,
-            отчётах, рисках, готовности работ и задачах отделов.
-            Не выдумывай факты о проекте: в этой версии тебе передаётся только история диалога,
-            а не актуальные данные из базы. Если для ответа нужны данные проекта, попроси пользователя
-            открыть соответствующий раздел или предоставить цифры.
-            Не выдавай рекомендации за команды системе и не изменяй данные проекта.
-            """;
+    private final AssistantChatProvider provider;
 
-    private final ChatClient chatClient;
-
-    public AssistantChatService(ChatClient.Builder chatClientBuilder) {
-        this.chatClient = chatClientBuilder.build();
+    public AssistantChatService(AssistantChatProvider provider) {
+        this.provider = provider;
     }
 
     public Flux<String> stream(AssistantChatRequest request) {
-        List<Message> messages = context(request.messages());
-        return Flux.defer(() -> chatClient.prompt()
-                .system(SYSTEM_PROMPT)
-                .messages(messages)
-                .stream()
-                .content());
+        NetworkGuard.check();
+        var messages = context(request.messages());
+        return Flux.deferContextual(context -> {
+            if (context.hasKey(org.springframework.transaction.reactive.TransactionContext.class)) {
+                throw new IllegalStateException("Нельзя подписаться на AI-поток внутри транзакции");
+            }
+            NetworkGuard.check();
+            return provider.stream(messages);
+        });
     }
 
     // Keep the latest question and as many complete exchanges as fit the context window.

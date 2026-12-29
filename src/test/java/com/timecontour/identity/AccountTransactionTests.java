@@ -38,9 +38,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @Import(AccountTransactionTests.EventTestConfig.class)
-@ActiveProfiles("test")
+@ActiveProfiles("local")
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:account-transactions;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=jdbc:h2:mem:account-transactions;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",

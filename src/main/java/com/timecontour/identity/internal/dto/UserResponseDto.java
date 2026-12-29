@@ -8,6 +8,7 @@ public record UserResponseDto(
         String email,
         String firstName,
         String lastName,
-        Instant createdAt
+        Instant createdAt,
+        java.util.Set<String> roleNames
 ) {
 }

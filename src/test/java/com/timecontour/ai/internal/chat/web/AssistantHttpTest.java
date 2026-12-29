@@ -1,6 +1,8 @@
 package com.timecontour.ai.internal.chat.web;
 
+import com.timecontour.ai.internal.application.GenerationUsageService;
 import com.timecontour.ai.internal.chat.application.AssistantChatService;
+import com.timecontour.ai.internal.chat.application.ChatStreamService;
 import com.timecontour.ai.internal.quota.GenerationQuota;
 import com.timecontour.ai.internal.risk.RiskExplanationProvider;
 import com.timecontour.ai.internal.web.UsageController;
@@ -40,14 +42,14 @@ class AssistantHttpTest {
     @TestConfiguration
     @EnableWebSecurity
     @EnableWebMvc
-    @Import({SecurityConfig.class, ClockConfig.class, ApiExceptionHandler.class, UsageController.class})
+    @Import({SecurityConfig.class, ClockConfig.class, ApiExceptionHandler.class, GenerationUsageService.class, UsageController.class})
     static class Config {
         @Bean RiskExplanationProvider risks() { return mock(RiskExplanationProvider.class); }
         @Bean TokenService tokens() { return mock(TokenService.class); }
         @Bean GenerationQuota quota() { return mock(GenerationQuota.class); }
         @Bean AssistantChatService chat() { return mock(AssistantChatService.class); }
         @Bean AssistantController controller(AssistantChatService chat, GenerationQuota quota) {
-            return new AssistantController(chat, quota);
+            return new AssistantController(new ChatStreamService(chat, quota));
         }
     }
 

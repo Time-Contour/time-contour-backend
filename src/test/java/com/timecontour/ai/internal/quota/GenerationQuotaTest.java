@@ -34,7 +34,7 @@ class GenerationQuotaTest {
         var other = UUID.randomUUID();
         jdbc.update("INSERT INTO users VALUES (?), (?)", user, other);
         var midnight = Instant.parse("2026-12-28T21:00:00Z");
-        var quota = new GenerationQuota(jdbc, Clock.fixed(midnight.minusSeconds(1), ZoneOffset.UTC));
+        var quota = new GenerationQuota(new UsageRepository(jdbc), Clock.fixed(midnight.minusSeconds(1), ZoneOffset.UTC));
         assertEquals(midnight, quota.get(user).resetsAt());
         var accepted = new AtomicInteger();
         var rejected = new AtomicInteger();
@@ -54,7 +54,7 @@ class GenerationQuotaTest {
         assertEquals(10, rejected.get());
         assertEquals(0, quota.get(user).remaining());
         assertEquals(50, quota.get(other).remaining());
-        var next = new GenerationQuota(jdbc, Clock.fixed(midnight, ZoneOffset.UTC));
+        var next = new GenerationQuota(new UsageRepository(jdbc), Clock.fixed(midnight, ZoneOffset.UTC));
         assertEquals(50, next.get(user).remaining());
         var day = next.reserve(user);
         next.refund(user, day.minusDays(1));

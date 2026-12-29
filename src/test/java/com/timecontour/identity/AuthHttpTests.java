@@ -168,7 +168,7 @@ class AuthHttpTests {
     void bearerSubjectSelectsProfileWithoutExposingRolesOrCredentials() throws Exception {
         when(applicationContext.getBean(UserService.class).getCurrentUser(user.getId()))
                 .thenReturn(new UserResponseDto(
-                        user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), Instant.now()
+                        user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), Instant.now(),user.getRoleNames()
                 ));
         String accessToken = tokenService.issue(user).accessToken();
 

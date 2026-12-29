@@ -4,7 +4,7 @@ import com.timecontour.identity.api.UserDeleted;
 import com.timecontour.identity.internal.dto.*;
 import com.timecontour.identity.internal.dto.UserResponseDto;
 import com.timecontour.identity.internal.mapper.UserMapper;
-import com.timecontour.identity.internal.application.port.out.UserStore;
+import com.timecontour.identity.internal.persistence.UserRepository;
 import com.timecontour.identity.internal.application.UserService;
 import com.timecontour.identity.internal.application.exception.AccountException;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +20,7 @@ import static com.timecontour.identity.internal.application.exception.AccountExc
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
-    private final UserStore userRepository;
+    private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final ApplicationEventPublisher events;
 

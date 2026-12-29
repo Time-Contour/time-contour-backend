@@ -1,3 +1,2 @@
-/** Chat, risk explanations and per-user generation quotas. */
-@org.springframework.modulith.ApplicationModule
+@org.springframework.modulith.ApplicationModule(allowedDependencies = {"shared"})
 package com.timecontour.ai;

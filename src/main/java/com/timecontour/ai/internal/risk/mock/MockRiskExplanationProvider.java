@@ -1,79 +1,36 @@
 package com.timecontour.ai.internal.risk.mock;
 
+import com.timecontour.ai.api.RiskAnalysis.*;
 import com.timecontour.ai.api.RiskContext;
-import com.timecontour.ai.api.RiskInsight;
-import com.timecontour.ai.api.RiskRecommendation;
 import com.timecontour.ai.internal.risk.RiskExplanationProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
-
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 @Component
-@Profile({"local", "test"})
-public class MockRiskExplanationProvider implements RiskExplanationProvider {
+@Profile("local")
+class MockRiskExplanationProvider implements RiskExplanationProvider {
+    public String name() { return "LOCAL_MOCK"; }
 
-    private final Clock clock;
-
-    @Override
-    public boolean usesModel() {
-        return false;
-    }
-
-    public MockRiskExplanationProvider(Clock clock) {
-        this.clock = clock;
-    }
-
-    @Override
-    public RiskInsight explain(RiskContext context) {
-        List<String> causes = new ArrayList<>(context.ruleReasons());
-        if (!context.recentStopReasons().isEmpty()) {
-            causes.add("В сменных отчётах указаны причины простоев: "
-                    + String.join("; ", context.recentStopReasons()) + ".");
+    public Result explain(RiskContext context) {
+        var findings=new ArrayList<Finding>();
+        for (var task:context.tasks()) {
+            if (Set.of("COMPLETED","ACCEPTED").contains(task.status())) continue;
+            boolean blocked="BLOCKED".equals(task.status());
+            boolean late=task.forecast()!=null && task.forecast().isAfter(task.end()) || task.end().isBefore(context.today());
+            if (!blocked && !late) continue;
+            var affected=new ArrayList<UUID>();
+            affected.add(task.id());
+            context.tasks().stream().filter(t -> task.related().contains(t.id()))
+                    .filter(t -> !Set.of("COMPLETED","ACCEPTED").contains(t.status()))
+                    .map(RiskContext.Fact::id).forEach(affected::add);
+            findings.add(new Finding(blocked?"SUPPLY":"SCHEDULE",List.of(task.id()),affected,"HIGH",
+                    "Возможная задержка · "+task.code(),
+                    "LOCAL_MOCK · Срок задачи под угрозой. Влияние на связанные задачи предположительное.",
+                    List.of(blocked?"Задача заблокирована":"Прогноз или текущая дата позже плана"),
+                    "Есть риск переноса связанных работ.",
+                    List.of(new Recommendation("Уточнить срок готовности","PROJECT_MANAGER"))));
         }
-        if (!context.dependentWorks().isEmpty()) {
-            causes.add("От результата работы зависят следующие операции: "
-                    + String.join("; ", context.dependentWorks()) + ".");
-        }
-        if (causes.isEmpty()) {
-            causes.add("По текущим данным существенных блокировок не обнаружено.");
-        }
-
-        List<RiskRecommendation> actions = context.delayWorkingDays() > 0
-                ? List.of(
-                        new RiskRecommendation(
-                                "Подтвердить дату поставки",
-                                "Уточнить наличие материалов и зафиксировать дату готовности.",
-                                "DEPARTMENT_MEMBER",
-                                1
-                        ),
-                        new RiskRecommendation(
-                                "Проверить состав бригады",
-                                "Оценить доступность исполнителей без автоматического изменения графика.",
-                                "FOREMAN",
-                                2
-                        )
-                )
-                : List.of(new RiskRecommendation(
-                        "Обновить сменный отчёт",
-                        "Следующий отчёт позволит пересчитать фактический темп.",
-                        "BRIGADIER",
-                        1
-                ));
-
-        return new RiskInsight(
-                context.delayWorkingDays() > 0
-                        ? "Текущий прогноз указывает на возможное нарушение планового срока. "
-                                + "Проверьте причины простоев и готовность обеспечивающих задач."
-                        : "По текущим данным работа укладывается в плановый срок. "
-                                + "Продолжайте фиксировать фактический объём и простои.",
-                causes.stream().limit(5).toList(),
-                actions,
-                "LOCAL_MOCK",
-                Instant.now(clock)
-        );
+        return new Result(findings);
     }
 }

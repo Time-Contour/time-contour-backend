@@ -23,3 +23,6 @@ databaseChangeLog:
   - include:
       file: migrations/008-ai-usage.yaml
       relativeToChangelogFile: true
+  - include:
+      file: migrations/009-project-tasks.sql
+      relativeToChangelogFile: true
