@@ -117,11 +117,19 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
             throw new IllegalStateException("DeepSeek returned no choices");
         }
 
-        String content = response.choices().getFirst().message().content();
+        DeepSeekChoice choice = response.choices().getFirst();
+
+        if (choice == null || choice.message() == null) {
+            throw new IllegalStateException(
+                "DeepSeek returned empty message"
+            );
+        }
+
+        String content = choice.message().content();
 
         if (content == null || content.isBlank()) {
             throw new IllegalStateException(
-                "DeepSeek returned empty content. Check finish_reason, usage and model configuration."
+                "DeepSeek returned empty content"
             );
         }
 
