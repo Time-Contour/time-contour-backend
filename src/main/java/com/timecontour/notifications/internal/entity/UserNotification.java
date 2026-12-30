@@ -21,7 +21,8 @@ public class UserNotification {
     private String message;
 
     @Column(nullable = false, length = 16)
-    private String kind;
+    @Convert(converter = NotificationKindConverter.class)
+    private NotificationKind kind;
 
     @Column(name = "is_read", nullable = false)
     private boolean read;
@@ -38,7 +39,7 @@ public class UserNotification {
     /**
      * Создаёт непрочитанное уведомление указанного получателя с текстом и типом.
      */
-    public UserNotification(UUID userId, String message, String kind) {
+    public UserNotification(UUID userId, String message, NotificationKind kind) {
         this.userId = userId;
         this.message = message;
         this.kind = kind;
@@ -70,7 +71,7 @@ public class UserNotification {
     /**
      * Возвращает тип уведомления.
      */
-    public String getKind() {
+    public NotificationKind getKind() {
         return kind;
     }
 

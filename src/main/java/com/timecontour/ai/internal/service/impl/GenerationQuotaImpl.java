@@ -22,9 +22,7 @@ public class GenerationQuotaImpl implements GenerationQuota {
     private static final ZoneId ZONE = ZoneId.of("Europe/Moscow");
 
     private final UsageRepository usageRepository;
-
     private final Clock clock;
-
     private final AssistantProperties assistantProperties;
 
     /**

@@ -1,5 +1,7 @@
 package com.timecontour.tasks.internal.repository;
 
+import com.timecontour.shared.AiAnalysisStatus;
+
 import com.timecontour.tasks.internal.entity.Task;
 
 import java.time.Instant;
@@ -29,9 +31,9 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
      */
     @Query("""
         select t from Task t where t.projectId = :project and
-        (t.aiStatus = 'PENDING'
-        or (t.aiStatus = 'PROCESSING' and t.aiLeaseUntil <= :now)
-        or (t.aiStatus = 'RETRY' and t.aiNextAttemptAt <= :now))
+        (t.aiStatus = com.timecontour.shared.AiAnalysisStatus.PENDING
+        or (t.aiStatus = com.timecontour.shared.AiAnalysisStatus.PROCESSING and t.aiLeaseUntil <= :now)
+        or (t.aiStatus = com.timecontour.shared.AiAnalysisStatus.RETRY and t.aiNextAttemptAt <= :now))
         order by t.updatedAt, t.id
         """)
     List<Task> candidates(UUID project, Instant now);
@@ -45,7 +47,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
         /**
          * Возвращает состояние анализа.
          */
-        String getState();
+        AiAnalysisStatus getState();
 
         /**
          * Возвращает количество задач.
@@ -77,9 +79,9 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
      */
     @Query("""
         select t.aiStatus as state, count(t) as amount, max(t.aiAnalyzedAt) as analyzed,
-               sum(case when t.plannedEnd < :today and t.status not in ('ACCEPTED','COMPLETED')
+               sum(case when t.plannedEnd < :today and t.status not in (com.timecontour.tasks.internal.entity.TaskStatus.ACCEPTED, com.timecontour.tasks.internal.entity.TaskStatus.COMPLETED)
                         then 1 else 0 end) as overdue,
-               sum(case when t.status = 'BLOCKED' then 1 else 0 end) as blocked
+               sum(case when t.status = com.timecontour.tasks.internal.entity.TaskStatus.BLOCKED then 1 else 0 end) as blocked
         from Task t where t.projectId = :project group by t.aiStatus
         """)
     List<StateTotals> totals(UUID project, LocalDate today);

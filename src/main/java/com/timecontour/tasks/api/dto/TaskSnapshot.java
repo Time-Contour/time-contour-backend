@@ -8,4 +8,11 @@ public record TaskSnapshot(UUID id, String code, String title, String descriptio
                            UUID assigneeMemberId,
                            String status, LocalDate plannedStart, LocalDate plannedEnd, String location,
                            List<TaskNoteSnapshot> comments, List<UUID> relatedTaskIds, Instant updatedAt) {
+    /**
+     * Защищает снимок от последующего изменения коллекций.
+     */
+    public TaskSnapshot {
+        comments = List.copyOf(comments);
+        relatedTaskIds = List.copyOf(relatedTaskIds);
+    }
 }

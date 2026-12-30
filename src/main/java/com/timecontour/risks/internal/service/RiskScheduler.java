@@ -20,9 +20,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RiskScheduler {
     private final ProjectAccess projectAccess;
-
     private final RiskTransactions riskTransactions;
-
     private final RiskAnalysis riskAnalysis;
 
     @Configuration

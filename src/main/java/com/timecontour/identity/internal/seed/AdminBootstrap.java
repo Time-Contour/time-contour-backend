@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(name = "app.bootstrap.admin.id")
 class AdminBootstrap implements ApplicationRunner {
     private final UserRepository userRepository;
-
     private final UUID id;
 
     /**

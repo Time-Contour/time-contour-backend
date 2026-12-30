@@ -17,9 +17,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class GenerationUsageServiceImpl implements GenerationUsageService {
     private final GenerationQuota generationQuota;
-
     private final RiskExplanationProvider riskExplanationProvider;
-
     private final AssistantProperties assistantProperties;
 
     /**

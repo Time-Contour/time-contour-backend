@@ -38,3 +38,7 @@ ij_java_class_annotation_wrap = on_every_item
 ij_java_keep_simple_methods_in_one_line = false
 ij_java_keep_simple_classes_in_one_line = false
 ij_java_keep_control_statement_in_one_line = false
+
+# Keep injected collaborators together; entity fields retain their default spacing.
+[**/{*Controller.java,*Service.java,*ServiceImpl.java,*FacadeImpl.java,*Mapper.java,*Scheduler.java,*Provider.java,*Filter.java,*Adapter.java}]
+ij_java_blank_lines_around_field = 0

@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class UserDirectoryAdapter implements UserDirectory {
     private final UserRepository userRepository;
-
     private final Pagination pagination;
 
     /**

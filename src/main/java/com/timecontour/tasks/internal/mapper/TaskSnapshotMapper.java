@@ -4,32 +4,30 @@ import com.timecontour.tasks.api.dto.TaskNoteSnapshot;
 import com.timecontour.tasks.api.dto.TaskSnapshot;
 import com.timecontour.tasks.internal.entity.Task;
 import com.timecontour.tasks.internal.entity.TaskComment;
+import java.util.List;
+import java.util.SortedSet;
+import java.util.UUID;
+import org.mapstruct.Mapping;
+import com.timecontour.shared.MapStructConfig;
+import org.mapstruct.Mapper;
 
-import java.util.*;
-
-public final class TaskSnapshotMapper {
+@Mapper(config = MapStructConfig.class)
+public interface TaskSnapshotMapper {
     /**
-     * Запрещает создание экземпляра статического маппера снимков задач.
+     * Формирует снимок задачи для AI, включая комментарии и связи.
      */
-    private TaskSnapshotMapper() {
-    }
-
-    /**
-     * Копирует данные задачи без сохранения изменяемых коллекций слоя хранения.
-     */
-    public static TaskSnapshot toSnapshot(Task task, List<TaskComment> comments, SortedSet<UUID> neighbors) {
-        List<TaskNoteSnapshot> notes = comments.stream().map(TaskSnapshotMapper::toNote).toList();
-        return new TaskSnapshot(task.getId(), task.getCode(), task.getTitle(), task.getDescription(),
-            task.getDepartmentId(), task.getAssigneeMemberId(), task.getStatus(), task.getPlannedStart(),
-            task.getPlannedEnd(), task.getLocation(), notes, List.copyOf(neighbors), task.getUpdatedAt());
-    }
+    @Mapping(target = "comments", source = "comments")
+    @Mapping(target = "relatedTaskIds", source = "neighbors")
+    TaskSnapshot toSnapshot(Task task, List<TaskComment> comments, SortedSet<UUID> neighbors);
 
     /**
-     * Копирует исходный комментарий и необязательные данные сменного отчёта.
+     * Преобразует комментарий и необязательные данные сменного отчёта в снимок.
      */
-    private static TaskNoteSnapshot toNote(TaskComment comment) {
-        return new TaskNoteSnapshot(comment.getCreatedAt(), comment.getText(), comment.getReportDate(),
-            comment.getCompletedVolumeDelta(), comment.getWorkerCount(), comment.getDowntimeHours(),
-            comment.getDowntimeReason());
-    }
+    @Mapping(target = "at", source = "createdAt")
+    @Mapping(target = "date", source = "reportDate")
+    @Mapping(target = "volume", source = "completedVolumeDelta")
+    @Mapping(target = "workers", source = "workerCount")
+    @Mapping(target = "downtime", source = "downtimeHours")
+    @Mapping(target = "reason", source = "downtimeReason")
+    TaskNoteSnapshot toNote(TaskComment comment);
 }

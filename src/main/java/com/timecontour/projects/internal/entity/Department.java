@@ -1,5 +1,7 @@
 package com.timecontour.projects.internal.entity;
 
+import com.timecontour.projects.api.DepartmentKind;
+
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -23,7 +25,8 @@ public class Department {
 
     private String name;
 
-    private String kind;
+    @Enumerated(EnumType.STRING)
+    private DepartmentKind kind;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
@@ -32,7 +35,7 @@ public class Department {
     /**
      * Создаёт отдел указанного проекта с кодом, названием и типом.
      */
-    public Department(UUID projectId, String code, String name, String kind) {
+    public Department(UUID projectId, String code, String name, DepartmentKind kind) {
         this.projectId = projectId;
         this.kind = kind;
         rename(code, name);

@@ -1,5 +1,7 @@
 package com.timecontour.tasks.internal.entity;
 
+import com.timecontour.shared.AiAnalysisStatus;
+
 import com.timecontour.tasks.internal.dto.TaskInput;
 import jakarta.persistence.*;
 
@@ -31,7 +33,8 @@ public class Task {
 
     private String description;
 
-    private String status;
+    @Enumerated(EnumType.STRING)
+    private TaskStatus status;
 
     private LocalDate plannedStart;
 
@@ -48,7 +51,8 @@ public class Task {
 
     @OptimisticLock(excluded = true)
     @Column(name = "ai_analysis_status")
-    private String aiStatus = "PENDING";
+    @Enumerated(EnumType.STRING)
+    private AiAnalysisStatus aiStatus = AiAnalysisStatus.PENDING;
 
     @OptimisticLock(excluded = true)
     private Instant aiAnalyzedAt;
@@ -88,8 +92,8 @@ public class Task {
     public void plan(TaskInput input, Instant now) {
         require(input.plannedStart() == null || !input.plannedStart().isAfter(input.plannedEnd()),
             "Проверьте сроки.");
-        String nextStatus = input.status() == null ? (status == null ? "OPEN" : status) : input.status();
-        validateStatus(nextStatus);
+        TaskStatus nextStatus = input.status() == null
+            ? (status == null ? TaskStatus.OPEN : status) : TaskStatus.parse(input.status());
         String nextCode = input.code().strip();
         String nextTitle = input.title().strip();
         if (Objects.equals(departmentId, input.departmentId()) && Objects.equals(code, nextCode)
@@ -110,18 +114,10 @@ public class Task {
     }
 
     /**
-     * Проверяет допустимые статусы, включая статусы ранее созданных задач.
-     */
-    private static void validateStatus(String status) {
-        require(status != null && Set.of("OPEN", "PLANNED", "READY", "IN_PROGRESS", "BLOCKED",
-            "IN_REVIEW", "ON_REVIEW", "ACCEPTED", "COMPLETED").contains(status), "Недопустимый статус задачи.");
-    }
-
-    /**
      * Сохраняет статус и возвращает задачу в очередь только при его изменении.
      */
-    public void changeStatus(String nextStatus, Instant now) {
-        validateStatus(nextStatus);
+    public void changeStatus(TaskStatus nextStatus, Instant now) {
+        require(nextStatus != null, "Недопустимый статус задачи.");
         if (!nextStatus.equals(status)) {
             status = nextStatus;
             changed(now);
@@ -145,7 +141,7 @@ public class Task {
      */
     public void changed(Instant now) {
         updatedAt = now;
-        aiStatus = "PENDING";
+        aiStatus = AiAnalysisStatus.PENDING;
         aiAttempts = 0;
         aiClaimToken = null;
         aiNextAttemptAt = aiLeaseUntil = null;
@@ -168,11 +164,11 @@ public class Task {
      * @throws IllegalStateException если версия задачи имеет статус FAILED
      */
     public void claim(UUID token, Instant now, Duration leaseDuration) {
-        if ("FAILED".equals(aiStatus)) {
+        if (aiStatus == AiAnalysisStatus.FAILED) {
             throw new IllegalStateException("Нельзя резервировать задачу с исчерпанными попытками.");
         }
         aiClaimToken = token;
-        aiStatus = "PROCESSING";
+        aiStatus = AiAnalysisStatus.PROCESSING;
         aiLeaseUntil = now.plus(leaseDuration);
         aiAttempts++;
     }
@@ -185,7 +181,7 @@ public class Task {
         aiAttempts = 0;
         aiNextAttemptAt = null;
         aiLastError = null;
-        release("ANALYZED");
+        release(AiAnalysisStatus.ANALYZED);
     }
 
     /**
@@ -195,7 +191,7 @@ public class Task {
         aiLastError = "Не удалось выполнить анализ";
         boolean attemptsExhausted = aiAttempts >= maxAttempts;
         aiNextAttemptAt = attemptsExhausted ? null : now.plus(retryInterval.multipliedBy(aiAttempts));
-        release(attemptsExhausted ? "FAILED" : "RETRY");
+        release(attemptsExhausted ? AiAnalysisStatus.FAILED : AiAnalysisStatus.RETRY);
     }
 
     /**
@@ -204,13 +200,13 @@ public class Task {
     public void discardClaim() {
         aiAttempts = Math.max(0, aiAttempts - 1);
         aiNextAttemptAt = null;
-        release("PENDING");
+        release(AiAnalysisStatus.PENDING);
     }
 
     /**
      * Устанавливает состояние анализа и освобождает маркер и срок резервирования.
      */
-    public void release(String state) {
+    public void release(AiAnalysisStatus state) {
         aiStatus = state;
         aiClaimToken = null;
         aiLeaseUntil = null;

@@ -1,5 +1,7 @@
 package com.timecontour.tasks.internal.service.impl;
 
+import com.timecontour.tasks.internal.entity.TaskStatus;
+
 import com.timecontour.shared.PageResult;
 import com.timecontour.shared.Pagination;
 import com.timecontour.projects.api.ProjectAccess;
@@ -38,15 +40,11 @@ import static com.timecontour.shared.Checks.*;
 @RequiredArgsConstructor
 public class TaskQueryImpl implements TaskQuery {
     private final ProjectAccess projectAccess;
-
+    private final TaskMapper taskMapper;
     private final TaskRepository taskRepository;
-
     private final TaskCommentRepository taskCommentRepository;
-
     private final TaskRelationRepository taskRelationRepository;
-
     private final TaskPolicy taskPolicy;
-
     private final Pagination pagination;
 
     /**
@@ -64,7 +62,8 @@ public class TaskQueryImpl implements TaskQuery {
             specification = specification.and((root, query, builder) -> builder.equal(root.get("departmentId"), departmentId));
         }
         if (status != null && !status.isBlank()) {
-            specification = specification.and((root, query, builder) -> builder.equal(root.get("status"), status));
+            TaskStatus taskStatus = TaskStatus.parse(status);
+            specification = specification.and((root, query, builder) -> builder.equal(root.get("status"), taskStatus));
         }
         if (q != null && !q.isBlank()) {
             String search = q.strip().toLowerCase(Locale.ROOT);
@@ -117,7 +116,7 @@ public class TaskQueryImpl implements TaskQuery {
      * Преобразует сущность и разрешённые действия в DTO ответа.
      */
     private TaskView view(Team team, Task task) {
-        return TaskMapper.of(task, taskPolicy.actions(team, task));
+        return taskMapper.of(task, taskPolicy.actions(team, task));
     }
 
     /**
@@ -148,6 +147,6 @@ public class TaskQueryImpl implements TaskQuery {
      */
     public PageResult<TaskCommentView> comments(UUID user, UUID id, UUID taskId, Integer page) {
         readable(projectAccess.read(id, user), taskId);
-        return PageResult.from(taskCommentRepository.findByTaskIdOrderByCreatedAtDescIdDesc(taskId, pagination.request(page)).map(TaskMapper::of));
+        return PageResult.from(taskCommentRepository.findByTaskIdOrderByCreatedAtDescIdDesc(taskId, pagination.request(page)).map(taskMapper::of));
     }
 }

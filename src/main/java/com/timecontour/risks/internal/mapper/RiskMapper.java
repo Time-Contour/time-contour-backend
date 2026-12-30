@@ -2,20 +2,13 @@ package com.timecontour.risks.internal.mapper;
 
 import com.timecontour.risks.internal.dto.RiskView;
 import com.timecontour.risks.internal.entity.AiRisk;
+import com.timecontour.shared.MapStructConfig;
+import org.mapstruct.Mapper;
 
-public final class RiskMapper {
+@Mapper(config = MapStructConfig.class)
+public interface RiskMapper {
     /**
-     * Запрещает создание экземпляра статического маппера рисков.
+     * Преобразует риск в DTO с причиной, последствиями и рекомендациями.
      */
-    private RiskMapper() {
-    }
-
-    /**
-     * Преобразует сущность риска в DTO с причиной, последствиями, рекомендациями и связанными задачами.
-     */
-    public static RiskView of(AiRisk r) {
-        return new RiskView(r.getId(), r.getTaskId(), r.getCategory(), r.getSeverity(), r.getTitle(), r.getDescription(),
-            r.getEvidence(), r.getPotentialConsequences(), r.getRecommendations(), r.getRelatedTasks(), r.getStatus(),
-            r.isCurrent(), r.getLastDetectedAt());
-    }
+    RiskView of(AiRisk risk);
 }

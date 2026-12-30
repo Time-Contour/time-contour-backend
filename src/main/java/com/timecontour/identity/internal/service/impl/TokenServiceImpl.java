@@ -36,7 +36,6 @@ public class TokenServiceImpl implements TokenService {
     private static final String AUDIENCE = "time-contour-api";
 
     private final SecretKey jwtSecretKey;
-
     private final Clock clock;
 
     private final String issuer;

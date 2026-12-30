@@ -40,9 +40,9 @@ public interface ShiftReportRepository extends JpaRepository<ShiftReport, UUID> 
      */
     @Query("""
         select report from ShiftReport report where report.projectId = :projectId
-        and (report.aiStatus = 'PENDING'
-            or (report.aiStatus = 'RETRY' and report.aiNextAttemptAt <= :now)
-            or (report.aiStatus = 'PROCESSING' and report.aiLeaseUntil <= :now))
+        and (report.aiStatus = com.timecontour.shared.AiAnalysisStatus.PENDING
+            or (report.aiStatus = com.timecontour.shared.AiAnalysisStatus.RETRY and report.aiNextAttemptAt <= :now)
+            or (report.aiStatus = com.timecontour.shared.AiAnalysisStatus.PROCESSING and report.aiLeaseUntil <= :now))
         order by report.updatedAt, report.id
         """)
     List<ShiftReport> candidates(UUID projectId, Instant now);

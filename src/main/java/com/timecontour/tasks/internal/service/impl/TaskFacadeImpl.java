@@ -1,5 +1,7 @@
 package com.timecontour.tasks.internal.service.impl;
 
+import com.timecontour.shared.AiAnalysisStatus;
+
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.projects.api.Team;
 import com.timecontour.tasks.api.TaskFacade;
@@ -44,17 +46,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class TaskFacadeImpl implements TaskFacade {
     private final TaskRepository taskRepository;
-
+    private final TaskSnapshotMapper taskSnapshotMapper;
     private final TaskCommentRepository taskCommentRepository;
-
     private final TaskRelationRepository taskRelationRepository;
-
     private final ProjectAccess projectAccess;
-
     private final TaskPolicy taskPolicy;
-
     private final Clock clock;
-
     private final TaskAnalysisProperties taskAnalysisProperties;
 
     /**
@@ -126,7 +123,7 @@ public class TaskFacadeImpl implements TaskFacade {
             UUID taskId = task.getId();
             List<TaskComment> comments = recentComments.getOrDefault(taskId, List.of());
             SortedSet<UUID> relatedTaskIds = neighbors.getOrDefault(taskId, Collections.emptySortedSet());
-            snapshots.add(TaskSnapshotMapper.toSnapshot(task, comments, relatedTaskIds));
+            snapshots.add(taskSnapshotMapper.toSnapshot(task, comments, relatedTaskIds));
         }
         return List.copyOf(snapshots);
     }
@@ -151,7 +148,7 @@ public class TaskFacadeImpl implements TaskFacade {
      * последняя попытка завершается без повторного обращения к AI.
      */
     private boolean eligible(Task task, Instant now) {
-        if ("FAILED".equals(task.getAiStatus()) || task.busy(now)) {
+        if (task.getAiStatus() == AiAnalysisStatus.FAILED || task.busy(now)) {
             return false;
         }
         if (task.getAiAttempts() >= taskAnalysisProperties.maxAttempts()) {
@@ -159,8 +156,8 @@ public class TaskFacadeImpl implements TaskFacade {
             return false;
         }
         return switch (task.getAiStatus()) {
-            case "PENDING", "PROCESSING" -> true;
-            case "RETRY" -> task.getAiNextAttemptAt() != null && !task.getAiNextAttemptAt().isAfter(now);
+            case PENDING, PROCESSING -> true;
+            case RETRY -> task.getAiNextAttemptAt() != null && !task.getAiNextAttemptAt().isAfter(now);
             default -> false;
         };
     }
@@ -234,7 +231,7 @@ public class TaskFacadeImpl implements TaskFacade {
         long overdue = 0, blocked = 0;
         Instant latest = null;
         for (StateTotals stateTotal : taskRepository.totals(team.projectId(), today)) {
-            states.put(stateTotal.getState(), stateTotal.getAmount());
+            states.put(stateTotal.getState().name(), stateTotal.getAmount());
             overdue += stateTotal.getOverdue();
             blocked += stateTotal.getBlocked();
             if (stateTotal.getAnalyzed() != null && (latest == null || stateTotal.getAnalyzed().isAfter(latest))) {

@@ -24,7 +24,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         new RequestAttributeSecurityContextRepository();
 
     private final TokenService tokenService;
-
     private final AuthenticationEntryPoint authenticationEntryPoint;
 
     /**

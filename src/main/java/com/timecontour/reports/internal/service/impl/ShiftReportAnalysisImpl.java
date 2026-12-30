@@ -1,5 +1,7 @@
 package com.timecontour.reports.internal.service.impl;
 
+import com.timecontour.reports.internal.mapper.ShiftReportMapper;
+
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.reports.api.ShiftReportAnalysis;
 import com.timecontour.reports.api.dto.*;
@@ -22,11 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
     private final ProjectAccess projectAccess;
-
+    private final ShiftReportMapper shiftReportMapper;
     private final ShiftReportRepository shiftReportRepository;
-
     private final ShiftReportTaskRepository shiftReportTaskRepository;
-
     private final Clock clock;
 
     @Value("${app.risk.analysis.max-attempts}")
@@ -138,8 +138,7 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
             .collect(Collectors.groupingBy(ShiftReportTask::getShiftReportId,
                 Collectors.mapping(ShiftReportTask::getTaskId, Collectors.toList())));
         return reports.stream().sorted(Comparator.comparing(ShiftReport::getId))
-            .map(report -> new ShiftReportSnapshot(report.getId(), report.getAuthorMemberId(), report.getReportDate(),
-                report.getDescription(), report.getUpdatedAt(), List.copyOf(taskIdsByReport.getOrDefault(report.getId(), List.of()))))
+            .map(report -> shiftReportMapper.toSnapshot(report, List.copyOf(taskIdsByReport.getOrDefault(report.getId(), List.of()))))
             .toList();
     }
 }

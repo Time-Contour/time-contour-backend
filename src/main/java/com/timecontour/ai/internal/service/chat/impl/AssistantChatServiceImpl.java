@@ -22,7 +22,6 @@ import reactor.core.publisher.Flux;
 @Service
 public class AssistantChatServiceImpl implements AssistantChatService {
     private final AssistantChatProvider assistantChatProvider;
-
     private final AssistantProperties assistantProperties;
 
     /**

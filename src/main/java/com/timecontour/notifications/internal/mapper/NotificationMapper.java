@@ -2,19 +2,25 @@ package com.timecontour.notifications.internal.mapper;
 
 import com.timecontour.notifications.api.NotificationView;
 import com.timecontour.notifications.internal.entity.UserNotification;
+import com.timecontour.notifications.internal.entity.NotificationKind;
+import org.mapstruct.Mapping;
+import org.mapstruct.Named;
+import com.timecontour.shared.MapStructConfig;
+import org.mapstruct.Mapper;
 
-public final class NotificationMapper {
+@Mapper(config = MapStructConfig.class)
+public interface NotificationMapper {
     /**
-     * Запрещает создание экземпляра статического маппера уведомлений.
+     * Преобразует уведомление в DTO ответа.
      */
-    private NotificationMapper() {
-    }
+    @Mapping(target = "kind", source = "kind", qualifiedByName = "wireKind")
+    NotificationView toView(UserNotification notification);
 
     /**
-     * Преобразует сущность в DTO ответа.
+     * Возвращает исходное строковое значение типа для API.
      */
-    public static NotificationView toView(UserNotification notification) {
-        return new NotificationView(notification.getId(), notification.getMessage(),
-            notification.getCreatedAt(), notification.isRead(), notification.getKind());
+    @Named("wireKind")
+    default String wireKind(NotificationKind kind) {
+        return kind == null ? null : kind.value();
     }
 }

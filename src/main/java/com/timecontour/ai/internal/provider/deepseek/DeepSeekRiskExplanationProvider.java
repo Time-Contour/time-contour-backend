@@ -21,7 +21,6 @@ import tools.jackson.databind.ObjectMapper;
 public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider {
 
     private final DeepSeekChatClient deepSeekChatClient;
-
     private final ObjectMapper objectMapper;
 
     private final String key;

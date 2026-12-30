@@ -22,7 +22,6 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class RiskAnalysisImpl implements RiskAnalysis {
     private final RiskExplanationProvider riskExplanationProvider;
-
     private final ObjectMapper objectMapper;
 
     /**

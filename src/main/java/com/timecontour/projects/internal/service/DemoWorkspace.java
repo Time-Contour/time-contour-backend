@@ -1,5 +1,7 @@
 package com.timecontour.projects.internal.service;
 
+import com.timecontour.projects.api.DepartmentKind;
+
 import com.timecontour.identity.api.DemoUserProvisioner;
 import com.timecontour.projects.api.DemoCreated;
 import com.timecontour.projects.internal.dto.DepartmentRequest;
@@ -28,9 +30,7 @@ import static com.timecontour.projects.api.Role.*;
 @RequiredArgsConstructor
 class DemoWorkspace implements ApplicationRunner {
     private final DemoUserProvisioner demoUserProvisioner;
-
     private final OrganizationService organizationService;
-
     private final ApplicationEventPublisher eventPublisher;
 
     /**
@@ -54,16 +54,16 @@ class DemoWorkspace implements ApplicationRunner {
         UUID project = organizationService.create(admin, new ProjectCreateRequest("ZHK-SEVERNY", "ЖК Северный", today.minusDays(10),
             today.plusMonths(3), "Europe/Moscow", user, "Москва", "Демонстрационный проект"));
         UUID manager = organizationService.tree(user, project).memberId();
-        UUID site = organizationService.addUnit(user, project, new DepartmentRequest("CONSTRUCTION", "Строительное производство", "CONSTRUCTION"));
-        UUID supply = organizationService.addUnit(user, project, new DepartmentRequest("SUPPLY", "Снабжение", "OTHER"));
+        UUID site = organizationService.addUnit(user, project, new DepartmentRequest("CONSTRUCTION", "Строительное производство", DepartmentKind.CONSTRUCTION));
+        UUID supply = organizationService.addUnit(user, project, new DepartmentRequest("SUPPLY", "Снабжение", DepartmentKind.OTHER));
         UUID foremanUserId = account("foreman", "Дмитрий", "Соколов");
         UUID foreman = organizationService.assign(user, project, new MemberAssignmentRequest(foremanUserId, FOREMAN, site, manager));
         UUID lead = organizationService.assign(user, project, new MemberAssignmentRequest(account("brigadier", "Павел", "Кузнецов"), BRIGADIER, site, foreman));
         UUID worker = organizationService.assign(user, project, new MemberAssignmentRequest(account("worker", "Иван", "Миронов"), WORKER, site, lead));
         UUID head = organizationService.assign(user, project, new MemberAssignmentRequest(account("supply", "Елена", "Морозова"), DEPARTMENT_HEAD, supply, manager));
-        UUID design = organizationService.addUnit(user, project, new DepartmentRequest("DESIGN", "Проектирование", "OTHER"));
-        UUID finance = organizationService.addUnit(user, project, new DepartmentRequest("FINANCE", "Экономический отдел", "OTHER"));
-        organizationService.addUnit(user, project, new DepartmentRequest("PREPARATION", "Подготовка площадки", "OTHER"));
+        UUID design = organizationService.addUnit(user, project, new DepartmentRequest("DESIGN", "Проектирование", DepartmentKind.OTHER));
+        UUID finance = organizationService.addUnit(user, project, new DepartmentRequest("FINANCE", "Экономический отдел", DepartmentKind.OTHER));
+        organizationService.addUnit(user, project, new DepartmentRequest("PREPARATION", "Подготовка площадки", DepartmentKind.OTHER));
         organizationService.assign(user, project, new MemberAssignmentRequest(account("design", "Мария", "Волкова"), DEPARTMENT_HEAD, design, manager));
         organizationService.assign(user, project, new MemberAssignmentRequest(account("finance", "Анна", "Петрова"), DEPARTMENT_HEAD, finance, manager));
         eventPublisher.publishEvent(new DemoCreated(project, user, site, supply, lead, worker, head, foremanUserId, today));

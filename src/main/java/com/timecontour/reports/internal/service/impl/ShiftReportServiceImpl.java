@@ -1,5 +1,7 @@
 package com.timecontour.reports.internal.service.impl;
 
+import com.timecontour.reports.internal.mapper.ShiftReportMapper;
+
 import com.timecontour.identity.api.Person;
 import com.timecontour.identity.api.UserDirectory;
 import com.timecontour.projects.api.BeforeMemberDelete;
@@ -39,17 +41,12 @@ import static com.timecontour.shared.Checks.*;
 @RequiredArgsConstructor
 public class ShiftReportServiceImpl implements ShiftReportService {
     private final ProjectAccess projectAccess;
-
+    private final ShiftReportMapper shiftReportMapper;
     private final TaskFacade taskFacade;
-
     private final UserDirectory userDirectory;
-
     private final ShiftReportRepository shiftReportRepository;
-
     private final ShiftReportTaskRepository shiftReportTaskRepository;
-
     private final Pagination pagination;
-
     private final Clock clock;
 
     /**
@@ -187,9 +184,7 @@ public class ShiftReportServiceImpl implements ShiftReportService {
      */
     private ShiftReportView view(Team team, ShiftReport report, Map<UUID, Person> people) {
         Person author = people.get(team.member(report.getAuthorMemberId()).userId());
-        return new ShiftReportView(report.getId(), report.getAuthorMemberId(), author == null ? "Участник" : author.name(),
-            report.getReportDate(), report.getDescription(), report.getCreatedAt(), report.getUpdatedAt(),
-            report.getAiStatus(), report.getAiAnalyzedAt(), report.getVersion(),
+        return shiftReportMapper.toView(report, author == null ? "Участник" : author.name(),
             team.actor() != null && team.actor().id().equals(report.getAuthorMemberId()));
     }
 }

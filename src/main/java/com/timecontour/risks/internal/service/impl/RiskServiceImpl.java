@@ -35,15 +35,11 @@ import static com.timecontour.shared.Checks.*;
 @Transactional(readOnly = true)
 public class RiskServiceImpl implements RiskService {
     private final ProjectAccess projectAccess;
-
+    private final RiskMapper riskMapper;
     private final TaskFacade taskFacade;
-
     private final RiskAnalysis riskAnalysis;
-
     private final RiskRepository riskRepository;
-
     private final Clock clock;
-
     private final Pagination pagination;
 
     /**
@@ -118,7 +114,7 @@ public class RiskServiceImpl implements RiskService {
             ids.addAll(r.getRelatedTasks().causeTaskIds());
             ids.addAll(r.getRelatedTasks().affectedTaskIds());
         });
-        return new RiskFeed(result.stream().map(RiskMapper::of).toList(), result.getTotalElements(),
+        return new RiskFeed(result.stream().map(riskMapper::of).toList(), result.getTotalElements(),
             taskFacade.links(team, ids), taskFacade.summary(team), manages(team), riskAnalysis.provider());
     }
 

@@ -47,19 +47,12 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class RiskTransactionsImpl implements RiskTransactions {
     private final TaskFacade taskFacade;
-
     private final ShiftReportAnalysis shiftReportAnalysis;
-
     private final ProjectAccess projectAccess;
-
     private final TaskMetricsCalculator taskMetricsCalculator;
-
     private final RiskRepository riskRepository;
-
     private final ApplicationEventPublisher eventPublisher;
-
     private final Clock clock;
-
     private final ObjectMapper objectMapper;
 
     /**

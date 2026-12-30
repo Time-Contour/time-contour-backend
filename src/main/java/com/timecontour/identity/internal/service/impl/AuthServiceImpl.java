@@ -29,9 +29,7 @@ import static com.timecontour.identity.internal.service.exception.AccountExcepti
 public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
-
     private final PasswordEncoder passwordEncoder;
-
     private final TokenService tokenService;
 
     // Даже для несуществующей учётной записи выполняется ресурсоёмкая проверка пароля.

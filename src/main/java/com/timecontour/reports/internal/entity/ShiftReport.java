@@ -1,5 +1,7 @@
 package com.timecontour.reports.internal.entity;
 
+import com.timecontour.shared.AiAnalysisStatus;
+
 import jakarta.persistence.*;
 
 import java.time.*;
@@ -33,7 +35,8 @@ public class ShiftReport {
     private Instant updatedAt;
 
     @OptimisticLock(excluded = true)
-    private String aiStatus = "PENDING";
+    @Enumerated(EnumType.STRING)
+    private AiAnalysisStatus aiStatus = AiAnalysisStatus.PENDING;
 
     @OptimisticLock(excluded = true)
     private String aiInputHash;
@@ -96,7 +99,7 @@ public class ShiftReport {
         }
         this.description = description;
         updatedAt = now;
-        aiStatus = "PENDING";
+        aiStatus = AiAnalysisStatus.PENDING;
         aiAttempts = 0;
         aiInputHash = null;
         aiLastError = null;
@@ -115,7 +118,7 @@ public class ShiftReport {
      * @return {@code true}, если отчёт готов к новому резервированию
      */
     public boolean eligible(Instant now, int maxAttempts, Duration retryInterval) {
-        if ("FAILED".equals(aiStatus) || "ANALYZED".equals(aiStatus)
+        if (aiStatus == AiAnalysisStatus.FAILED || aiStatus == AiAnalysisStatus.ANALYZED
             || aiLeaseUntil != null && aiLeaseUntil.isAfter(now)) {
             return false;
         }
@@ -124,8 +127,8 @@ public class ShiftReport {
             return false;
         }
         return switch (aiStatus) {
-            case "PENDING", "PROCESSING" -> true;
-            case "RETRY" -> aiNextAttemptAt != null && !aiNextAttemptAt.isAfter(now);
+            case PENDING, PROCESSING -> true;
+            case RETRY -> aiNextAttemptAt != null && !aiNextAttemptAt.isAfter(now);
             default -> false;
         };
     }
@@ -138,7 +141,7 @@ public class ShiftReport {
      * @param leaseDuration срок действия резервирования
      */
     public void claim(UUID claimToken, Instant now, Duration leaseDuration) {
-        aiStatus = "PROCESSING";
+        aiStatus = AiAnalysisStatus.PROCESSING;
         aiClaimToken = claimToken;
         aiLeaseUntil = now.plus(leaseDuration);
         aiAttempts++;
@@ -167,7 +170,7 @@ public class ShiftReport {
         aiAttempts = 0;
         aiLastError = null;
         aiNextAttemptAt = null;
-        release("ANALYZED");
+        release(AiAnalysisStatus.ANALYZED);
     }
 
     /**
@@ -181,7 +184,7 @@ public class ShiftReport {
         boolean exhausted = aiAttempts >= maxAttempts;
         aiLastError = "Не удалось выполнить анализ";
         aiNextAttemptAt = exhausted ? null : now.plus(retryInterval.multipliedBy(aiAttempts));
-        release(exhausted ? "FAILED" : "RETRY");
+        release(exhausted ? AiAnalysisStatus.FAILED : AiAnalysisStatus.RETRY);
     }
 
     /**
@@ -190,13 +193,13 @@ public class ShiftReport {
     public void stale() {
         aiAttempts = Math.max(0, aiAttempts - 1);
         aiNextAttemptAt = null;
-        release("PENDING");
+        release(AiAnalysisStatus.PENDING);
     }
 
     /**
      * Устанавливает итоговое состояние анализа и освобождает маркер и срок резервирования.
      */
-    private void release(String status) {
+    private void release(AiAnalysisStatus status) {
         aiStatus = status;
         aiClaimToken = null;
         aiLeaseUntil = null;

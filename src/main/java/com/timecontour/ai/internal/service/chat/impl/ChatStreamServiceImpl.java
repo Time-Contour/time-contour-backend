@@ -24,9 +24,7 @@ import reactor.core.scheduler.Schedulers;
 @RequiredArgsConstructor
 public class ChatStreamServiceImpl implements ChatStreamService {
     private final AssistantChatService assistantChatService;
-
     private final GenerationQuota generationQuota;
-
     private final AssistantProperties assistantProperties;
 
     /**

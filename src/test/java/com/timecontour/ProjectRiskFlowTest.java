@@ -1,5 +1,7 @@
 package com.timecontour;
 
+import com.timecontour.notifications.internal.entity.NotificationKind;
+
 import com.timecontour.ai.api.RiskAnalysis;
 import com.timecontour.ai.api.RiskContext;
 import com.timecontour.ai.internal.config.RiskModelProperties;
@@ -889,7 +891,7 @@ class ProjectRiskFlowTest {
         UUID userId = UUID.fromString(value(read("/api/v1/users/me", manager), "/id"));
         transactionTemplate.executeWithoutResult(status -> {
             for (int index = 0; index < 21; index++) {
-                notificationRepository.save(new UserNotification(userId, "Проверка страницы", "info"));
+                notificationRepository.save(new UserNotification(userId, "Проверка страницы", NotificationKind.INFO));
             }
         });
         read("/api/v1/notifications", manager).andExpect(status().isOk())

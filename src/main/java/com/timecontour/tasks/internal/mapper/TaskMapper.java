@@ -4,30 +4,21 @@ import com.timecontour.tasks.internal.dto.TaskCommentView;
 import com.timecontour.tasks.internal.dto.TaskView;
 import com.timecontour.tasks.internal.entity.Task;
 import com.timecontour.tasks.internal.entity.TaskComment;
-
 import java.util.Set;
+import org.mapstruct.Mapping;
+import com.timecontour.shared.MapStructConfig;
+import org.mapstruct.Mapper;
 
-public final class TaskMapper {
+@Mapper(config = MapStructConfig.class)
+public interface TaskMapper {
     /**
-     * Запрещает создание экземпляра статического маппера задач.
+     * Формирует DTO задачи вместе со списком разрешённых действий.
      */
-    private TaskMapper() {
-    }
-
-    /**
-     * Формирует DTO задачи вместе со списком разрешённых пользователю действий.
-     */
-    public static TaskView of(Task task, Set<String> actions) {
-        return new TaskView(task.getId(), task.getCode(), task.getTitle(), task.getDescription(), task.getDepartmentId(),
-            task.getAssigneeMemberId(), task.getStatus(), task.getPlannedStart(), task.getPlannedEnd(),
-            task.getVersion(), task.getLocation(), task.getAiStatus(), task.getAiAnalyzedAt(), actions);
-    }
+    @Mapping(target = "actions", source = "actions")
+    TaskView of(Task task, Set<String> actions);
 
     /**
-     * Преобразует сохранённый комментарий задачи в DTO для отображения в API.
+     * Преобразует сохранённый комментарий задачи в DTO.
      */
-    public static TaskCommentView of(TaskComment c) {
-        return new TaskCommentView(c.getId(), c.getAuthorUserId(), c.getText(), c.getCreatedAt(), c.getReportDate(),
-            c.getCompletedVolumeDelta(), c.getWorkerCount(), c.getDowntimeHours(), c.getDowntimeReason());
-    }
+    TaskCommentView of(TaskComment comment);
 }

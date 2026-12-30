@@ -18,15 +18,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class NotificationApplicationServiceImpl implements NotificationApplicationService {
     private final NotificationRepository notificationRepository;
-
+    private final NotificationMapper notificationMapper;
     private final Pagination pagination;
 
     /**
      * Инициализирует сервис уведомлений репозиторием и общими настройками пагинации.
      */
-    public NotificationApplicationServiceImpl(NotificationRepository notificationRepository, Pagination pagination) {
+    public NotificationApplicationServiceImpl(NotificationRepository notificationRepository, Pagination pagination,
+                                              NotificationMapper notificationMapper) {
         this.notificationRepository = notificationRepository;
         this.pagination = pagination;
+        this.notificationMapper = notificationMapper;
     }
 
     /**
@@ -34,7 +36,7 @@ public class NotificationApplicationServiceImpl implements NotificationApplicati
      */
     public NotificationFeed listForUser(UUID userId, Integer page) {
         Page<UserNotification> notifications = notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId, pagination.request(page));
-        return new NotificationFeed(notifications.stream().map(NotificationMapper::toView).toList(),
+        return new NotificationFeed(notifications.stream().map(notificationMapper::toView).toList(),
             notifications.getTotalElements(), notificationRepository.countByUserIdAndReadFalse(userId));
     }
 

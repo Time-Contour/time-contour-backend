@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class DemoUserProvisionerImpl implements DemoUserProvisioner {
     private final UserRepository userRepository;
-
     private final PasswordEncoder passwordEncoder;
 
     /**

@@ -1,5 +1,7 @@
 package com.timecontour.tasks.internal.service.impl;
 
+import com.timecontour.tasks.internal.entity.TaskStatus;
+
 import com.timecontour.projects.api.BeforeTransfer;
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.projects.api.Team;
@@ -33,19 +35,12 @@ import static com.timecontour.shared.Checks.*;
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
     private final ProjectAccess projectAccess;
-
     private final TaskQuery taskQuery;
-
     private final TaskPolicy taskPolicy;
-
     private final TaskRepository taskRepository;
-
     private final TaskCommentRepository taskCommentRepository;
-
     private final TaskRelationRepository taskRelationRepository;
-
     private final ApplicationEventPublisher eventPublisher;
-
     private final Clock clock;
 
     /**
@@ -208,21 +203,21 @@ public class TaskServiceImpl implements TaskService {
         Team team = projectAccess.write(projectId, userId);
         Task task = authorize(team, taskId, "status");
         checkVersion(task, input.version());
-        task.changeStatus(input.status(), clock.instant());
+        task.changeStatus(TaskStatus.parse(input.status()), clock.instant());
     }
 
     /**
      * Совместимость с прежним маршрутом передачи на проверку.
      */
     public void submit(UUID userId, UUID projectId, UUID taskId) {
-        authorize(projectAccess.write(projectId, userId), taskId, "status").changeStatus("ON_REVIEW", clock.instant());
+        authorize(projectAccess.write(projectId, userId), taskId, "status").changeStatus(TaskStatus.ON_REVIEW, clock.instant());
     }
 
     /**
      * Совместимость с прежним маршрутом приёмки.
      */
     public void accept(UUID userId, UUID projectId, UUID taskId) {
-        authorize(projectAccess.write(projectId, userId), taskId, "status").changeStatus("ACCEPTED", clock.instant());
+        authorize(projectAccess.write(projectId, userId), taskId, "status").changeStatus(TaskStatus.ACCEPTED, clock.instant());
     }
 
     /**
@@ -230,7 +225,7 @@ public class TaskServiceImpl implements TaskService {
      */
     public void revise(UUID userId, UUID projectId, UUID taskId, TaskReviewRequest input) {
         Task task = authorize(projectAccess.write(projectId, userId), taskId, "status");
-        task.changeStatus("IN_PROGRESS", clock.instant());
+        task.changeStatus(TaskStatus.IN_PROGRESS, clock.instant());
         taskCommentRepository.save(new TaskComment(UUID.randomUUID(), taskId, userId, input.comment(), clock.instant()));
         task.changed(clock.instant());
     }

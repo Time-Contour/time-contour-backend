@@ -31,15 +31,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ProjectAccessImpl implements ProjectAccess {
     private final ProjectRepository projectRepository;
-
+    private final ProjectMapper projectMapper;
     private final ProjectAiUsageRepository projectAiUsageRepository;
-
     private final ProjectProperties projectProperties;
-
     private final DepartmentRepository departmentRepository;
-
     private final ProjectMemberRepository projectMemberRepository;
-
     private final UserDirectory userDirectory;
 
     /**
@@ -109,13 +105,13 @@ public class ProjectAccessImpl implements ProjectAccess {
      */
     private Team load(UUID id, UUID user, boolean lock) {
         Project p = (lock ? projectRepository.lock(id) : projectRepository.findById(id)).orElseThrow(Checks::missing);
-        Map<UUID, TeamMember> rows = projectMemberRepository.findByProjectId(id).stream().map(ProjectMapper::member)
+        Map<UUID, TeamMember> rows = projectMemberRepository.findByProjectId(id).stream().map(projectMapper::member)
             .collect(Collectors.toMap(TeamMember::id, m -> m));
         TeamMember me = rows.values().stream().filter(m -> m.userId().equals(user)).findFirst().orElse(null);
         boolean admin = user != null && userDirectory.admin(user);
         Checks.allow(user == null || admin || me != null);
         List<TeamDepartment> units = departmentRepository.findByProjectIdOrderByCode(id).stream()
-            .map(d -> new TeamDepartment(d.getId(), d.getCode(), d.getName(), d.getKind())).toList();
+            .map(projectMapper::department).toList();
         return new Team(id, p.getName(), p.getTimezone(), units, rows, me, admin);
     }
 }

@@ -23,9 +23,7 @@ import static com.timecontour.identity.internal.service.exception.AccountExcepti
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
-
     private final UserMapper userMapper;
-
     private final ApplicationEventPublisher eventPublisher;
 
     /**

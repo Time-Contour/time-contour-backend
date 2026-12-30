@@ -57,21 +57,14 @@ public class OrganizationServiceImpl implements OrganizationService {
     private static final int MAX_SEARCH_CHARACTERS = 255;
 
     private final ProjectAccess projectAccess;
-
+    private final ProjectMapper projectMapper;
     private final UserDirectory userDirectory;
-
     private final ProjectRepository projectRepository;
-
     private final ProjectMemberRepository projectMemberRepository;
-
     private final DepartmentRepository departmentRepository;
-
     private final ProjectMembershipPolicy projectMembershipPolicy;
-
     private final ApplicationEventPublisher eventPublisher;
-
     private final Clock clock;
-
     private final Pagination pagination;
 
     /**
@@ -100,7 +93,7 @@ public class OrganizationServiceImpl implements OrganizationService {
         return PageResult.from(projects.map(p -> {
             ProjectMember m = mine.get(p.getId());
             UUID d = m == null ? null : m.getDepartmentId();
-            return ProjectMapper.project(p, m, units.get(d), admin);
+            return projectMapper.project(p, m, units.get(d), admin);
         }));
     }
 
@@ -114,7 +107,7 @@ public class OrganizationServiceImpl implements OrganizationService {
             .stream().findFirst().orElse(null);
         String departmentName = membership == null || membership.getDepartmentId() == null
             ? null : team.department(membership.getDepartmentId()).name();
-        return ProjectMapper.project(project, membership, departmentName, team.admin());
+        return projectMapper.project(project, membership, departmentName, team.admin());
     }
 
     /**
@@ -149,7 +142,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     public PageResult<TeamDepartment> units(UUID user, UUID id, Integer page) {
         projectAccess.read(id, user);
         return PageResult.from(departmentRepository.findByProjectId(id, pagination.request(page, Sort.by(Sort.Direction.DESC, "createdAt", "id")))
-            .map(department -> new TeamDepartment(department.getId(), department.getCode(), department.getName(), department.getKind())));
+            .map(projectMapper::department));
     }
 
     /**
@@ -284,7 +277,7 @@ public class OrganizationServiceImpl implements OrganizationService {
      * Публикует уведомления после изменения состава участников проекта.
      */
     private void changed(UUID actor, TeamMember old, ProjectMember projectMember) {
-        log.info("membership actor={} project={} before={} after={}", actor, projectMember.getProjectId(), old, ProjectMapper.member(projectMember));
+        log.info("membership actor={} project={} before={} after={}", actor, projectMember.getProjectId(), old, projectMapper.member(projectMember));
         eventPublisher.publishEvent(new ProjectMemberAssigned(UUID.randomUUID(), projectMember.getProjectId(), projectMember.getId(),
             projectMember.getUserId(), clock.instant()));
     }

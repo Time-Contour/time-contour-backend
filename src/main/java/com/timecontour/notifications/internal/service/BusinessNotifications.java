@@ -1,5 +1,7 @@
 package com.timecontour.notifications.internal.service;
 
+import com.timecontour.notifications.internal.entity.NotificationKind;
+
 import com.timecontour.projects.api.ProjectMemberAssigned;
 import com.timecontour.risks.api.RiskDetected;
 import com.timecontour.tasks.api.TaskAssigned;
@@ -17,7 +19,7 @@ class BusinessNotifications {
      */
     @TransactionalEventListener
     void membership(ProjectMemberAssigned e) {
-        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Изменилось ваше назначение в проекте", "success");
+        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Изменилось ваше назначение в проекте", NotificationKind.SUCCESS);
     }
 
     /**
@@ -25,7 +27,7 @@ class BusinessNotifications {
      */
     @TransactionalEventListener
     void task(TaskAssigned e) {
-        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Вам назначена задача", "success");
+        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Вам назначена задача", NotificationKind.SUCCESS);
     }
 
     /**
@@ -33,6 +35,6 @@ class BusinessNotifications {
      */
     @TransactionalEventListener
     void risk(RiskDetected e) {
-        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Обнаружен новый риск или выросла критичность", "error");
+        notificationDelivery.send(e.eventId(), e.projectId(), e.userId(), "Обнаружен новый риск или выросла критичность", NotificationKind.ERROR);
     }
 }
