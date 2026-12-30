@@ -7,21 +7,28 @@ import com.timecontour.ai.internal.config.RiskModelProperties;
 import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
 import com.timecontour.ai.internal.service.risk.RiskSchema;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+@Slf4j
 @Component
 @Profile("prod")
 public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider {
+
     private final DeepSeekChatClient deepSeekChatClient;
     private final ObjectMapper objectMapper;
     private final String key, model;
     private final RiskModelProperties riskModelProperties;
 
-    public DeepSeekRiskExplanationProvider(DeepSeekChatClient deepSeekChatClient, ObjectMapper objectMapper,
-                                           @Value("${app.ai.deepseek.api-key}") String key, @Value("${app.ai.deepseek.model}") String model, RiskModelProperties riskModelProperties) {
+    public DeepSeekRiskExplanationProvider(
+            DeepSeekChatClient deepSeekChatClient,
+            ObjectMapper objectMapper,
+            @Value("${app.ai.deepseek.api-key}") String key,
+            @Value("${app.ai.deepseek.model}") String model,
+            RiskModelProperties riskModelProperties) {
         this.deepSeekChatClient = deepSeekChatClient;
         this.objectMapper = objectMapper;
         this.key = key;
@@ -29,18 +36,15 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
         this.riskModelProperties = riskModelProperties;
     }
 
-    /**
-     * Возвращает идентификатор настроенного AI-провайдера.
-     */
+    @Override
     public String name() {
         return "DEEPSEEK";
     }
 
-    /**
-     * Формирует структурированный результат анализа рисков по контексту задачи.
-     */
+    @Override
     public RiskAnalysisResult explain(RiskContext context) {
         NetworkGuard.check();
+
         String instructions = """
             Проанализируй одним ответом задачи с ID из taskIdsToAnalyze и все отчёты из shiftReports.
             Каждый отчёт содержит taskIds — ссылки на соответствующие задачи из общего массива tasks.
@@ -52,15 +56,79 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
             Связи ненаправленные. Объясняй предположения о каскадном влиянии отдельно от фактов.
             Указывай только UUID из входных данных. Критичность — оценка, не вероятность.
             Назови фактические свидетельства, последствия и предложи действия, не назначая их.
-            Без признаков риска верни {"risks":[]}. Отвечай на русском, только JSON по схеме:
+
+            Если рисков нет, верни {"risks":[]}.
+
+            Пример структуры ответа:
+            {
+              "risks": [
+                {
+                  "category": "SCHEDULE_DELAY",
+                  "causeTaskIds": ["UUID"],
+                  "affectedTaskIds": ["UUID"],
+                  "severity": "HIGH",
+                  "title": "Риск задержки работ",
+                  "description": "Описание риска",
+                  "evidence": ["Фактическое свидетельство"],
+                  "potentialConsequences": "Возможные последствия",
+                  "recommendations": [
+                    {
+                      "title": "Проверить график работ",
+                      "responsibleRole": "PROJECT_MANAGER"
+                    }
+                  ]
+                }
+              ]
+            }
+
+            Отвечай на русском, только JSON по следующей схеме:
             """;
-        DeepSeekChatRequest request = new DeepSeekChatRequest(model, List.of(
-            new DeepSeekChatMessage("system", instructions + RiskSchema.DEFINITION),
-            new DeepSeekChatMessage("user", objectMapper.writeValueAsString(context))),
-            new DeepSeekResponseFormat("json_object"), riskModelProperties.temperature(), riskModelProperties.maxOutputTokens());
-        DeepSeekChatResponse response = deepSeekChatClient.createChatCompletion("Bearer " + key, request);
+
+        DeepSeekChatRequest request = new DeepSeekChatRequest(
+            model,
+            List.of(
+                new DeepSeekChatMessage(
+                    "system",
+                    instructions + RiskSchema.DEFINITION
+                ),
+                new DeepSeekChatMessage(
+                    "user",
+                    objectMapper.writeValueAsString(context)
+                )
+            ),
+            new DeepSeekResponseFormat("json_object"),
+            riskModelProperties.temperature(),
+            riskModelProperties.maxOutputTokens(),
+            new DeepSeekThinking("disabled")
+        );
+
+        log.info(
+            "Sending risk analysis to DeepSeek: model={}, tasks={}, reports={}, maxTokens={}",
+            model,
+            context.tasks().size(),
+            context.shiftReports().size(),
+            riskModelProperties.maxOutputTokens()
+        );
+
+        DeepSeekChatResponse response =
+            deepSeekChatClient.createChatCompletion("Bearer " + key, request);
+
+        if (response == null || response.choices() == null || response.choices().isEmpty()) {
+            throw new IllegalStateException("DeepSeek returned no choices");
+        }
+
         String content = response.choices().getFirst().message().content();
+
+        if (content == null || content.isBlank()) {
+            throw new IllegalStateException(
+                "DeepSeek returned empty content. Check finish_reason, usage and model configuration."
+            );
+        }
+
+        log.info("DeepSeek response received: contentLength={}", content.length());
+
         RiskSchema.validate(content);
+
         return objectMapper.readValue(content, RiskAnalysisResult.class);
     }
 }

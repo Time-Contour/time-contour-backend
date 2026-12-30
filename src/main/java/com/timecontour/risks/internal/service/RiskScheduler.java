@@ -53,8 +53,8 @@ public class RiskScheduler {
             riskTransactions.commit(job, result);
         } catch (RiskTransactions.BudgetExhausted exhausted) {
             log.debug("Risk analysis budget exhausted project={}", projectId);
-        } catch (RuntimeException error) {
-            log.warn("Risk analysis project={} error={}", projectId, error.getClass().getSimpleName());
+        } catch (RuntimeException exception) {
+            log.error("Risk analysis failed for project={}", projectId, exception);
             if (job != null) {
                 try {
                     riskTransactions.failed(job);
