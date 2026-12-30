@@ -5,12 +5,8 @@ import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.projects.api.Team;
 import com.timecontour.shared.Checks;
 import com.timecontour.tasks.api.TaskAssigned;
-import com.timecontour.tasks.internal.dto.TaskAssignmentRequest;
-import com.timecontour.tasks.internal.dto.TaskCommentRequest;
-import com.timecontour.tasks.internal.dto.TaskInput;
-import com.timecontour.tasks.internal.dto.TaskRelationRequest;
-import com.timecontour.tasks.internal.dto.TaskReviewRequest;
-import com.timecontour.tasks.internal.dto.TaskStatusRequest;
+import com.timecontour.tasks.api.BeforeTaskDelete;
+import com.timecontour.tasks.internal.dto.*;
 import com.timecontour.tasks.internal.entity.Task;
 import com.timecontour.tasks.internal.entity.TaskComment;
 import com.timecontour.tasks.internal.entity.TaskRelation;
@@ -19,12 +15,9 @@ import com.timecontour.tasks.internal.repository.TaskRelationRepository;
 import com.timecontour.tasks.internal.repository.TaskRepository;
 import com.timecontour.tasks.internal.service.TaskQuery;
 import com.timecontour.tasks.internal.service.TaskService;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.*;
+import java.time.Clock;
 import java.util.*;
-import java.util.Optional;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -46,210 +39,158 @@ public class TaskServiceImpl implements TaskService {
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
-    /**
-     * Запрещает изменения состава участников при наличии зависимых назначений на задачи.
-     */
+    /** Не позволяет удалить участника или отдел, на которые ещё назначены задачи. */
     @EventListener
     public void checkTransfer(BeforeTransfer event) {
         conflict(event.memberId() != null ? !taskRepository.existsByAssigneeMemberId(event.memberId())
             : !taskRepository.existsByDepartmentId(event.departmentId()), "Сначала переназначьте задачи.");
     }
 
-    /**
-     * Загружает задачу и проверяет право пользователя на запрошенное действие.
-     */
-    private Task authorize(Team t, UUID task, String action) {
-        Task row = taskQuery.readable(t, task);
-        allow(taskPolicy.actions(t, row).contains(action));
-        return row;
+    /** Проверяет доступ к задаче и конкретному действию. */
+    private Task authorize(Team team, UUID taskId, String action) {
+        Task task = taskQuery.readable(team, taskId);
+        allow(taskPolicy.actions(team, task).contains(action));
+        return task;
     }
 
-    /**
-     * Отклоняет обновления, основанные на устаревшей версии сущности.
-     */
-    private void checkVersion(Task row, Long version) {
-        conflict(version != null && version == row.getVersion(), "Задача изменилась. Обновите страницу.");
+    /** Отклоняет запись на основе устаревшей версии. */
+    private void checkVersion(Task task, Long version) {
+        conflict(version != null && version == task.getVersion(), "Задача изменилась. Обновите страницу.");
     }
 
-    /**
-     * Создаёт запрошенный ресурс после проверки данных и полномочий.
-     */
-    @Transactional
-    public UUID create(UUID user, UUID id, TaskInput input) {
-        Team t = projectAccess.write(id, user);
-        allow(t.leads(input.departmentId()));
-        Task row = new Task(id, clock.instant());
-        row.plan(input, t.department(input.departmentId()).construction(), clock.instant(), ZoneId.of(t.timezone()));
-        taskRepository.save(row);
-        assign(t, row, input.assigneeMemberId());
+    /** Создаёт задачу в отделе, которым управляет текущий пользователь. */
+    public UUID create(UUID userId, UUID projectId, TaskInput input) {
+        Team team = projectAccess.write(projectId, userId);
+        allow(team.leads(input.departmentId()));
+        team.department(input.departmentId());
+        Task task = new Task(projectId, clock.instant());
+        task.plan(input, clock.instant());
+        taskRepository.save(task);
+        assign(team, task, input.assigneeMemberId());
         if (input.relatedIds() != null) {
-            for (UUID link : input.relatedIds()) {
-                connect(t, row, link, true);
+            for (UUID relatedTaskId : input.relatedIds()) {
+                connect(team, task, relatedTaskId, true);
             }
         }
-        return row.getId();
+        return task.getId();
     }
 
-    /**
-     * Применяет проверенное обновление с контролем полномочий и версии.
-     */
-    public void update(UUID user, UUID id, UUID task, TaskInput input) {
-        Team t = projectAccess.write(id, user);
-        Task row = authorize(t, task, "edit");
-        checkVersion(row, input.version());
-        allow(t.leads(input.departmentId()));
-        boolean construction = t.department(input.departmentId()).construction();
-        require(t.department(row.getDepartmentId()).construction() == construction, "Типы отделов не совпадают.");
-        row.plan(input, construction, clock.instant(), ZoneId.of(t.timezone()));
-        assign(t, row, input.assigneeMemberId());
+    /** Сохраняет изменения задачи после проверки роли, отдела и версии. */
+    public void update(UUID userId, UUID projectId, UUID taskId, TaskInput input) {
+        Team team = projectAccess.write(projectId, userId);
+        Task task = authorize(team, taskId, "edit");
+        checkVersion(task, input.version());
+        allow(team.leads(input.departmentId()));
+        team.department(input.departmentId());
+        task.plan(input, clock.instant());
+        assign(team, task, input.assigneeMemberId());
     }
 
-    /**
-     * Удаляет ресурс после проверки полномочий и зависимых данных.
-     */
-    public void delete(UUID user, UUID id, UUID task) {
-        Team t = projectAccess.write(id, user);
-        Task row = authorize(t, task, "edit");
-        conflict(taskRelationRepository.touching(List.of(task)).isEmpty() && !taskCommentRepository.existsByTaskId(task),
+    /** Не удаляет задачи, на которые ссылаются отчёты, связи или комментарии. */
+    public void delete(UUID userId, UUID projectId, UUID taskId) {
+        Team team = projectAccess.write(projectId, userId);
+        Task task = authorize(team, taskId, "edit");
+        conflict(taskRelationRepository.touching(List.of(taskId)).isEmpty() && !taskCommentRepository.existsByTaskId(taskId),
             "Сохраните историю. У задачи есть связи или комментарии.");
-        taskRepository.delete(row);
+        eventPublisher.publishEvent(new BeforeTaskDelete(projectId, taskId));
+        taskRepository.delete(task);
     }
 
-    /**
-     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
-     */
-    public void assign(UUID user, UUID id, UUID task, TaskAssignmentRequest input) {
-        Team t = projectAccess.write(id, user);
-        Task row = authorize(t, task, "assign");
-        checkVersion(row, input.version());
-        allow(input.assigneeMemberId() != null || t.admin() || t.leads(row.getDepartmentId()));
-        assign(t, row, input.assigneeMemberId());
+    /** Назначает исполнителя из доступных текущему пользователю участников. */
+    public void assign(UUID userId, UUID projectId, UUID taskId, TaskAssignmentRequest input) {
+        Team team = projectAccess.write(projectId, userId);
+        Task task = authorize(team, taskId, "assign");
+        checkVersion(task, input.version());
+        allow(input.assigneeMemberId() != null || team.admin() || team.leads(task.getDepartmentId()));
+        assign(team, task, input.assigneeMemberId());
     }
 
-    /**
-     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
-     */
-    private void assign(Team t, Task row, UUID member) {
-        if (member != null && !Objects.equals(member, row.getAssigneeMemberId())) {
-            allow(taskPolicy.candidate(t, row, t.member(member)));
-        } else if (member != null) {
-            require(row.getDepartmentId().equals(t.member(member).departmentId()), "Исполнитель из другого отдела.");
+    /** Проверяет назначение и публикует событие только при изменении исполнителя. */
+    private void assign(Team team, Task task, UUID memberId) {
+        if (memberId != null && !Objects.equals(memberId, task.getAssigneeMemberId())) {
+            allow(taskPolicy.candidate(team, task, team.member(memberId)));
+        } else if (memberId != null) {
+            require(task.getDepartmentId().equals(team.member(memberId).departmentId()), "Исполнитель из другого отдела.");
         }
-        if (Objects.equals(member, row.getAssigneeMemberId())) {
+        if (Objects.equals(memberId, task.getAssigneeMemberId())) {
             return;
         }
-        row.assign(member, clock.instant());
-        if (member != null) {
-            eventPublisher.publishEvent(new TaskAssigned(UUID.randomUUID(), t.projectId(),
-                row.getId(), t.member(member).userId(), clock.instant()));
+        task.assign(memberId, clock.instant());
+        if (memberId != null) {
+            eventPublisher.publishEvent(new TaskAssigned(UUID.randomUUID(), team.projectId(),
+                task.getId(), team.member(memberId).userId(), clock.instant()));
         }
     }
 
-    /**
-     * Проверяет, описывают ли переданные значения один и тот же ресурс.
-     */
-    private static boolean same(BigDecimal left, BigDecimal right) {
-        return left == null ? right == null : right != null && left.compareTo(right) == 0;
-    }
-
-    /**
-     * Идемпотентно сохраняет комментарий задачи и допустимые данные о выполнении работ за смену.
-     */
-    public UUID comment(UUID user, UUID id, UUID task, TaskCommentRequest input) {
-        Team t = projectAccess.write(id, user);
-        Task row = authorize(t, task, "comment");
-        UUID key = UUID.nameUUIDFromBytes((user + ":" + task + ":" + input.requestId()).getBytes(StandardCharsets.UTF_8));
-        Optional<TaskComment> previous = taskCommentRepository.findById(key);
+    /** Идемпотентно создаёт текстовый комментарий и сбрасывает анализ задачи. */
+    public UUID comment(UUID userId, UUID projectId, UUID taskId, TaskCommentRequest input) {
+        Team team = projectAccess.write(projectId, userId);
+        Task task = authorize(team, taskId, "comment");
+        UUID commentId = UUID.nameUUIDFromBytes((userId + ":" + taskId + ":" + input.requestId()).getBytes(StandardCharsets.UTF_8));
+        Optional<TaskComment> previous = taskCommentRepository.findById(commentId);
         if (previous.isPresent()) {
-            TaskComment c = previous.get();
-            conflict(c.getTaskId().equals(task) && c.getAuthorUserId().equals(user) && c.getText().equals(input.text().strip())
-                && Objects.equals(c.getWorkerCount(), input.workerCount())
-                && Objects.equals(c.getDowntimeReason(), input.downtimeReason())
-                && (input.reportDate() == null || input.reportDate().equals(c.getReportDate()))
-                && same(c.getCompletedVolumeDelta(), input.completedVolumeDelta())
-                && same(c.getDowntimeHours(), input.downtimeHours()), "Этот запрос уже выполнен с другими данными.");
-            return key;
+            TaskComment comment = previous.get();
+            conflict(comment.getTaskId().equals(taskId) && comment.getAuthorUserId().equals(userId)
+                && comment.getText().equals(input.text().strip()), "Запрос уже выполнен с другими данными.");
+            return commentId;
         }
-        LocalDate date = input.reportDate();
-        if (input.completedVolumeDelta() != null) {
-            allow(taskPolicy.actions(t, row).contains("progress"));
-            LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(t.timezone())));
-            if (date == null) {
-                date = today;
-            }
-            require(!date.isAfter(today), "Дата смены в будущем.");
-            row.recordProgress(input.completedVolumeDelta(), date, clock.instant());
-        } else {
-            require(date == null && input.workerCount() == null && input.downtimeHours() == null && input.downtimeReason() == null,
-                "Для данных смены укажите объём.");
-            row.changed(clock.instant());
-        }
-        taskCommentRepository.save(new TaskComment(key, task, user, input, clock.instant(), date));
-        return key;
+        taskCommentRepository.save(new TaskComment(commentId, taskId, userId, input.text(), clock.instant()));
+        task.changed(clock.instant());
+        return commentId;
     }
 
-    /**
-     * Создаёт проверенную связь между двумя задачами.
-     */
-    public void link(UUID user, UUID id, UUID task, TaskRelationRequest input) {
-        Team t = projectAccess.write(id, user);
-        connect(t, authorize(t, task, "edit"), input.relatedTaskId(), true);
+    /** Создаёт связь двух доступных задач проекта. */
+    public void link(UUID userId, UUID projectId, UUID taskId, TaskRelationRequest input) {
+        Team team = projectAccess.write(projectId, userId);
+        connect(team, authorize(team, taskId, "edit"), input.relatedTaskId(), true);
     }
 
-    /**
-     * Удаляет указанную связь между задачами.
-     */
-    public void unlink(UUID user, UUID id, UUID task, UUID other) {
-        Team t = projectAccess.write(id, user);
-        connect(t, authorize(t, task, "edit"), other, false);
+    /** Удаляет указанную связь задач. */
+    public void unlink(UUID userId, UUID projectId, UUID taskId, UUID relatedTaskId) {
+        Team team = projectAccess.write(projectId, userId);
+        connect(team, authorize(team, taskId, "edit"), relatedTaskId, false);
     }
 
-    /**
-     * Проверяет и сохраняет связь между двумя различными задачами.
-     */
-    private void connect(Team t, Task row, UUID other, boolean add) {
-        require(!row.getId().equals(other), "Задача не может ссылаться на себя.");
-        Task target = taskQuery.readable(t, other);
-        TaskRelation edge = new TaskRelation(row.getId(), other);
-        Optional<TaskRelation> prev = taskRelationRepository.findByTaskIdAndRelatedTaskId(edge.getTaskId(), edge.getRelatedTaskId());
+    /** Сохраняет изменение графа и сбрасывает анализ обеих затронутых задач. */
+    private void connect(Team team, Task task, UUID relatedTaskId, boolean add) {
+        require(!task.getId().equals(relatedTaskId), "Задача не может ссылаться на себя.");
+        Task relatedTask = taskQuery.readable(team, relatedTaskId);
+        TaskRelation relation = new TaskRelation(task.getId(), relatedTaskId);
+        Optional<TaskRelation> previous = taskRelationRepository.findByTaskIdAndRelatedTaskId(
+            relation.getTaskId(), relation.getRelatedTaskId());
         if (add) {
-            conflict(prev.isEmpty(), "Связь уже существует.");
-            taskRelationRepository.save(edge);
+            conflict(previous.isEmpty(), "Связь уже существует.");
+            taskRelationRepository.save(relation);
         } else {
-            taskRelationRepository.delete(prev.orElseThrow(Checks::missing));
+            taskRelationRepository.delete(previous.orElseThrow(Checks::missing));
         }
-        row.changed(clock.instant());
-        target.changed(clock.instant());
+        task.changed(clock.instant());
+        relatedTask.changed(clock.instant());
     }
 
-    /**
-     * Проверяет и применяет запрошенный переход статуса.
-     */
-    public void status(UUID user, UUID id, UUID task, TaskStatusRequest input) {
-        Team t = projectAccess.write(id, user);
-        Task row = authorize(t, task, "status");
-        checkVersion(row, input.version());
-        row.ordinaryStatus(input.status(), input.blockedReason(), input.expectedCompletionDate(), clock.instant(), ZoneId.of(t.timezone()));
+    /** Меняет статус только руководитель проекта или руководитель соответствующего отдела. */
+    public void status(UUID userId, UUID projectId, UUID taskId, TaskStatusRequest input) {
+        Team team = projectAccess.write(projectId, userId);
+        Task task = authorize(team, taskId, "status");
+        checkVersion(task, input.version());
+        task.changeStatus(input.status(), clock.instant());
     }
 
-    /**
-     * Отправляет завершённую работу на проверку.
-     */
-    public void submit(UUID user, UUID id, UUID task) {
-        authorize(projectAccess.write(id, user), task, "submit").review("submit", null, clock.instant());
+    /** Совместимость с прежним маршрутом передачи на проверку. */
+    public void submit(UUID userId, UUID projectId, UUID taskId) {
+        authorize(projectAccess.write(projectId, userId), taskId, "status").changeStatus("ON_REVIEW", clock.instant());
     }
 
-    /**
-     * Принимает завершённую строительную работу после проверки полномочий приёмки.
-     */
-    public void accept(UUID user, UUID id, UUID task) {
-        authorize(projectAccess.write(id, user), task, "review").review("accept", null, clock.instant());
+    /** Совместимость с прежним маршрутом приёмки. */
+    public void accept(UUID userId, UUID projectId, UUID taskId) {
+        authorize(projectAccess.write(projectId, userId), taskId, "status").changeStatus("ACCEPTED", clock.instant());
     }
 
-    /**
-     * Возвращает работу на доработку с комментарием проверяющего.
-     */
-    public void revise(UUID user, UUID id, UUID task, TaskReviewRequest input) {
-        authorize(projectAccess.write(id, user), task, "review").review("return", input.comment(), clock.instant());
+    /** Возвращает задачу в работу; замечание хранится как комментарий. */
+    public void revise(UUID userId, UUID projectId, UUID taskId, TaskReviewRequest input) {
+        Task task = authorize(projectAccess.write(projectId, userId), taskId, "status");
+        task.changeStatus("IN_PROGRESS", clock.instant());
+        taskCommentRepository.save(new TaskComment(UUID.randomUUID(), taskId, userId, input.comment(), clock.instant()));
+        task.changed(clock.instant());
     }
 }

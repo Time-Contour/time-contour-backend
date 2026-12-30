@@ -6,6 +6,9 @@ import com.timecontour.projects.api.Team;
 import com.timecontour.projects.api.dto.TeamDepartment;
 import com.timecontour.projects.api.dto.TeamMember;
 import com.timecontour.projects.internal.entity.Project;
+import com.timecontour.projects.internal.entity.ProjectAiUsage;
+import com.timecontour.projects.internal.repository.ProjectAiUsageRepository;
+import com.timecontour.projects.internal.config.ProjectProperties;
 import com.timecontour.projects.internal.mapper.ProjectMapper;
 import com.timecontour.projects.internal.repository.DepartmentRepository;
 import com.timecontour.projects.internal.repository.ProjectMemberRepository;
@@ -26,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ProjectAccessImpl implements ProjectAccess {
     private final ProjectRepository projectRepository;
+    private final ProjectAiUsageRepository projectAiUsageRepository;
+    private final ProjectProperties projectProperties;
     private final DepartmentRepository departmentRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final UserDirectory userDirectory;
@@ -71,8 +76,10 @@ public class ProjectAccessImpl implements ProjectAccess {
      */
     @Transactional
     public boolean reserve(UUID project, Instant now) {
-        Project row = projectRepository.lock(project).orElseThrow(Checks::missing);
-        return row.reserve(now.atZone(ZoneId.of(row.getTimezone())).toLocalDate());
+        Project projectEntity = projectRepository.lock(project).orElseThrow(Checks::missing);
+        ProjectAiUsage usage = projectAiUsageRepository.findById(project)
+            .orElseGet(() -> projectAiUsageRepository.save(new ProjectAiUsage(project, projectProperties.defaultAiDailyLimit())));
+        return usage.reserve(now.atZone(ZoneId.of(projectEntity.getTimezone())).toLocalDate());
     }
 
     /**

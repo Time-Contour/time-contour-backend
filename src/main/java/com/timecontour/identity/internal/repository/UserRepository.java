@@ -39,7 +39,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("""
         select new com.timecontour.identity.api.Person(u.id, concat(u.firstName, ' ', u.lastName), u.email)
         from User u where locate(:q, lower(concat(u.firstName,' ',u.lastName,' ',u.firstName)))>0
-            or locate(:q, u.email)>0 order by u.lastName, u.firstName, u.id
+            or locate(:q, u.email)>0 order by u.createdAt desc, u.id desc
         """)
     Page<Person> search(String q, Pageable page);
 

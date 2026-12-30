@@ -1,6 +1,5 @@
 package com.timecontour.tasks.internal.entity;
 
-import com.timecontour.tasks.internal.dto.TaskCommentRequest;
 import jakarta.persistence.*;
 import java.math.*;
 import java.time.*;
@@ -25,16 +24,11 @@ public class TaskComment {
     private BigDecimal downtimeHours;
     private String downtimeReason;
 
-    public TaskComment(UUID id, UUID task, UUID user, TaskCommentRequest input, Instant now, LocalDate date) {
+    public TaskComment(UUID id, UUID taskId, UUID authorUserId, String text, Instant now) {
         this.id = id;
-        taskId = task;
-        authorUserId = user;
-        text = input.text().strip();
-        createdAt = now;
-        reportDate = date;
-        completedVolumeDelta = input.completedVolumeDelta();
-        workerCount = input.workerCount();
-        downtimeHours = input.downtimeHours();
-        downtimeReason = input.downtimeReason();
+        this.taskId = taskId;
+        this.authorUserId = authorUserId;
+        this.text = text.strip();
+        this.createdAt = now;
     }
 }

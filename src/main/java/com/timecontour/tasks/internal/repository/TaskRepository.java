@@ -16,7 +16,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
     /**
      * Проверяет наличие записи по идентификатору назначенного участника.
      */
-    boolean existsByAssigneeMemberId(UUID member);
+    boolean existsByAssigneeMemberId(UUID memberId);
 
     /**
      * Проверяет наличие записи по идентификатору отдела.
@@ -27,10 +27,13 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
      * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     @Query("""
-        select t.id from Task t where t.projectId=:project and
-        ((t.aiStatus='PENDING') or (t.aiStatus='PROCESSING' and t.aiLeaseUntil<=:now)
-        or (t.aiNextAttemptAt<=:now and t.status not in ('ACCEPTED','COMPLETED')))
-        order by t.updatedAt,t.id
+        select t.id from Task t where t.projectId = :project and
+        (t.aiStatus = 'PENDING'
+        or (t.aiStatus = 'PROCESSING' and t.aiLeaseUntil <= :now)
+        or (t.aiStatus = 'RETRY' and t.aiNextAttemptAt <= :now)
+        or (t.aiStatus = 'ANALYZED' and t.aiNextAttemptAt <= :now
+            and t.status not in ('ACCEPTED', 'COMPLETED')))
+        order by t.updatedAt, t.id
         """)
     List<UUID> candidates(UUID project, Instant now, Pageable page);
 
@@ -63,7 +66,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
 
     @Query("""
         select t.aiStatus as state, count(t) as amount, max(t.aiAnalyzedAt) as analyzed,
-               sum(case when t.plannedEnd < :today and t.status not in ('ACCEPTED','COMPLETED','ON_REVIEW')
+               sum(case when t.plannedEnd < :today and t.status not in ('ACCEPTED','COMPLETED')
                         then 1 else 0 end) as overdue,
                sum(case when t.status = 'BLOCKED' then 1 else 0 end) as blocked
         from Task t where t.projectId = :project group by t.aiStatus

@@ -13,11 +13,10 @@ public final class TaskMapper {
     /**
      * Преобразует доменные данные в соответствующий DTO ответа.
      */
-    public static TaskView of(Task t, Set<String> actions) {
-        return new TaskView(t.getId(), t.getCode(), t.getTitle(), t.getDescription(), t.getDepartmentId(),
-            t.getAssigneeMemberId(), t.getStatus(), t.getPlannedStart(), t.getPlannedEnd(), t.getExpectedCompletionDate(),
-            t.getProgress(), t.getBlockedReason(), t.getVersion(), t.getPlannedVolume(), t.getCompletedVolume(),
-            t.getUnit(), t.getLocation(), t.getReviewComment(), t.getAiStatus(), t.getAiAnalyzedAt(), actions);
+    public static TaskView of(Task task, Set<String> actions) {
+        return new TaskView(task.getId(), task.getCode(), task.getTitle(), task.getDescription(), task.getDepartmentId(),
+            task.getAssigneeMemberId(), task.getStatus(), task.getPlannedStart(), task.getPlannedEnd(),
+            task.getVersion(), task.getLocation(), task.getAiStatus(), task.getAiAnalyzedAt(), actions);
     }
 
     /**

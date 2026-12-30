@@ -4,8 +4,9 @@ import com.timecontour.ai.api.RiskAnalysis;
 import com.timecontour.ai.api.dto.RiskAnalysisResult;
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.risks.internal.dto.RiskJob;
+import com.timecontour.risks.internal.dto.ShiftReportRiskJob;
+import com.timecontour.reports.api.ShiftReportAnalysis;
 import com.timecontour.tasks.api.TaskFacade;
-import com.timecontour.tasks.api.dto.TaskSnapshot;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service;
 public class RiskScheduler {
     private final ProjectAccess projectAccess;
     private final TaskFacade taskFacade;
+    private final ShiftReportAnalysis shiftReportAnalysis;
     private final RiskTransactions riskTransactions;
     private final RiskAnalysis riskAnalysis;
 
@@ -38,6 +40,7 @@ public class RiskScheduler {
         initialDelayString = "${app.risk.schedule.initial-delay}")
     public void run() {
         for (UUID projectId : projectAccess.projectIds()) {
+            analyzeReports(projectId);
             analyzeProject(projectId);
         }
     }
@@ -59,9 +62,7 @@ public class RiskScheduler {
                     continue;
                 }
 
-                for (TaskSnapshot snapshot : job.claim().group()) {
-                    handledTaskIds.add(snapshot.id());
-                }
+                handledTaskIds.addAll(job.claim().reservedTaskIds());
                 RiskAnalysisResult result = riskAnalysis.analyze(job.input());
                 riskTransactions.commit(job, result);
             } catch (RiskTransactions.BudgetExhausted exhausted) {
@@ -71,6 +72,27 @@ public class RiskScheduler {
                     error.getClass().getSimpleName());
                 if (job != null) {
                     taskFacade.failed(job.claim());
+                }
+            }
+        }
+    }
+
+    /** Обрабатывает отчёты независимо от состояния и резервирования задач. */
+    private void analyzeReports(UUID projectId) {
+        for (UUID reportId : shiftReportAnalysis.candidates(projectId)) {
+            ShiftReportRiskJob job = null;
+            try {
+                job = riskTransactions.prepareReport(projectId, reportId);
+                if (job != null) {
+                    riskTransactions.commitReport(job, riskAnalysis.analyze(job.input()));
+                }
+            } catch (RiskTransactions.BudgetExhausted exhausted) {
+                break;
+            } catch (RuntimeException error) {
+                log.warn("Shift report analysis project={} report={} error={}", projectId, reportId,
+                    error.getClass().getSimpleName());
+                if (job != null) {
+                    shiftReportAnalysis.failed(job.claim());
                 }
             }
         }

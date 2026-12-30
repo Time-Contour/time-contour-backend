@@ -31,5 +31,5 @@ public interface TaskQuery {
     /**
      * Загружает задачу указанного проекта и проверяет право на чтение.
      */
-    Task readable(Team t, UUID task);
+    Task readable(Team team, UUID taskId);
 }

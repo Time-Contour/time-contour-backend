@@ -48,28 +48,9 @@ public class Project {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    private LocalDate aiUsageDay;
-    private int aiUsed;
-    private int aiDailyLimit;
-
-    /**
-     * Атомарно резервирует генерацию или отклоняет запрос при исчерпании суточного лимита.
-     */
-    public boolean reserve(LocalDate day) {
-        if (!day.equals(aiUsageDay)) {
-            aiUsageDay = day;
-            aiUsed = 0;
-        }
-        if (aiUsed >= aiDailyLimit) {
-            return false;
-        }
-        aiUsed++;
-        return true;
-    }
-
     @Builder
     private Project(String code, String name, String location, String description,
-                    LocalDate planStartDate, LocalDate planEndDate, String timezone, int aiDailyLimit) {
+                    LocalDate planStartDate, LocalDate planEndDate, String timezone) {
         this.code = code;
         this.name = name;
         this.location = location;
@@ -77,6 +58,5 @@ public class Project {
         this.planStartDate = planStartDate;
         this.planEndDate = planEndDate;
         this.timezone = timezone;
-        this.aiDailyLimit = aiDailyLimit;
     }
 }

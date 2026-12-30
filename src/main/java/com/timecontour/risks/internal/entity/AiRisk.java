@@ -41,19 +41,19 @@ public class AiRisk {
     private boolean current;
     private Instant createdAt, updatedAt, lastDetectedAt;
 
-    public AiRisk(UUID project, UUID token, String key, RiskFinding f, AiRisk old, Instant now) {
-        projectId = project;
-        taskId = f.affectedTaskIds().getFirst();
-        analysisRunId = token;
-        category = f.category();
-        severity = Severity.valueOf(f.severity());
-        title = f.title();
-        description = f.description();
-        potentialConsequences = f.potentialConsequences();
-        evidence = f.evidence();
-        recommendations = f.recommendations();
-        relatedTasks = new Related(f.causeTaskIds(), f.affectedTaskIds());
-        fingerprint = key;
+    public AiRisk(UUID projectId, UUID claimToken, String fingerprint, RiskFinding finding, AiRisk old, Instant now) {
+        this.projectId = projectId;
+        taskId = finding.affectedTaskIds().getFirst();
+        analysisRunId = claimToken;
+        category = finding.category();
+        severity = Severity.valueOf(finding.severity());
+        title = finding.title();
+        description = finding.description();
+        potentialConsequences = finding.potentialConsequences();
+        evidence = finding.evidence();
+        recommendations = finding.recommendations();
+        relatedTasks = new Related(finding.causeTaskIds(), finding.affectedTaskIds());
+        this.fingerprint = fingerprint;
         current = true;
         status = old == null || old.status == Status.RESOLVED && severity.compareTo(old.severity) > 0 ? Status.OPEN : old.status;
         createdAt = updatedAt = lastDetectedAt = now;

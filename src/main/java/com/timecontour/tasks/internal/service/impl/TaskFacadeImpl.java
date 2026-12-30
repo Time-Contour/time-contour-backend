@@ -16,7 +16,6 @@ import com.timecontour.tasks.internal.repository.TaskCommentRepository;
 import com.timecontour.tasks.internal.repository.TaskRelationRepository;
 import com.timecontour.tasks.internal.repository.TaskRepository.StateTotals;
 import com.timecontour.tasks.internal.repository.TaskRepository;
-import java.math.BigDecimal;
 import java.time.*;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -46,19 +45,19 @@ public class TaskFacadeImpl implements TaskFacade {
      * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     @Transactional(readOnly = true)
-    public List<UUID> candidates(UUID project) {
-        return taskRepository.candidates(project, clock.instant(), PageRequest.of(0, taskAnalysisProperties.batchSize()));
+    public List<UUID> candidates(UUID projectId) {
+        return taskRepository.candidates(projectId, clock.instant(), PageRequest.of(0, taskAnalysisProperties.batchSize()));
     }
 
-    private record Group(List<Task> rows, Map<UUID, SortedSet<UUID>> neighbors) {
+    private record Group(List<Task> tasks, Map<UUID, SortedSet<UUID>> neighbors) {
     }
 
     /**
      * Обходит ограниченное множество связанных задач для анализа.
      */
-    private Group group(UUID project, UUID anchor) {
-        Set<UUID> visited = new LinkedHashSet<>(List.of(anchor));
-        Set<UUID> frontier = Set.of(anchor);
+    private Group group(UUID projectId, UUID anchorTaskId) {
+        Set<UUID> visited = new LinkedHashSet<>(List.of(anchorTaskId));
+        Set<UUID> frontier = Set.of(anchorTaskId);
         Map<UUID, SortedSet<UUID>> neighbors = new HashMap<>();
         for (int depth = 0; depth <= taskAnalysisProperties.maxGroupDepth() && !frontier.isEmpty(); depth++) {
             TreeSet<UUID> next = new TreeSet<UUID>();
@@ -79,117 +78,126 @@ public class TaskFacadeImpl implements TaskFacade {
                 visited.addAll(frontier);
             }
         }
-        List<Task> rows = taskRepository.findAllById(visited).stream().sorted(Comparator.comparing(Task::getId)).toList();
-        if (rows.size() != visited.size() || rows.stream().anyMatch(t -> !project.equals(t.getProjectId()))) {
+        List<Task> tasks = taskRepository.findAllById(visited).stream().sorted(Comparator.comparing(Task::getId)).toList();
+        if (tasks.size() != visited.size() || tasks.stream().anyMatch(task -> !projectId.equals(task.getProjectId()))) {
             throw new IllegalStateException("Некорректная связь задач");
         }
         neighbors.values().forEach(s -> s.retainAll(visited));
-        return new Group(rows, neighbors);
+        return new Group(tasks, neighbors);
     }
 
     /**
      * Формирует стабильный снимок данных, используя два пакетных запроса для всей группы задач.
      */
     private List<TaskSnapshot> snapshot(Group group) {
-        List<UUID> taskIds = group.rows().stream().map(Task::getId).toList();
-        UUID projectId = group.rows().getFirst().getProjectId();
-        ZoneId projectZone = ZoneId.of(projectAccess.timezone(projectId));
-        LocalDate today = LocalDate.now(clock.withZone(projectZone));
+        return snapshot(group, taskAnalysisProperties.recentComments());
+    }
 
-        Map<UUID, Map<LocalDate, BigDecimal>> dailyOutput = loadDailyOutput(taskIds, today);
-        Map<UUID, List<TaskComment>> recentComments = taskCommentRepository.recent(taskIds, taskAnalysisProperties.recentComments())
+    private List<TaskSnapshot> snapshot(Group group, int commentLimit) {
+        List<UUID> taskIds = group.tasks().stream().map(Task::getId).toList();
+        Map<UUID, List<TaskComment>> recentComments = taskCommentRepository.recent(taskIds, commentLimit)
             .stream()
             .collect(Collectors.groupingBy(TaskComment::getTaskId));
 
         List<TaskSnapshot> snapshots = new ArrayList<>();
-        for (Task task : group.rows()) {
+        for (Task task : group.tasks()) {
             UUID taskId = task.getId();
-            Map<LocalDate, BigDecimal> output = dailyOutput.getOrDefault(taskId, Map.of());
             List<TaskComment> comments = recentComments.getOrDefault(taskId, List.of());
             SortedSet<UUID> neighbors = group.neighbors().getOrDefault(taskId, Collections.emptySortedSet());
-            snapshots.add(TaskSnapshotMapper.toSnapshot(task, output, comments, neighbors));
+            snapshots.add(TaskSnapshotMapper.toSnapshot(task, comments, neighbors));
         }
         return List.copyOf(snapshots);
     }
 
     /**
-     * Группирует объёмы выполненных работ по задачам и датам смен за настроенный период.
+     * Резервирует анализ связанной группы задач на ограниченное время.
      */
-    private Map<UUID, Map<LocalDate, BigDecimal>> loadDailyOutput(List<UUID> taskIds, LocalDate today) {
-        List<TaskCommentRepository.DailyTotal> dailyTotals =
-            taskCommentRepository.output(taskIds, today.minusDays(taskAnalysisProperties.historyDays()), today);
-        return dailyTotals.stream().collect(Collectors.groupingBy(
-            TaskCommentRepository.DailyTotal::getTask,
-            Collectors.toMap(TaskCommentRepository.DailyTotal::getDayOfReport,
-                TaskCommentRepository.DailyTotal::getTotal)));
+    public TaskClaim claim(UUID projectId, UUID anchorTaskId) {
+        projectAccess.lock(projectId);
+        Task anchorTask = taskRepository.findByProjectIdAndId(projectId, anchorTaskId).orElse(null);
+        Instant now = clock.instant();
+        if (anchorTask == null || !eligible(anchorTask, now)) {
+            return null;
+        }
+        Group taskGroup = group(projectId, anchorTaskId);
+        List<Task> reservedTasks = taskGroup.tasks().stream()
+            .filter(task -> eligible(task, now)).toList();
+        if (reservedTasks.isEmpty()) {
+            return null;
+        }
+        UUID claimToken = UUID.randomUUID();
+        TaskClaim claim = new TaskClaim(projectId, anchorTaskId, claimToken, snapshot(taskGroup),
+            reservedTasks.stream().map(Task::getId).toList());
+        for (Task task : reservedTasks) {
+            task.claim(claimToken, now, taskAnalysisProperties.leaseDuration());
+        }
+        return claim;
     }
 
     /**
-     * Резервирует анализ связанной группы задач на ограниченное время.
+     * Проверяет готовность задачи к анализу. Исчерпанная или просроченная
+     * последняя попытка завершается без повторного обращения к AI.
      */
-    public TaskClaim claim(UUID project, UUID anchor) {
-        projectAccess.lock(project);
-        Task task = taskRepository.findByProjectIdAndId(project, anchor).orElse(null);
-        Instant now = clock.instant();
-        if (task == null || task.busy(now) || task.getAiNextAttemptAt() != null && task.getAiNextAttemptAt().isAfter(now)) {
-            return null;
+    private boolean eligible(Task task, Instant now) {
+        if ("FAILED".equals(task.getAiStatus()) || task.busy(now)) {
+            return false;
         }
-        Group taskGroup = group(project, anchor);
-        if (taskGroup.rows().stream().anyMatch(t -> t.busy(now))) {
-            return null;
+        if (task.getAiAttempts() >= taskAnalysisProperties.maxAttempts()) {
+            task.fail(now, taskAnalysisProperties.maxAttempts(), taskAnalysisProperties.retryInterval());
+            return false;
         }
-        UUID token = UUID.randomUUID();
-        TaskClaim claim = new TaskClaim(project, anchor, token, snapshot(taskGroup));
-        for (Task row : taskGroup.rows()) {
-            row.claim(token, now, taskAnalysisProperties.leaseDuration());
-        }
-        return claim;
+        return switch (task.getAiStatus()) {
+            case "PENDING", "PROCESSING" -> true;
+            case "RETRY" -> task.getAiNextAttemptAt() != null && !task.getAiNextAttemptAt().isAfter(now);
+            case "ANALYZED" -> !Set.of("ACCEPTED", "COMPLETED").contains(task.getStatus())
+                && task.getAiNextAttemptAt() != null && !task.getAiNextAttemptAt().isAfter(now);
+            default -> false;
+        };
     }
 
     /**
      * Загружает только задачи с указанным действующим резервированием анализа.
      */
     private List<Task> owned(TaskClaim claim) {
-        return taskRepository.findAllById(claim.group().stream().map(TaskSnapshot::id).toList()).stream()
-            .filter(t -> claim.token().equals(t.getAiClaimToken())).toList();
-    }
-
-    /**
-     * Проверяет, изменились ли входные данные или истёк срок действия предыдущего анализа.
-     */
-    public boolean needsAnalysis(TaskClaim claim, String hash) {
-        List<Task> rows = owned(claim);
-        if (rows.stream().anyMatch(row -> !hash.equals(row.getAiInputHash())
-            || row.getAiAnalyzedAt() == null || !row.getAiAnalyzedAt().plus(taskAnalysisProperties.refreshInterval()).isAfter(clock.instant()))) {
-            return true;
-        }
-        rows.forEach(row -> row.unchanged(taskAnalysisProperties.refreshInterval()));
-        return false;
+        return taskRepository.findAllById(claim.reservedTaskIds()).stream()
+            .filter(task -> claim.claimToken().equals(task.getAiClaimToken())).toList();
     }
 
     /**
      * Завершает зарезервированный анализ, если резервирование и снимок задач остаются действительными.
      */
     public boolean complete(TaskClaim claim, String hash) {
-        projectAccess.lock(claim.project());
-        List<Task> rows = owned(claim);
+        projectAccess.lock(claim.projectId());
+        List<Task> reservedTasks = owned(claim);
         Instant now = clock.instant();
-        if (rows.size() != claim.group().size() || rows.stream().anyMatch(t -> !t.busy(now))
-            || !claim.group().equals(snapshot(group(claim.project(), claim.anchor())))) {
-            rows.forEach(t -> t.release("PENDING"));
+        if (reservedTasks.stream().anyMatch(task -> !task.busy(now))) {
+            for (Task task : reservedTasks) {
+                task.fail(now, taskAnalysisProperties.maxAttempts(), taskAnalysisProperties.retryInterval());
+            }
             return false;
         }
-        rows.forEach(t -> t.finish(now, hash, taskAnalysisProperties.refreshInterval()));
+        if (reservedTasks.size() != claim.reservedTaskIds().size()
+            || !claim.snapshots().equals(snapshot(group(claim.projectId(), claim.anchorTaskId())))) {
+            reservedTasks.forEach(Task::discardClaim);
+            return false;
+        }
+        reservedTasks.forEach(task -> task.finish(now, taskAnalysisProperties.refreshInterval()));
         return true;
     }
 
     /**
      * Освобождает резервирование после ошибки анализа и сохраняет состояние повторной попытки.
      */
+    public void discard(TaskClaim claim) {
+        projectAccess.lock(claim.projectId());
+        owned(claim).forEach(task -> task.discardClaim());
+    }
+
+    /** Регистрирует ошибку только для ещё принадлежащих запуску задач. */
     public void failed(TaskClaim claim) {
-        projectAccess.lock(claim.project());
-        for (Task row : owned(claim)) {
-            row.fail(clock.instant(), taskAnalysisProperties.maxAttempts(), taskAnalysisProperties.retryInterval(), taskAnalysisProperties.refreshInterval());
+        projectAccess.lock(claim.projectId());
+        for (Task task : owned(claim)) {
+            task.fail(clock.instant(), taskAnalysisProperties.maxAttempts(), taskAnalysisProperties.retryInterval());
         }
     }
 
@@ -202,12 +210,12 @@ public class TaskFacadeImpl implements TaskFacade {
         Map<String, Long> states = new HashMap<>();
         long overdue = 0, blocked = 0;
         Instant latest = null;
-        for (StateTotals row : taskRepository.totals(team.projectId(), today)) {
-            states.put(row.getState(), row.getAmount());
-            overdue += row.getOverdue();
-            blocked += row.getBlocked();
-            if (row.getAnalyzed() != null && (latest == null || row.getAnalyzed().isAfter(latest))) {
-                latest = row.getAnalyzed();
+        for (StateTotals stateTotal : taskRepository.totals(team.projectId(), today)) {
+            states.put(stateTotal.getState(), stateTotal.getAmount());
+            overdue += stateTotal.getOverdue();
+            blocked += stateTotal.getBlocked();
+            if (stateTotal.getAnalyzed() != null && (latest == null || stateTotal.getAnalyzed().isAfter(latest))) {
+                latest = stateTotal.getAnalyzed();
             }
         }
         return new TaskAnalysisSummary(latest, states, overdue, blocked);
@@ -217,8 +225,8 @@ public class TaskFacadeImpl implements TaskFacade {
      * Проверяет наличие ресурса в заданной области.
      */
     @Transactional(readOnly = true)
-    public boolean exists(UUID project, UUID task) {
-        return taskRepository.existsByProjectIdAndId(project, task);
+    public boolean exists(UUID projectId, UUID taskId) {
+        return taskRepository.existsByProjectIdAndId(projectId, taskId);
     }
 
     /**
@@ -231,5 +239,27 @@ public class TaskFacadeImpl implements TaskFacade {
         }
         return taskRepository.findAllById(ids).stream().filter(task -> team.projectId().equals(task.getProjectId()))
             .map(task -> new TaskLink(task.getId(), task.getCode(), task.getTitle(), taskPolicy.reads(team, task))).toList();
+    }
+
+    /** Загружает все задачи отчёта и последние комментарии одним пакетным запросом. */
+    @Transactional(readOnly = true)
+    public List<TaskSnapshot> snapshots(UUID projectId, Collection<UUID> taskIds, int commentLimit) {
+        if (taskIds.isEmpty()) {
+            return List.of();
+        }
+        List<Task> tasks = taskRepository.findAllById(taskIds).stream()
+            .sorted(Comparator.comparing(Task::getId)).toList();
+        if (tasks.size() != taskIds.size() || tasks.stream().anyMatch(task -> !projectId.equals(task.getProjectId()))) {
+            throw new IllegalStateException("Отчёт содержит задачи другого проекта.");
+        }
+        Map<UUID, SortedSet<UUID>> neighbors = new HashMap<>();
+        Set<UUID> selectedIds = new HashSet<>(taskIds);
+        for (TaskRelation relation : taskRelationRepository.touching(taskIds)) {
+            if (selectedIds.contains(relation.getTaskId()) && selectedIds.contains(relation.getRelatedTaskId())) {
+                neighbors.computeIfAbsent(relation.getTaskId(), key -> new TreeSet<>()).add(relation.getRelatedTaskId());
+                neighbors.computeIfAbsent(relation.getRelatedTaskId(), key -> new TreeSet<>()).add(relation.getTaskId());
+            }
+        }
+        return snapshot(new Group(tasks, neighbors), commentLimit);
     }
 }

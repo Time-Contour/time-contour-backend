@@ -8,6 +8,9 @@ import com.timecontour.projects.api.Role;
 import com.timecontour.projects.api.Team;
 import com.timecontour.projects.api.dto.TeamMember;
 import com.timecontour.risks.api.RiskDetected;
+import com.timecontour.reports.api.ShiftReportAnalysis;
+import com.timecontour.reports.api.dto.ShiftReportClaim;
+import com.timecontour.risks.internal.dto.ShiftReportRiskJob;
 import com.timecontour.risks.internal.dto.RiskJob;
 import com.timecontour.risks.internal.entity.AiRisk;
 import com.timecontour.risks.internal.repository.RiskRepository;
@@ -33,6 +36,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class RiskTransactionsImpl implements RiskTransactions {
     private final TaskFacade taskFacade;
+    private final ShiftReportAnalysis shiftReportAnalysis;
     private final ProjectAccess projectAccess;
     private final TaskMetricsCalculator taskMetricsCalculator;
     private final RiskRepository riskRepository;
@@ -56,23 +60,20 @@ public class RiskTransactionsImpl implements RiskTransactions {
      * Формирует проверенный контекст ограниченного размера для AI-провайдера.
      */
     private RiskContext context(Team team, TaskClaim claim) {
-        return taskMetricsCalculator.context(team, claim.group(), LocalDate.now(clock.withZone(ZoneId.of(team.timezone()))));
+        return taskMetricsCalculator.context(team, claim.snapshots(), LocalDate.now(clock.withZone(ZoneId.of(team.timezone()))));
     }
 
     /**
      * Резервирует лимит анализа проекта и формирует согласованный снимок входных данных.
      */
-    public RiskJob prepare(UUID project, UUID task) {
-        TaskClaim claim = taskFacade.claim(project, task);
+    public RiskJob prepare(UUID projectId, UUID taskId) {
+        TaskClaim claim = taskFacade.claim(projectId, taskId);
         if (claim == null) {
             return null;
         }
-        RiskContext input = context(projectAccess.snapshot(project), claim);
+        RiskContext input = context(projectAccess.snapshot(projectId), claim);
         String hash = digest(objectMapper.writeValueAsString(input));
-        if (!taskFacade.needsAnalysis(claim, hash)) {
-            return null;
-        }
-        if (!projectAccess.reserve(project, clock.instant())) {
+        if (!projectAccess.reserve(projectId, clock.instant())) {
             // Отменяем также резервирование анализа. Проект будет проверен при следующем запуске планировщика.
             throw new BudgetExhausted();
         }
@@ -84,31 +85,63 @@ public class RiskTransactionsImpl implements RiskTransactions {
      */
     public void commit(RiskJob job, RiskAnalysisResult result) {
         TaskClaim claim = job.claim();
-        UUID project = claim.project();
-        projectAccess.lock(project);
-        Team team = projectAccess.snapshot(project);
+        UUID projectId = claim.projectId();
+        projectAccess.lock(projectId);
+        Team team = projectAccess.snapshot(projectId);
         if (!job.hash().equals(digest(objectMapper.writeValueAsString(context(team, claim))))) {
-            taskFacade.failed(claim);
+            taskFacade.discard(claim);
             return;
         }
-        if (!taskFacade.complete(claim, job.hash()) || result.risks().isEmpty()) {
+        if (!taskFacade.complete(claim, job.hash())) {
             return;
         }
+        saveFindings(team, claim.claimToken(), claim.snapshots(), result);
+    }
+
+    /** Резервирует отчёт, не изменяя состояние связанных задач. */
+    public ShiftReportRiskJob prepareReport(UUID projectId, UUID reportId) {
+        ShiftReportClaim claim = shiftReportAnalysis.claim(projectId, reportId);
+        if (claim == null) {
+            return null;
+        }
+        Team team = projectAccess.snapshot(projectId);
+        RiskContext input = taskMetricsCalculator.reportContext(team, claim.snapshot(),
+            LocalDate.now(clock.withZone(ZoneId.of(team.timezone()))));
+        if (!projectAccess.reserve(projectId, clock.instant())) {
+            throw new BudgetExhausted();
+        }
+        return new ShiftReportRiskJob(claim, input, digest(objectMapper.writeValueAsString(input)));
+    }
+
+    /** Фиксирует результат отчёта и риски в одной транзакции. */
+    public void commitReport(ShiftReportRiskJob job, RiskAnalysisResult result) {
+        ShiftReportClaim claim = job.claim();
+        if (shiftReportAnalysis.complete(claim, job.hash())) {
+            saveFindings(projectAccess.snapshot(claim.projectId()), claim.token(), claim.snapshot().tasks(), result);
+        }
+    }
+
+    /** Обновляет общую ленту рисков независимо от источника анализа. */
+    private void saveFindings(Team team, UUID claimToken, List<TaskSnapshot> tasks, RiskAnalysisResult result) {
+        if (result.risks().isEmpty()) {
+            return;
+        }
+        UUID projectId = team.projectId();
         Map<String, RiskFinding> unique = new HashMap<>();
-        for (RiskFinding f : result.risks()) {
-            String key = digest(f.category() + new TreeSet<>(f.causeTaskIds()) + ":" + new TreeSet<>(f.affectedTaskIds()));
-            unique.putIfAbsent(key, f);
+        for (RiskFinding finding : result.risks()) {
+            String key = digest(finding.category() + new TreeSet<>(finding.causeTaskIds()) + ":" + new TreeSet<>(finding.affectedTaskIds()));
+            unique.putIfAbsent(key, finding);
         }
-        Map<String, AiRisk> previous = riskRepository.findByProjectIdAndCurrentTrueAndFingerprintIn(project, unique.keySet()).stream()
+        Map<String, AiRisk> previous = riskRepository.findByProjectIdAndCurrentTrueAndFingerprintIn(projectId, unique.keySet()).stream()
             .collect(Collectors.toMap(AiRisk::getFingerprint, r -> r));
         Instant now = clock.instant();
         previous.values().forEach(r -> r.retire(now));
         riskRepository.flush();
-        unique.forEach((key, f) -> {
+        unique.forEach((key, finding) -> {
             AiRisk old = previous.get(key);
-            AiRisk row = riskRepository.save(new AiRisk(project, claim.token(), key, f, old, now));
-            if (old == null || row.getSeverity().compareTo(old.getSeverity()) > 0) {
-                notify(team, row, claim, now);
+            AiRisk savedRisk = riskRepository.save(new AiRisk(projectId, claimToken, key, finding, old, now));
+            if (old == null || savedRisk.getSeverity().compareTo(old.getSeverity()) > 0) {
+                notify(team, savedRisk, tasks, now);
             }
         });
     }
@@ -116,23 +149,23 @@ public class RiskTransactionsImpl implements RiskTransactions {
     /**
      * Публикует уведомления для соответствующих участников проекта.
      */
-    private void notify(Team team, AiRisk risk, TaskClaim claim, Instant now) {
+    private void notify(Team team, AiRisk risk, List<TaskSnapshot> tasks, Instant now) {
         Set<UUID> recipients = new HashSet<>();
-        for (TeamMember m : team.members().values()) {
-            if (m.role() == Role.PROJECT_MANAGER) {
-                recipients.add(m.userId());
+        for (TeamMember member : team.members().values()) {
+            if (member.role() == Role.PROJECT_MANAGER) {
+                recipients.add(member.userId());
             }
         }
-        for (TaskSnapshot t : claim.group()) {
-            if (!risk.getRelatedTasks().affectedTaskIds().contains(t.id())) {
+        for (TaskSnapshot taskSnapshot : tasks) {
+            if (!risk.getRelatedTasks().affectedTaskIds().contains(taskSnapshot.id())) {
                 continue;
             }
-            if (t.member() != null) {
-                recipients.add(team.member(t.member()).userId());
+            if (taskSnapshot.assigneeMemberId() != null) {
+                recipients.add(team.member(taskSnapshot.assigneeMemberId()).userId());
             }
-            team.members().values().stream().filter(m -> t.department().equals(m.departmentId()))
-                .filter(m -> m.role() == Role.FOREMAN || m.role() == Role.DEPARTMENT_HEAD)
-                .forEach(m -> recipients.add(m.userId()));
+            team.members().values().stream().filter(member -> taskSnapshot.departmentId().equals(member.departmentId()))
+                .filter(member -> member.role() == Role.FOREMAN || member.role() == Role.DEPARTMENT_HEAD)
+                .forEach(member -> recipients.add(member.userId()));
         }
         for (UUID user : recipients) {
             eventPublisher.publishEvent(new RiskDetected(risk.getId(), team.projectId(), risk.getId(), user, now));

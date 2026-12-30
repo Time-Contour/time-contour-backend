@@ -15,11 +15,11 @@ class ProjectMembershipPolicy {
     /**
      * Возвращает роли, доступные текущему руководителю.
      */
-    List<Role> roles(Team t) {
-        if (t.admin()) {
+    List<Role> roles(Team team) {
+        if (team.admin()) {
             return List.of(Role.values());
         }
-        return switch (t.role()) {
+        return switch (team.role()) {
             case PROJECT_MANAGER -> List.of(FOREMAN, BRIGADIER, WORKER, DEPARTMENT_HEAD, DEPARTMENT_MEMBER);
             case FOREMAN -> List.of(BRIGADIER, WORKER);
             case BRIGADIER -> List.of(WORKER);
@@ -31,35 +31,35 @@ class ProjectMembershipPolicy {
     /**
      * Определяет, может ли пользователь изменить выбранного участника.
      */
-    boolean editable(Team t, TeamMember target) {
-        return roles(t).contains(target.role()) && (t.admin() || t.manager() || t.owns(target));
+    boolean editable(Team team, TeamMember target) {
+        return roles(team).contains(target.role()) && (team.admin() || team.manager() || team.owns(target));
     }
 
     /**
      * Возвращает допустимых руководителей для выбранного отдела и роли.
      */
-    List<TeamMember> supervisors(Team t, Role role, UUID department) {
-        allow(roles(t).contains(role));
+    List<TeamMember> supervisors(Team team, Role role, UUID department) {
+        allow(roles(team).contains(role));
         if (role == PROJECT_MANAGER) {
             return List.of();
         }
         require(department != null, "Выберите отдел.");
-        require(t.department(department).construction() == role.construction(), "Выберите подходящий отдел.");
-        return t.members().values().stream()
+        require(team.department(department).construction() == role.construction(), "Выберите подходящий отдел.");
+        return team.members().values().stream()
             .filter(m -> m.role() == role.supervisor())
             .filter(m -> m.role() == PROJECT_MANAGER || department.equals(m.departmentId()))
-            .filter(m -> t.admin() || t.manager() || t.owns(m)).toList();
+            .filter(m -> team.admin() || team.manager() || team.owns(m)).toList();
     }
 
     /**
      * Проверяет соответствие входных данных установленным ограничениям.
      */
-    void validate(Team t, UUID user, Role role, UUID department, UUID supervisor) {
-        allow(roles(t).contains(role));
+    void validate(Team team, UUID user, Role role, UUID department, UUID supervisor) {
+        allow(roles(team).contains(role));
         if (role == PROJECT_MANAGER) {
             require(department == null && supervisor == null, "У руководителя нет вышестоящего участника.");
         } else {
-            require(supervisors(t, role, department).stream()
+            require(supervisors(team, role, department).stream()
                     .anyMatch(m -> m.id().equals(supervisor) && !m.userId().equals(user)),
                 "Проверьте руководителя, отдел и подчинение.");
         }

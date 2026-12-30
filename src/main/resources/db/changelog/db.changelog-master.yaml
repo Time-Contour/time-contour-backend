@@ -29,3 +29,12 @@ databaseChangeLog:
   - include:
       file: migrations/010-rename-notifications.yaml
       relativeToChangelogFile: true
+  - include:
+      file: migrations/011-shift-reports.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: migrations/012-simplify-tasks.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: migrations/013-project-ai-usage.yaml
+      relativeToChangelogFile: true

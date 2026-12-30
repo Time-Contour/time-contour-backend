@@ -1,7 +1,9 @@
 package com.timecontour.projects.internal.entity;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.CreationTimestamp;
 import lombok.*;
 
 @Entity
@@ -16,6 +18,9 @@ public class Department {
     private String code;
     private String name;
     private String kind;
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
 
     public Department(UUID projectId, String code, String name, String kind) {
         this.projectId = projectId;

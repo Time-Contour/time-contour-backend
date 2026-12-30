@@ -65,7 +65,7 @@ public class TaskQueryImpl implements TaskQuery {
                 builder.locate(builder.lower(builder.concat(root.get("code"), root.get("title"))), search), 0));
         }
 
-        Pageable pageable = pagination.request(page, Sort.by("plannedEnd", "id"));
+        Pageable pageable = pagination.request(page, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         Page<Task> result = taskRepository.findAll(specification, pageable);
         List<TaskView> items = result.stream().map(task -> view(team, task)).toList();
         List<UUID> creatableDepartments = team.departments().stream()
@@ -109,38 +109,38 @@ public class TaskQueryImpl implements TaskQuery {
     /**
      * Преобразует сущность и разрешённые действия в DTO ответа.
      */
-    private TaskView view(Team t, Task task) {
-        return TaskMapper.of(task, taskPolicy.actions(t, task));
+    private TaskView view(Team team, Task task) {
+        return TaskMapper.of(task, taskPolicy.actions(team, task));
     }
 
     /**
      * Загружает задачу указанного проекта и проверяет право на чтение.
      */
-    public Task readable(Team t, UUID task) {
-        Task row = taskRepository.findByProjectIdAndId(t.projectId(), task).orElseThrow(Checks::missing);
-        allow(taskPolicy.reads(t, row));
-        return row;
+    public Task readable(Team team, UUID taskId) {
+        Task taskEntity = taskRepository.findByProjectIdAndId(team.projectId(), taskId).orElseThrow(Checks::missing);
+        allow(taskPolicy.reads(team, taskEntity));
+        return taskEntity;
     }
 
     /**
      * Возвращает запрошенную задачу, доступные связи и возможных исполнителей.
      */
-    public TaskDetail detail(UUID user, UUID id, UUID task) {
-        Team t = projectAccess.read(id, user);
-        Task row = readable(t, task);
-        List<UUID> ids = taskRelationRepository.touching(List.of(task)).stream()
-            .map(e -> task.equals(e.getTaskId()) ? e.getRelatedTaskId() : e.getTaskId()).toList();
-        List<TaskView> related = taskRepository.findAllById(ids).stream().filter(n -> id.equals(n.getProjectId()) && taskPolicy.reads(t, n))
-            .map(n -> view(t, n)).toList();
-        List<UUID> candidates = t.members().values().stream().filter(m -> taskPolicy.candidate(t, row, m)).map(TeamMember::id).toList();
-        return new TaskDetail(view(t, row), related, candidates);
+    public TaskDetail detail(UUID user, UUID id, UUID taskId) {
+        Team team = projectAccess.read(id, user);
+        Task taskEntity = readable(team, taskId);
+        List<UUID> ids = taskRelationRepository.touching(List.of(taskId)).stream()
+            .map(e -> taskId.equals(e.getTaskId()) ? e.getRelatedTaskId() : e.getTaskId()).toList();
+        List<TaskView> related = taskRepository.findAllById(ids).stream().filter(n -> id.equals(n.getProjectId()) && taskPolicy.reads(team, n))
+            .map(n -> view(team, n)).toList();
+        List<UUID> candidates = team.members().values().stream().filter(m -> taskPolicy.candidate(team, taskEntity, m)).map(TeamMember::id).toList();
+        return new TaskDetail(view(team, taskEntity), related, candidates);
     }
 
     /**
      * Возвращает страницу комментариев задачи, доступной пользователю для чтения.
      */
-    public PageResult<TaskCommentView> comments(UUID user, UUID id, UUID task, Integer page) {
-        readable(projectAccess.read(id, user), task);
-        return PageResult.from(taskCommentRepository.findByTaskIdOrderByCreatedAtDescIdDesc(task, pagination.request(page)).map(TaskMapper::of));
+    public PageResult<TaskCommentView> comments(UUID user, UUID id, UUID taskId, Integer page) {
+        readable(projectAccess.read(id, user), taskId);
+        return PageResult.from(taskCommentRepository.findByTaskIdOrderByCreatedAtDescIdDesc(taskId, pagination.request(page)).map(TaskMapper::of));
     }
 }

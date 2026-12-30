@@ -15,6 +15,8 @@ import com.timecontour.notifications.internal.entity.UserNotification;
 import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.projects.api.ProjectMemberAssigned;
 import com.timecontour.risks.internal.dto.RiskJob;
+import com.timecontour.risks.internal.dto.ShiftReportRiskJob;
+import com.timecontour.reports.api.ShiftReportAnalysis;
 import com.timecontour.risks.internal.service.*;
 import com.timecontour.tasks.api.TaskFacade;
 import com.timecontour.tasks.api.dto.TaskClaim;
@@ -213,24 +215,21 @@ class ProjectRiskFlowTest {
     }
 
     @Test
-    void workerCanCommentButNotConfirmVolumeOrAccept() throws Exception {
+    void workerCanCommentButCannotChangeStatus() throws Exception {
         String worker = login("worker");
         String url = project + "/tasks/" + task("W-002");
         read(url, worker).andExpect(status().isOk()).andExpect(jsonPath("$.task.actions", hasItem("comment")));
         read(project + "/tasks/" + task("S-001"), worker).andExpect(status().isForbidden());
         read(project + "/candidates", worker).andExpect(status().isForbidden());
         String note = """
-            {"text":"Привезли плитку","requestId":"%s"}
+            {"text":"Проверили плитку","requestId":"%s"}
             """.formatted(UUID.randomUUID());
         send(url + "/comments", worker, note).andExpect(status().isCreated());
-        String shift = """
-            {"text":"Уложено","completedVolumeDelta":5,"requestId":"%s"}
-            """.formatted(UUID.randomUUID());
-        send(url + "/comments", worker, shift).andExpect(status().isForbidden());
         send(url + "/accept", worker, "{}").andExpect(status().isForbidden());
-        send(url + "/comments", manager, shift).andExpect(status().isCreated());
-        send(url + "/comments", manager, shift).andExpect(status().isCreated());
-        read(url, manager).andExpect(jsonPath("$.task.completedVolume").value(5));
+        String version = value(read(url, worker), "/task/version");
+        mvc.perform(MockMvcRequestBuilders.patch(url + "/status").header("Authorization", worker)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\",\"version\":" + version + "}"))
+            .andExpect(status().isForbidden());
         read("/api/v1/notifications", worker).andExpect(jsonPath("$.items[*].kind", hasItem("success")));
     }
 
@@ -278,7 +277,7 @@ class ProjectRiskFlowTest {
         UUID id = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
         UUID task = UUID.fromString(task("W-002"));
         String before = value(read(project + "/risks", manager), "/items/0/id");
-        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_status='PENDING', ai_next_attempt_at=null where id=?").setParameter(1, task).executeUpdate());
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_analysis_status='PENDING', ai_next_attempt_at=null where id=?").setParameter(1, task).executeUpdate());
         TaskClaim old = taskFacade.claim(id, task);
         assertNotNull(old);
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_lease_until=current_timestamp - interval '1' hour where project_id=?").setParameter(1, id).executeUpdate());
@@ -288,7 +287,7 @@ class ProjectRiskFlowTest {
         taskFacade.failed(replacement);
         assertTrue(taskFacade.candidates(id).isEmpty());
         assertEquals(before, value(read(project + "/risks", manager), "/items/0/id"));
-        assertEquals("RETRY", entityManager.createNativeQuery("select ai_status from tasks where id=?").setParameter(1, task).getSingleResult());
+        assertEquals("RETRY", entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?").setParameter(1, task).getSingleResult());
     }
 
     @Test
@@ -301,36 +300,138 @@ class ProjectRiskFlowTest {
         send(url, manager, link.formatted(c)).andExpect(status().isCreated());
         send(project + "/tasks/" + c + "/relations", manager, link.formatted(a)).andExpect(status().isConflict());
         TaskClaim claim = taskFacade.claim(UUID.fromString(project.substring(project.lastIndexOf('/') + 1)), UUID.fromString(a));
-        assertEquals(3, claim.group().size());
+        assertEquals(3, claim.snapshots().size());
         taskFacade.failed(claim);
     }
 
     @Test
     @Order(3)
-    void parallelProgressAndReviewLifecycle() throws Exception {
+    void parallelCommentsAndStatusLifecycle() throws Exception {
         String unit = value(read(PROJECTS, login("brigadier")), "/items/0/departmentId");
         String created = value(send(project + "/tasks", manager, """
-            {"departmentId":"%s","code":"L-1","title":"Покраска","plannedVolume":10,"unit":"м²",
-            "plannedStart":"2026-01-01","plannedEnd":"2026-02-01"}
+            {"departmentId":"%s","code":"L-1","title":"Проверка","plannedStart":"2026-01-01","plannedEnd":"2026-02-01"}
             """.formatted(unit)).andExpect(status().isCreated()), "");
         String url = project + "/tasks/" + created;
         String note = """
-            {"text":"Окрашено","requestId":"%s","completedVolumeDelta":10}
+            {"text":"Завершено","requestId":"%s"}
             """.formatted(UUID.randomUUID());
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-            Callable<String> callable = (Callable<String>) () ->
+            Callable<String> callable = () ->
                 value(send(url + "/comments", manager, note).andExpect(status().isCreated()), "");
             Future<String> first = pool.submit(callable);
             Future<String> second = pool.submit(callable);
             assertEquals(first.get(), second.get());
         }
-        read(url, manager).andExpect(jsonPath("$.task.completedVolume").value(10));
+        read(url + "/comments", manager).andExpect(jsonPath("$.total").value(1));
         send(url + "/submit", manager, "{}").andExpect(status().isCreated());
         send(url + "/return", manager, "{\"comment\":\"Проверить углы\"}").andExpect(status().isCreated());
-        read(url, manager).andExpect(jsonPath("$.task.reviewComment").value("Проверить углы"));
+        read(url + "/comments", manager).andExpect(jsonPath("$.total").value(2));
         send(url + "/submit", manager, "{}").andExpect(status().isCreated());
         send(url + "/accept", manager, "{}").andExpect(status().isCreated());
         read(url, manager).andExpect(jsonPath("$.task.status").value("ACCEPTED"));
+    }
+
+    @Test
+    @Order(4)
+    void failedTaskIsContextOnlyAndResetsAfterActualChange() throws Exception {
+        UUID projectId = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
+        UUID failedTaskId = UUID.fromString(task("W-002"));
+        UUID linkedTaskId = UUID.fromString(task("S-001"));
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
+            update tasks set ai_analysis_status='PENDING', ai_attempts=0, ai_next_attempt_at=null,
+              ai_claim_token=null, ai_lease_until=null where id in (?,?)
+            """).setParameter(1, failedTaskId).setParameter(2, linkedTaskId).executeUpdate());
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            TaskClaim claim = taskFacade.claim(projectId, failedTaskId);
+            assertNotNull(claim);
+            taskFacade.failed(claim);
+            if (attempt < 3) {
+                transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
+                    update tasks set ai_next_attempt_at=current_timestamp - interval '1' hour where id=?
+                    """).setParameter(1, failedTaskId).executeUpdate());
+            }
+        }
+        assertEquals("FAILED", entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?")
+            .setParameter(1, failedTaskId).getSingleResult());
+        assertFalse(taskFacade.candidates(projectId).contains(failedTaskId));
+        assertNull(taskFacade.claim(projectId, failedTaskId));
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
+            update tasks set ai_analysis_status='PENDING',ai_attempts=0,ai_next_attempt_at=null where id=?
+            """).setParameter(1, linkedTaskId).executeUpdate());
+        TaskClaim claim = taskFacade.claim(projectId, linkedTaskId);
+        assertNotNull(claim);
+        assertTrue(claim.snapshots().stream().anyMatch(snapshot -> snapshot.id().equals(failedTaskId)));
+        assertFalse(claim.reservedTaskIds().contains(failedTaskId));
+        assertTrue(taskFacade.complete(claim, "verified"));
+        assertEquals("FAILED", entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?")
+            .setParameter(1, failedTaskId).getSingleResult());
+        send(project + "/tasks/" + failedTaskId + "/comments", manager, """
+            {"text":"Изменились условия","requestId":"%s"}
+            """.formatted(UUID.randomUUID())).andExpect(status().isCreated());
+        assertTrue(taskFacade.candidates(projectId).contains(failedTaskId));
+        assertEquals(0, ((Number) entityManager.createNativeQuery("select ai_attempts from tasks where id=?")
+            .setParameter(1, failedTaskId).getSingleResult()).intValue());
+    }
+
+    @Test
+    @Order(5)
+    void shiftReportsAreUniqueAndAnalysisRejectsOldSnapshot() throws Exception {
+        String foreman = login("foreman");
+        String worker = login("worker");
+        String taskId = task("W-002");
+        UUID projectId = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
+        String body = """
+            {"reportDate":"2026-01-01","description":"Требуется проверка поставки","taskIds":["%s"]}
+            """.formatted(taskId);
+        String reportId = value(send(project + "/reports", foreman, body).andExpect(status().isCreated()), "");
+        send(project + "/reports", foreman, body).andExpect(status().isConflict());
+        String reportUrl = project + "/reports/" + reportId;
+        read(reportUrl, manager).andExpect(status().isOk()).andExpect(jsonPath("$.tasks[0].id").value(taskId));
+        read(reportUrl, login("supply")).andExpect(status().isForbidden());
+        read(reportUrl, worker).andExpect(status().isForbidden());
+        read(project + "/reports", manager).andExpect(jsonPath("$.items[0].id").value(reportId));
+        read(project + "/reports", login("supply")).andExpect(jsonPath("$.total").value(0));
+
+        // Связанная задача уже проверена, но должна попадать в контекст отчёта.
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
+            update tasks set ai_analysis_status='ANALYZED',ai_attempts=0,ai_next_attempt_at=null where id=?
+            """).setParameter(1, UUID.fromString(taskId)).executeUpdate());
+        ShiftReportRiskJob job = riskTransactions.prepareReport(projectId, UUID.fromString(reportId));
+        assertNotNull(job);
+        assertEquals(UUID.fromString(taskId), job.input().tasks().getFirst().id());
+        assertNotNull(job.input().shiftReport());
+        String version = value(read(reportUrl, foreman), "/report/version");
+        String update = """
+            {"reportDate":"2026-01-01","description":"Уточнили результаты смены","taskIds":["%s"],"version":%s}
+            """.formatted(taskId, version);
+        mvc.perform(MockMvcRequestBuilders.put(reportUrl).header("Authorization", manager)
+            .contentType(MediaType.APPLICATION_JSON).content(update)).andExpect(status().isForbidden());
+        mvc.perform(MockMvcRequestBuilders.put(reportUrl).header("Authorization", foreman)
+            .contentType(MediaType.APPLICATION_JSON).content(update)).andExpect(status().isNoContent());
+        riskTransactions.commitReport(job, riskAnalysis.analyze(job.input()));
+        read(reportUrl, foreman).andExpect(jsonPath("$.report.aiStatus").value("PENDING"));
+        riskScheduler.run();
+        read(reportUrl, foreman).andExpect(jsonPath("$.report.aiStatus").value("ANALYZED"));
+        UUID reportUuid = UUID.fromString(reportId);
+        for (int commentIndex = 0; commentIndex < 12; commentIndex++) {
+            send(project + "/tasks/" + taskId + "/comments", foreman, """
+                {"text":"Комментарий %d","requestId":"%s"}
+                """.formatted(commentIndex, UUID.randomUUID())).andExpect(status().isCreated());
+        }
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
+            update shift_reports set ai_status='PENDING', ai_attempts=0, ai_next_attempt_at=null where id=?
+            """).setParameter(1, reportUuid).executeUpdate());
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            ShiftReportRiskJob failedJob = riskTransactions.prepareReport(projectId, reportUuid);
+            assertNotNull(failedJob);
+            assertEquals(10, failedJob.input().tasks().getFirst().comments().size());
+            context.getBean(ShiftReportAnalysis.class).failed(failedJob.claim());
+            transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
+                update shift_reports set ai_next_attempt_at=current_timestamp - interval '1' hour where id=?
+                """).setParameter(1, reportUuid).executeUpdate());
+        }
+        read(reportUrl, foreman).andExpect(jsonPath("$.report.aiStatus").value("FAILED"));
+        assertNull(riskTransactions.prepareReport(projectId, reportUuid));
     }
 
     @Test

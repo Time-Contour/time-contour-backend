@@ -108,7 +108,7 @@ class ConstructionSchemaTests {
     @Test
     void migrationPreservesLegacyRowsAndLinks() {
         List<String> assertions = List.of(
-            "select count(*) from tasks where code='W' and progress=15 and completed_volume=15 and assignee_member_id=md5('m')::uuid",
+            "select count(*) from tasks t join time_contour_archive.task_details_before_simplification a on a.id=t.id where t.code='W' and a.progress=15 and a.completed_volume=15 and t.assignee_member_id=md5('m')::uuid",
             "select count(*) from task_comments where text='Смена' and completed_volume_delta=15",
             "select count(*) from task_relations where task_id<related_task_id",
             "select count(*) from time_contour_archive.work_reports",

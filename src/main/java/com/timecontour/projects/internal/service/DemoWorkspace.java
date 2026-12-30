@@ -52,7 +52,8 @@ class DemoWorkspace implements ApplicationRunner {
         UUID manager = organizationService.tree(user, project).memberId();
         UUID site = organizationService.addUnit(user, project, new DepartmentRequest("CONSTRUCTION", "Строительное производство", "CONSTRUCTION"));
         UUID supply = organizationService.addUnit(user, project, new DepartmentRequest("SUPPLY", "Снабжение", "OTHER"));
-        UUID foreman = organizationService.assign(user, project, new MemberAssignmentRequest(account("foreman", "Дмитрий", "Соколов"), FOREMAN, site, manager));
+        UUID foremanUserId = account("foreman", "Дмитрий", "Соколов");
+        UUID foreman = organizationService.assign(user, project, new MemberAssignmentRequest(foremanUserId, FOREMAN, site, manager));
         UUID lead = organizationService.assign(user, project, new MemberAssignmentRequest(account("brigadier", "Павел", "Кузнецов"), BRIGADIER, site, foreman));
         UUID worker = organizationService.assign(user, project, new MemberAssignmentRequest(account("worker", "Иван", "Миронов"), WORKER, site, lead));
         UUID head = organizationService.assign(user, project, new MemberAssignmentRequest(account("supply", "Елена", "Морозова"), DEPARTMENT_HEAD, supply, manager));
@@ -61,6 +62,6 @@ class DemoWorkspace implements ApplicationRunner {
         organizationService.addUnit(user, project, new DepartmentRequest("PREPARATION", "Подготовка площадки", "OTHER"));
         organizationService.assign(user, project, new MemberAssignmentRequest(account("design", "Мария", "Волкова"), DEPARTMENT_HEAD, design, manager));
         organizationService.assign(user, project, new MemberAssignmentRequest(account("finance", "Анна", "Петрова"), DEPARTMENT_HEAD, finance, manager));
-        eventPublisher.publishEvent(new DemoCreated(project, user, site, supply, lead, worker, head, today));
+        eventPublisher.publishEvent(new DemoCreated(project, user, site, supply, lead, worker, head, foremanUserId, today));
     }
 }

@@ -37,7 +37,6 @@ app:
       batch-size: ${APP_RISK_BATCH_SIZE:200}
       max-group-depth: ${APP_RISK_MAX_GROUP_DEPTH:3}
       max-group-size: ${APP_RISK_MAX_GROUP_SIZE:12}
-      history-days: ${APP_RISK_HISTORY_DAYS:14}
       recent-comments: ${APP_RISK_RECENT_COMMENTS:8}
     schedule:
       fixed-delay: ${APP_RISK_SCHEDULE_FIXED_DELAY:PT1H}

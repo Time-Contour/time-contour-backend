@@ -1,6 +1,6 @@
 # Модули и API
 
-Spring Modulith проверяет семь модулей через ModularityTests. Контроллеры отвечают за HTTP, сервисы определяют права и границы транзакций, репозитории владеют запросами. Межмодульные контракты экспортируются через именованные API.
+Spring Modulith проверяет восемь модулей через ModularityTests. Контроллеры отвечают за HTTP, сервисы определяют права и границы транзакций, репозитории владеют запросами. Межмодульные контракты экспортируются через именованные API.
 
 Внутри модуля используйте пакеты controller, service, repository, entity, dto и mapper по необходимости. Доступ к данным проходит через Spring Data JpaRepository. Атомарные вставки PostgreSQL и выборки с оконными функциями инкапсулированы в этих же репозиториях. Не загружайте связанные записи по одной внутри цикла. Для списков используйте пакетную выборку по идентификаторам и проекции.
 
@@ -26,6 +26,8 @@ Spring Modulith проверяет семь модулей через Modularity
 | /members | POST |
 | /members/{member} | PUT, PATCH, DELETE |
 | /manager | PUT |
+| /reports | GET, POST |
+| /reports/{reportId} | GET, PUT |
 | /tasks | GET, POST |
 | /tasks/{task} | GET, PUT, DELETE |
 | /tasks/{task}/comments | GET, POST |

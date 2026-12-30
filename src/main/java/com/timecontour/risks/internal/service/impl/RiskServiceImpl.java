@@ -42,8 +42,8 @@ public class RiskServiceImpl implements RiskService {
     /**
      * Проверяет право пользователя управлять рисками.
      */
-    private boolean manages(Team t) {
-        return t.manager() || t.role() == Role.FOREMAN;
+    private boolean manages(Team team) {
+        return team.manager() || team.role() == Role.FOREMAN;
     }
 
     /**
@@ -83,9 +83,9 @@ public class RiskServiceImpl implements RiskService {
     /**
      * Загружает страницу рисков с учётом фильтров и ссылками на связанные задачи.
      */
-    private RiskFeed feed(Team t, UUID task, Status status, Severity severity, String category, Boolean current, Integer page) {
-        allow(t.actor() != null);
-        UUID id = t.projectId();
+    private RiskFeed feed(Team team, UUID task, Status status, Severity severity, String category, Boolean current, Integer page) {
+        allow(team.actor() != null);
+        UUID id = team.projectId();
         if (task != null) {
             require(taskFacade.exists(id, task), "Проверьте задачу.");
         }
@@ -105,14 +105,14 @@ public class RiskServiceImpl implements RiskService {
         if (task != null) {
             spec = spec.and(concerns(task));
         }
-        Page<AiRisk> result = riskRepository.findAll(spec, pagination.request(page, Sort.by("lastDetectedAt", "id").descending()));
+        Page<AiRisk> result = riskRepository.findAll(spec, pagination.request(page, Sort.by("createdAt", "id").descending()));
         HashSet<UUID> ids = new HashSet<UUID>();
         result.forEach(r -> {
             ids.addAll(r.getRelatedTasks().causeTaskIds());
             ids.addAll(r.getRelatedTasks().affectedTaskIds());
         });
         return new RiskFeed(result.stream().map(RiskMapper::of).toList(), result.getTotalElements(),
-            taskFacade.links(t, ids), taskFacade.summary(t), manages(t), riskAnalysis.provider());
+            taskFacade.links(team, ids), taskFacade.summary(team), manages(team), riskAnalysis.provider());
     }
 
     /**
@@ -121,10 +121,10 @@ public class RiskServiceImpl implements RiskService {
     @Transactional
     public void change(UUID user, UUID id, UUID risk, RiskStatusRequest input) {
         allow(manages(projectAccess.write(id, user)));
-        AiRisk row = riskRepository.findByProjectIdAndId(id, risk).orElseThrow(Checks::missing);
-        conflict(row.isCurrent(), "Откройте актуальную версию риска.");
-        if (row.getStatus() != input.status()) {
-            row.change(input.status(), clock.instant());
+        AiRisk riskEntity = riskRepository.findByProjectIdAndId(id, risk).orElseThrow(Checks::missing);
+        conflict(riskEntity.isCurrent(), "Откройте актуальную версию риска.");
+        if (riskEntity.getStatus() != input.status()) {
+            riskEntity.change(input.status(), clock.instant());
         }
     }
 }
