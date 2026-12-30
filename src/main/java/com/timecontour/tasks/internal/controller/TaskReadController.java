@@ -5,7 +5,9 @@ import com.timecontour.tasks.internal.dto.TaskCommentView;
 import com.timecontour.tasks.internal.dto.TaskDetail;
 import com.timecontour.tasks.internal.dto.TaskFeed;
 import com.timecontour.tasks.internal.service.TaskQuery;
+
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -17,7 +19,7 @@ public class TaskReadController {
     private final TaskQuery taskQuery;
 
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу доступных задач проекта с фильтрацией по отделу, статусу, поиску и исполнителю.
      */
     @GetMapping
     public TaskFeed list(@AuthenticationPrincipal UUID user,
@@ -45,9 +47,9 @@ public class TaskReadController {
      */
     @GetMapping("/{task}/comments")
     public PageResult<TaskCommentView> comments(@AuthenticationPrincipal UUID user,
-                                          @PathVariable UUID id,
-                                          @PathVariable UUID task,
-                                          @RequestParam(required = false) Integer page) {
+                                                @PathVariable UUID id,
+                                                @PathVariable UUID task,
+                                                @RequestParam(required = false) Integer page) {
         return taskQuery.comments(user, id, task, page);
     }
 }

@@ -18,6 +18,7 @@ import com.timecontour.risks.internal.service.RiskTransactions;
 import com.timecontour.tasks.api.TaskFacade;
 import com.timecontour.tasks.api.dto.TaskClaim;
 import com.timecontour.tasks.api.dto.TaskSnapshot;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -34,6 +35,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -45,12 +47,19 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class RiskTransactionsImpl implements RiskTransactions {
     private final TaskFacade taskFacade;
+
     private final ShiftReportAnalysis shiftReportAnalysis;
+
     private final ProjectAccess projectAccess;
+
     private final TaskMetricsCalculator taskMetricsCalculator;
+
     private final RiskRepository riskRepository;
+
     private final ApplicationEventPublisher eventPublisher;
+
     private final Clock clock;
+
     private final ObjectMapper objectMapper;
 
     /**
@@ -65,19 +74,30 @@ public class RiskTransactionsImpl implements RiskTransactions {
         }
     }
 
-    /** Собирает ссылки всех выбранных отчётов без повторения идентификаторов задач. */
+    /**
+     * Собирает ссылки всех выбранных отчётов без повторения идентификаторов задач.
+     */
     private List<UUID> reportTaskIds(List<ShiftReportSnapshot> reports) {
         return reports.stream().flatMap(report -> report.taskIds().stream()).distinct().toList();
     }
 
-    /** Формирует общий контекст с учётом часового пояса проекта. */
+    /**
+     * Формирует общий контекст с учётом часового пояса проекта.
+     */
     private RiskContext context(Team team, TaskClaim taskClaim, List<TaskSnapshot> tasks,
                                 List<ShiftReportSnapshot> reports) {
         LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(team.timezone())));
         return taskMetricsCalculator.context(team, tasks, taskClaim.reservedTaskIds(), reports, today);
     }
 
-    /** Под одной блокировкой резервирует обе очереди и одну генерацию проекта. */
+    /**
+     * Под блокировкой проекта резервирует обе очереди, собирает снимки задач без дубликатов и расходует одну единицу квоты.
+     * При исчерпании квоты транзакция откатывает резервирования и попытки.
+     *
+     * @param projectId идентификатор проекта
+     * @return подготовленный пакет анализа или {@code null}, если готовых элементов нет
+     * @throws BudgetExhausted если суточная квота проекта исчерпана
+     */
     public RiskJob prepare(UUID projectId) {
         projectAccess.lock(projectId);
         TaskClaim taskClaim = taskFacade.claim(projectId);
@@ -102,8 +122,11 @@ public class RiskTransactionsImpl implements RiskTransactions {
     }
 
     /**
-     * Проверяет все входные данные и резервирования, затем сохраняет риски и
-     * завершает обе очереди атомарно. Любое изменение делает общий результат устаревшим.
+     * Проверяет актуальность снимков и обоих резервирований под блокировкой проекта.
+     * Сохраняет риски и завершает обе очереди атомарно либо освобождает устаревшие резервирования.
+     *
+     * @param job исходный пакет анализа
+     * @param result проверенный результат AI
      */
     public void commit(RiskJob job, RiskAnalysisResult result) {
         UUID projectId = job.projectId();
@@ -125,14 +148,18 @@ public class RiskTransactionsImpl implements RiskTransactions {
         saveFindings(team, job.analysisId(), tasks, result);
     }
 
-    /** Фиксирует ошибку обеих очередей, не меняя контекстные задачи и новые версии. */
+    /**
+     * Фиксирует ошибку обеих очередей, не меняя контекстные задачи и новые версии.
+     */
     public void failed(RiskJob job) {
         projectAccess.lock(job.projectId());
         taskFacade.failed(job.taskClaim());
         shiftReportAnalysis.failed(job.reportClaim());
     }
 
-    /** Обновляет общую ленту рисков независимо от источника анализа. */
+    /**
+     * Обновляет общую ленту рисков независимо от источника анализа.
+     */
     private void saveFindings(Team team, UUID claimToken, List<TaskSnapshot> tasks, RiskAnalysisResult result) {
         if (result.risks().isEmpty()) {
             return;

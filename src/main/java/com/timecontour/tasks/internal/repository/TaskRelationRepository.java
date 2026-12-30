@@ -1,10 +1,12 @@
 package com.timecontour.tasks.internal.repository;
 
 import com.timecontour.tasks.internal.entity.TaskRelation;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.*;
 
 public interface TaskRelationRepository extends JpaRepository<TaskRelation, UUID> {

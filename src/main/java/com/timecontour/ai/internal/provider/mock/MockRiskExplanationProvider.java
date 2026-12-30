@@ -6,10 +6,12 @@ import com.timecontour.ai.api.dto.RiskFinding;
 import com.timecontour.ai.api.dto.RiskRecommendation;
 import com.timecontour.ai.api.dto.RiskTaskFact;
 import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Component;
 @Profile("local")
 class MockRiskExplanationProvider implements RiskExplanationProvider {
     private static final int MAX_SCHEMA_ITEMS = 16;
+
     /**
      * Возвращает идентификатор настроенного AI-провайдера.
      */

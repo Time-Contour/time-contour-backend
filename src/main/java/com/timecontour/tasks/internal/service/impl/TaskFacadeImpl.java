@@ -16,6 +16,7 @@ import com.timecontour.tasks.internal.repository.TaskCommentRepository;
 import com.timecontour.tasks.internal.repository.TaskRelationRepository;
 import com.timecontour.tasks.internal.repository.TaskRepository.StateTotals;
 import com.timecontour.tasks.internal.repository.TaskRepository;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,15 +44,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class TaskFacadeImpl implements TaskFacade {
     private final TaskRepository taskRepository;
+
     private final TaskCommentRepository taskCommentRepository;
+
     private final TaskRelationRepository taskRelationRepository;
+
     private final ProjectAccess projectAccess;
+
     private final TaskPolicy taskPolicy;
+
     private final Clock clock;
+
     private final TaskAnalysisProperties taskAnalysisProperties;
 
     /**
-     * Возвращает подходящих кандидатов с учётом заданных фильтров.
+     * Возвращает идентификаторы задач проекта, ожидающих анализа или готовых к повторному резервированию.
      */
     @Transactional(readOnly = true)
     public List<UUID> candidates(UUID projectId) {
@@ -58,8 +66,13 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Собирает контекст графа от всех зарезервированных задач за один обход.
-     * Связанные с отчётами задачи включаются полностью, без ограничения размера группы.
+     * Собирает общий контекст проекта от зарезервированных задач и всех задач выбранных отчётов.
+     * Обходит граф до заданной глубины; задачи отчётов включаются полностью, а идентификаторы не дублируются.
+     *
+     * @param projectId идентификатор проекта
+     * @param reservedTaskIds идентификаторы зарезервированных задач
+     * @param reportTaskIds идентификаторы задач из отчётов
+     * @return стабильный список снимков задач с комментариями и связями
      */
     @Transactional(readOnly = true)
     public List<TaskSnapshot> contextSnapshots(UUID projectId, Collection<UUID> reservedTaskIds,
@@ -87,7 +100,9 @@ public class TaskFacadeImpl implements TaskFacade {
         return snapshot(tasks);
     }
 
-    /** Загружает комментарии и связи всего контекста пакетно, без N+1. */
+    /**
+     * Загружает комментарии и связи всего контекста пакетно, без N+1.
+     */
     private List<TaskSnapshot> snapshot(List<Task> tasks) {
         if (tasks.isEmpty()) {
             return List.of();
@@ -151,7 +166,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Загружает только задачи с указанным действующим резервированием анализа.
+     * Загружает задачи проекта, маркер резервирования которых соответствует указанному пакету.
      */
     private List<Task> owned(TaskClaim claim) {
         if (claim.reservedTaskIds().isEmpty()) {
@@ -171,7 +186,9 @@ public class TaskFacadeImpl implements TaskFacade {
             && reservedTasks.stream().allMatch(task -> task.busy(now));
     }
 
-    /** Завершает только задачи текущего резервирования после проверки всего пакета. */
+    /**
+     * Завершает только задачи текущего резервирования после проверки всего пакета.
+     */
     public void complete(TaskClaim claim, Instant now) {
         projectAccess.lock(claim.projectId());
         List<Task> reservedTasks = owned(claim);
@@ -183,7 +200,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Освобождает резервирование после ошибки анализа и сохраняет состояние повторной попытки.
+     * Освобождает принадлежащие пакету устаревшие резервирования; истёкшие попытки учитываются как ошибки.
      */
     public void discard(TaskClaim claim) {
         projectAccess.lock(claim.projectId());
@@ -197,7 +214,9 @@ public class TaskFacadeImpl implements TaskFacade {
         }
     }
 
-    /** Регистрирует ошибку только для ещё принадлежащих запуску задач. */
+    /**
+     * Регистрирует ошибку только для ещё принадлежащих запуску задач.
+     */
     public void failed(TaskClaim claim) {
         projectAccess.lock(claim.projectId());
         for (Task task : owned(claim)) {
@@ -226,7 +245,7 @@ public class TaskFacadeImpl implements TaskFacade {
     }
 
     /**
-     * Проверяет наличие ресурса в заданной области.
+     * Проверяет существование задачи в пределах указанного проекта.
      */
     @Transactional(readOnly = true)
     public boolean exists(UUID projectId, UUID taskId) {

@@ -2,7 +2,9 @@ package com.timecontour.ai.internal.service.chat;
 
 import com.timecontour.ai.internal.dto.ChatTurn;
 import com.timecontour.ai.internal.service.chat.impl.AssistantChatServiceImpl;
+
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.web.server.ResponseStatusException;
@@ -10,6 +12,9 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AssistantChatServiceTest {
+    /**
+     * Проверяет, что ограничение контекста отбрасывает целые пары реплик, сохраняя последний вопрос.
+     */
     @Test
     void trimsWholeExchangesWithoutLosingTheQuestion() {
         ChatTurn question = new ChatTurn("user", "a".repeat(4000));

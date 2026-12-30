@@ -1,6 +1,7 @@
 package com.timecontour.identity.api;
 
 import com.timecontour.shared.PageResult;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -12,7 +13,7 @@ public interface UserDirectory {
     boolean admin(UUID id);
 
     /**
-     * Проверяет наличие ресурса в заданной области.
+     * Проверяет существование учётной записи по идентификатору.
      */
     boolean exists(UUID id);
 

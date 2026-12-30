@@ -9,7 +9,9 @@ import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+
 import java.util.UUID;
+
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -34,6 +36,9 @@ public class UserCredentials {
     @Version
     private long version;
 
+    /**
+     * Создаёт запись учётных данных, связанную с пользователем и его хешем пароля.
+     */
     public UserCredentials(User user, String passwordHash) {
         this.user = user;
         this.passwordHash = passwordHash;

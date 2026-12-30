@@ -6,10 +6,12 @@ import com.timecontour.ai.internal.dto.ChatEvent;
 import com.timecontour.ai.internal.service.GenerationQuota;
 import com.timecontour.ai.internal.service.chat.AssistantChatService;
 import com.timecontour.ai.internal.service.chat.ChatStreamService;
+
 import java.time.LocalDate;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,7 +24,9 @@ import reactor.core.scheduler.Schedulers;
 @RequiredArgsConstructor
 public class ChatStreamServiceImpl implements ChatStreamService {
     private final AssistantChatService assistantChatService;
+
     private final GenerationQuota generationQuota;
+
     private final AssistantProperties assistantProperties;
 
     /**

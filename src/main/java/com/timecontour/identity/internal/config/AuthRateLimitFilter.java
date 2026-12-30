@@ -4,11 +4,13 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import java.io.IOException;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -18,14 +20,22 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private static final int INITIAL_CACHE_CAPACITY = 128;
+
     private static final float CACHE_LOAD_FACTOR = 0.75f;
+
     private final int attemptLimit;
+
     private final long windowMillis;
+
     private final int maxAddresses;
 
     private final Clock clock;
+
     private final Map<String, Window> windows = new LinkedHashMap<>(INITIAL_CACHE_CAPACITY, CACHE_LOAD_FACTOR, true);
 
+    /**
+     * Настраивает ограничитель попыток аутентификации с заданным временным окном и пределом числа адресов.
+     */
     public AuthRateLimitFilter(Clock clock, int attemptLimit, long windowMillis, int maxAddresses) {
         if (attemptLimit < 1 || windowMillis < 1 || maxAddresses < 1) {
             throw new IllegalArgumentException("Invalid authentication rate limit settings");
@@ -39,8 +49,12 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private static final class Window {
 
         final long started;
+
         int count;
 
+        /**
+         * Создаёт окно учёта попыток с указанным временем начала.
+         */
         Window(long started) {
             this.started = started;
         }
@@ -77,7 +91,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Проверяет аутентификацию или лимиты запросов перед продолжением цепочки фильтров сервлетов.
+     * Проверяет лимит попыток аутентификации для адреса клиента, прежде чем передать запрос дальше по цепочке фильтров.
      */
     @Override
     protected void doFilterInternal(

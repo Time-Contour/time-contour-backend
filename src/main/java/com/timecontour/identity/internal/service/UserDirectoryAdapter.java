@@ -5,10 +5,12 @@ import com.timecontour.shared.Pagination;
 import com.timecontour.identity.api.Person;
 import com.timecontour.identity.api.UserDirectory;
 import com.timecontour.identity.internal.repository.UserRepository;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class UserDirectoryAdapter implements UserDirectory {
     private final UserRepository userRepository;
+
     private final Pagination pagination;
 
     /**
@@ -26,7 +29,7 @@ class UserDirectoryAdapter implements UserDirectory {
     }
 
     /**
-     * Проверяет наличие ресурса в заданной области.
+     * Проверяет существование учётной записи по идентификатору.
      */
     public boolean exists(UUID id) {
         return userRepository.existsById(id);

@@ -7,9 +7,11 @@ import com.timecontour.reports.internal.entity.ShiftReport;
 import com.timecontour.reports.internal.entity.ShiftReportTask;
 import com.timecontour.reports.internal.repository.ShiftReportRepository;
 import com.timecontour.reports.internal.repository.ShiftReportTaskRepository;
+
 import java.time.*;
 import java.util.*;
 import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -20,17 +22,25 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
     private final ProjectAccess projectAccess;
+
     private final ShiftReportRepository shiftReportRepository;
+
     private final ShiftReportTaskRepository shiftReportTaskRepository;
+
     private final Clock clock;
+
     @Value("${app.risk.analysis.max-attempts}")
     private int maxAttempts;
+
     @Value("${app.risk.analysis.lease-duration}")
     private Duration leaseDuration;
+
     @Value("${app.risk.analysis.retry-interval}")
     private Duration retryInterval;
 
-    /** Резервирует готовые отчёты под блокировкой проекта, независимо от очереди задач. */
+    /**
+     * Резервирует готовые отчёты под блокировкой проекта, независимо от очереди задач.
+     */
     public ShiftReportClaim claim(UUID projectId) {
         projectAccess.lock(projectId);
         Instant now = clock.instant();
@@ -41,7 +51,9 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
         return new ShiftReportClaim(projectId, claimToken, snapshots(reports));
     }
 
-    /** Загружает все отчёты исходного пакета, включая уже изменённые или перерезервированные. */
+    /**
+     * Загружает все отчёты исходного пакета, включая уже изменённые или перерезервированные.
+     */
     private List<ShiftReport> claimedReports(ShiftReportClaim claim) {
         List<UUID> reportIds = claim.snapshots().stream().map(ShiftReportSnapshot::id).toList();
         if (reportIds.isEmpty()) {
@@ -50,19 +62,25 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
         return shiftReportRepository.findAllByProjectIdAndIdIn(claim.projectId(), reportIds);
     }
 
-    /** Формирует снимки текущих отчётов одним пакетным запросом связей. */
+    /**
+     * Формирует снимки текущих отчётов одним пакетным запросом связей.
+     */
     @Transactional(readOnly = true)
     public List<ShiftReportSnapshot> currentSnapshots(ShiftReportClaim claim) {
         return snapshots(claimedReports(claim));
     }
 
-    /** Возвращает только отчёты, которыми всё ещё владеет этот запуск. */
+    /**
+     * Возвращает только отчёты, которыми всё ещё владеет этот запуск.
+     */
     private List<ShiftReport> owned(ShiftReportClaim claim) {
         return claimedReports(claim).stream()
             .filter(report -> claim.token().equals(report.getAiClaimToken())).toList();
     }
 
-    /** Проверяет принадлежность и срок всех резервирований до фиксации общего результата. */
+    /**
+     * Проверяет принадлежность и срок всех резервирований до фиксации общего результата.
+     */
     public boolean isCurrent(ShiftReportClaim claim, Instant now) {
         projectAccess.lock(claim.projectId());
         List<ShiftReport> reports = owned(claim);
@@ -70,7 +88,9 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
             && reports.stream().allMatch(report -> report.owned(claim.token(), now));
     }
 
-    /** Завершает только отчёты текущего резервирования после проверки всего пакета. */
+    /**
+     * Завершает только отчёты текущего резервирования после проверки всего пакета.
+     */
     public void complete(ShiftReportClaim claim, String inputHash, Instant now) {
         projectAccess.lock(claim.projectId());
         List<ShiftReport> reports = owned(claim);
@@ -81,7 +101,9 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
         reports.forEach(report -> report.finish(now, inputHash));
     }
 
-    /** Освобождает устаревшие резервирования, не затрагивая новые версии отчётов. */
+    /**
+     * Освобождает устаревшие резервирования, не затрагивая новые версии отчётов.
+     */
     public void discard(ShiftReportClaim claim) {
         projectAccess.lock(claim.projectId());
         Instant now = clock.instant();
@@ -94,14 +116,18 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
         }
     }
 
-    /** Записывает ошибку только для ещё принадлежащих этому запуску отчётов. */
+    /**
+     * Записывает ошибку только для ещё принадлежащих этому запуску отчётов.
+     */
     public void failed(ShiftReportClaim claim) {
         projectAccess.lock(claim.projectId());
         Instant now = clock.instant();
         owned(claim).forEach(report -> report.fail(now, maxAttempts, retryInterval));
     }
 
-    /** Сохраняет стабильный порядок отчётов и идентификаторов связанных задач. */
+    /**
+     * Сохраняет стабильный порядок отчётов и идентификаторов связанных задач.
+     */
     private List<ShiftReportSnapshot> snapshots(List<ShiftReport> reports) {
         if (reports.isEmpty()) {
             return List.of();

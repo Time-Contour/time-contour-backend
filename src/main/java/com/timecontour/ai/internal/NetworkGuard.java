@@ -3,6 +3,9 @@ package com.timecontour.ai.internal;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 public final class NetworkGuard {
+    /**
+     * Запрещает создание экземпляра класса проверки сетевых вызовов.
+     */
     private NetworkGuard() {
     }
 

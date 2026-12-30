@@ -1,9 +1,11 @@
 package com.timecontour.projects.internal.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -48,6 +50,9 @@ public class Project {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    /**
+     * Создаёт проект с основными реквизитами, плановыми сроками и часовым поясом.
+     */
     @Builder
     private Project(String code, String name, String location, String description,
                     LocalDate planStartDate, LocalDate planEndDate, String timezone) {

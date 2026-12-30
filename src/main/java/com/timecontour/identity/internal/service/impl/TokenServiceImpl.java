@@ -12,6 +12,7 @@ import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.entity.RoleName;
 import com.timecontour.identity.internal.entity.User;
 import com.timecontour.identity.internal.service.TokenService;
+
 import java.text.ParseException;
 import java.time.Clock;
 import java.time.Duration;
@@ -22,6 +23,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 import javax.crypto.SecretKey;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,10 +36,16 @@ public class TokenServiceImpl implements TokenService {
     private static final String AUDIENCE = "time-contour-api";
 
     private final SecretKey jwtSecretKey;
+
     private final Clock clock;
+
     private final String issuer;
+
     private final Duration accessTokenTtl;
 
+    /**
+     * Настраивает подпись, издателя и положительный срок действия токенов доступа.
+     */
     public TokenServiceImpl(
         SecretKey jwtSecretKey,
         Clock clock,

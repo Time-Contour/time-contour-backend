@@ -6,11 +6,14 @@ import com.timecontour.projects.internal.entity.Project;
 import com.timecontour.projects.internal.entity.ProjectMember;
 
 public final class ProjectMapper {
+    /**
+     * Запрещает создание экземпляра статического маппера проектов.
+     */
     private ProjectMapper() {
     }
 
     /**
-     * Находит участника проекта.
+     * Преобразует сущность участника проекта в DTO с ролью, отделом и руководителем.
      */
     public static TeamMember member(ProjectMember row) {
         return new TeamMember(row.getId(), row.getUserId(), row.getRole(),

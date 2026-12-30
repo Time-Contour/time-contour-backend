@@ -4,10 +4,12 @@ import com.timecontour.ai.internal.config.AssistantProperties;
 import com.timecontour.ai.internal.dto.GenerationUsage;
 import com.timecontour.ai.internal.repository.UsageRepository;
 import com.timecontour.ai.internal.service.GenerationQuota;
+
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,9 @@ public class GenerationQuotaImpl implements GenerationQuota {
     private static final ZoneId ZONE = ZoneId.of("Europe/Moscow");
 
     private final UsageRepository usageRepository;
+
     private final Clock clock;
+
     private final AssistantProperties assistantProperties;
 
     /**

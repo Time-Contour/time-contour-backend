@@ -27,3 +27,14 @@ ij_java_if_brace_force = always
 ij_java_for_brace_force = always
 ij_java_while_brace_force = always
 ij_java_do_while_brace_force = always
+
+max_line_length = 120
+ij_java_continuation_indent_size = 4
+ij_java_blank_lines_around_field = 1
+ij_java_blank_lines_around_field_in_interface = 1
+ij_java_field_annotation_wrap = on_every_item
+ij_java_method_annotation_wrap = on_every_item
+ij_java_class_annotation_wrap = on_every_item
+ij_java_keep_simple_methods_in_one_line = false
+ij_java_keep_simple_classes_in_one_line = false
+ij_java_keep_control_statement_in_one_line = false

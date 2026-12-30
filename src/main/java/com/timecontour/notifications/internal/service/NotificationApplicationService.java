@@ -1,6 +1,7 @@
 package com.timecontour.notifications.internal.service;
 
 import com.timecontour.notifications.internal.dto.NotificationFeed;
+
 import java.util.UUID;
 
 public interface NotificationApplicationService {

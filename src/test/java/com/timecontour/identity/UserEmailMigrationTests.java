@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
+
 import liquibase.Contexts;
 import liquibase.LabelExpression;
 import liquibase.Liquibase;
@@ -21,6 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UserEmailMigrationTests {
 
+    /**
+     * Проверяет сохранение данных и уникальность нормализованных адресов электронной почты после миграции.
+     */
     @Test
     void migrationPreservesDataAndEnforcesUniqueNormalizedEmails() throws Exception {
         try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID());

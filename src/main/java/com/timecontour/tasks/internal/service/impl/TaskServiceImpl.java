@@ -15,9 +15,11 @@ import com.timecontour.tasks.internal.repository.TaskRelationRepository;
 import com.timecontour.tasks.internal.repository.TaskRepository;
 import com.timecontour.tasks.internal.service.TaskQuery;
 import com.timecontour.tasks.internal.service.TaskService;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.*;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -31,34 +33,49 @@ import static com.timecontour.shared.Checks.*;
 @RequiredArgsConstructor
 public class TaskServiceImpl implements TaskService {
     private final ProjectAccess projectAccess;
+
     private final TaskQuery taskQuery;
+
     private final TaskPolicy taskPolicy;
+
     private final TaskRepository taskRepository;
+
     private final TaskCommentRepository taskCommentRepository;
+
     private final TaskRelationRepository taskRelationRepository;
+
     private final ApplicationEventPublisher eventPublisher;
+
     private final Clock clock;
 
-    /** Не позволяет удалить участника или отдел, на которые ещё назначены задачи. */
+    /**
+     * Не позволяет удалить участника или отдел, на которые ещё назначены задачи.
+     */
     @EventListener
     public void checkTransfer(BeforeTransfer event) {
         conflict(event.memberId() != null ? !taskRepository.existsByAssigneeMemberId(event.memberId())
             : !taskRepository.existsByDepartmentId(event.departmentId()), "Сначала переназначьте задачи.");
     }
 
-    /** Проверяет доступ к задаче и конкретному действию. */
+    /**
+     * Проверяет доступ к задаче и конкретному действию.
+     */
     private Task authorize(Team team, UUID taskId, String action) {
         Task task = taskQuery.readable(team, taskId);
         allow(taskPolicy.actions(team, task).contains(action));
         return task;
     }
 
-    /** Отклоняет запись на основе устаревшей версии. */
+    /**
+     * Отклоняет запись на основе устаревшей версии.
+     */
     private void checkVersion(Task task, Long version) {
         conflict(version != null && version == task.getVersion(), "Задача изменилась. Обновите страницу.");
     }
 
-    /** Создаёт задачу в отделе, которым управляет текущий пользователь. */
+    /**
+     * Создаёт задачу в отделе, которым управляет текущий пользователь.
+     */
     public UUID create(UUID userId, UUID projectId, TaskInput input) {
         Team team = projectAccess.write(projectId, userId);
         allow(team.leads(input.departmentId()));
@@ -75,7 +92,9 @@ public class TaskServiceImpl implements TaskService {
         return task.getId();
     }
 
-    /** Сохраняет изменения задачи после проверки роли, отдела и версии. */
+    /**
+     * Сохраняет изменения задачи после проверки роли, отдела и версии.
+     */
     public void update(UUID userId, UUID projectId, UUID taskId, TaskInput input) {
         Team team = projectAccess.write(projectId, userId);
         Task task = authorize(team, taskId, "edit");
@@ -86,7 +105,9 @@ public class TaskServiceImpl implements TaskService {
         assign(team, task, input.assigneeMemberId());
     }
 
-    /** Не удаляет задачи, на которые ссылаются отчёты, связи или комментарии. */
+    /**
+     * Не удаляет задачи, на которые ссылаются отчёты, связи или комментарии.
+     */
     public void delete(UUID userId, UUID projectId, UUID taskId) {
         Team team = projectAccess.write(projectId, userId);
         Task task = authorize(team, taskId, "edit");
@@ -96,7 +117,9 @@ public class TaskServiceImpl implements TaskService {
         taskRepository.delete(task);
     }
 
-    /** Назначает исполнителя из доступных текущему пользователю участников. */
+    /**
+     * Назначает исполнителя из доступных текущему пользователю участников.
+     */
     public void assign(UUID userId, UUID projectId, UUID taskId, TaskAssignmentRequest input) {
         Team team = projectAccess.write(projectId, userId);
         Task task = authorize(team, taskId, "assign");
@@ -105,7 +128,9 @@ public class TaskServiceImpl implements TaskService {
         assign(team, task, input.assigneeMemberId());
     }
 
-    /** Проверяет назначение и публикует событие только при изменении исполнителя. */
+    /**
+     * Проверяет назначение и публикует событие только при изменении исполнителя.
+     */
     private void assign(Team team, Task task, UUID memberId) {
         if (memberId != null && !Objects.equals(memberId, task.getAssigneeMemberId())) {
             allow(taskPolicy.candidate(team, task, team.member(memberId)));
@@ -122,7 +147,9 @@ public class TaskServiceImpl implements TaskService {
         }
     }
 
-    /** Идемпотентно создаёт текстовый комментарий и сбрасывает анализ задачи. */
+    /**
+     * Идемпотентно создаёт текстовый комментарий и сбрасывает анализ задачи.
+     */
     public UUID comment(UUID userId, UUID projectId, UUID taskId, TaskCommentRequest input) {
         Team team = projectAccess.write(projectId, userId);
         Task task = authorize(team, taskId, "comment");
@@ -139,19 +166,25 @@ public class TaskServiceImpl implements TaskService {
         return commentId;
     }
 
-    /** Создаёт связь двух доступных задач проекта. */
+    /**
+     * Создаёт связь двух доступных задач проекта.
+     */
     public void link(UUID userId, UUID projectId, UUID taskId, TaskRelationRequest input) {
         Team team = projectAccess.write(projectId, userId);
         connect(team, authorize(team, taskId, "edit"), input.relatedTaskId(), true);
     }
 
-    /** Удаляет указанную связь задач. */
+    /**
+     * Удаляет указанную связь задач.
+     */
     public void unlink(UUID userId, UUID projectId, UUID taskId, UUID relatedTaskId) {
         Team team = projectAccess.write(projectId, userId);
         connect(team, authorize(team, taskId, "edit"), relatedTaskId, false);
     }
 
-    /** Сохраняет изменение графа и сбрасывает анализ обеих затронутых задач. */
+    /**
+     * Сохраняет изменение графа и сбрасывает анализ обеих затронутых задач.
+     */
     private void connect(Team team, Task task, UUID relatedTaskId, boolean add) {
         require(!task.getId().equals(relatedTaskId), "Задача не может ссылаться на себя.");
         Task relatedTask = taskQuery.readable(team, relatedTaskId);
@@ -168,7 +201,9 @@ public class TaskServiceImpl implements TaskService {
         relatedTask.changed(clock.instant());
     }
 
-    /** Меняет статус только руководитель проекта или руководитель соответствующего отдела. */
+    /**
+     * Меняет статус только руководитель проекта или руководитель соответствующего отдела.
+     */
     public void status(UUID userId, UUID projectId, UUID taskId, TaskStatusRequest input) {
         Team team = projectAccess.write(projectId, userId);
         Task task = authorize(team, taskId, "status");
@@ -176,17 +211,23 @@ public class TaskServiceImpl implements TaskService {
         task.changeStatus(input.status(), clock.instant());
     }
 
-    /** Совместимость с прежним маршрутом передачи на проверку. */
+    /**
+     * Совместимость с прежним маршрутом передачи на проверку.
+     */
     public void submit(UUID userId, UUID projectId, UUID taskId) {
         authorize(projectAccess.write(projectId, userId), taskId, "status").changeStatus("ON_REVIEW", clock.instant());
     }
 
-    /** Совместимость с прежним маршрутом приёмки. */
+    /**
+     * Совместимость с прежним маршрутом приёмки.
+     */
     public void accept(UUID userId, UUID projectId, UUID taskId) {
         authorize(projectAccess.write(projectId, userId), taskId, "status").changeStatus("ACCEPTED", clock.instant());
     }
 
-    /** Возвращает задачу в работу; замечание хранится как комментарий. */
+    /**
+     * Возвращает задачу в работу; замечание хранится как комментарий.
+     */
     public void revise(UUID userId, UUID projectId, UUID taskId, TaskReviewRequest input) {
         Task task = authorize(projectAccess.write(projectId, userId), taskId, "status");
         task.changeStatus("IN_PROGRESS", clock.instant());

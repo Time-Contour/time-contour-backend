@@ -14,12 +14,14 @@ import com.timecontour.projects.internal.repository.DepartmentRepository;
 import com.timecontour.projects.internal.repository.ProjectMemberRepository;
 import com.timecontour.projects.internal.repository.ProjectRepository;
 import com.timecontour.shared.Checks;
+
 import java.time.*;
 import java.util.*;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +31,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ProjectAccessImpl implements ProjectAccess {
     private final ProjectRepository projectRepository;
+
     private final ProjectAiUsageRepository projectAiUsageRepository;
+
     private final ProjectProperties projectProperties;
+
     private final DepartmentRepository departmentRepository;
+
     private final ProjectMemberRepository projectMemberRepository;
+
     private final UserDirectory userDirectory;
 
     /**

@@ -16,6 +16,7 @@ import com.timecontour.identity.internal.service.exception.AccountException.Reas
 import com.timecontour.identity.internal.service.exception.AccountException;
 import com.timecontour.identity.internal.service.impl.TokenServiceImpl;
 import com.timecontour.shared.ClockConfig;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,6 +25,7 @@ import java.util.Map.Entry;
 import java.util.Map;
 import java.util.UUID;
 import javax.crypto.SecretKey;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,13 +63,17 @@ class AuthHttpTests {
     private static final String LOGIN_JSON = """
         {"email":"user@example.test","password":"correct-password"}
         """;
+
     private static final String REGISTER_JSON = """
         {"email":"user@example.test","password":"correct-password","firstName":"Иван","lastName":"Иванов"}
         """;
 
     private AnnotationConfigWebApplicationContext applicationContext;
+
     private MockMvc mockMvc;
+
     private User user;
+
     private TokenService tokenService;
 
     @TestConfiguration
@@ -76,26 +82,41 @@ class AuthHttpTests {
     @Import({SecurityConfig.class, JwtConfig.class, ClockConfig.class, TokenServiceImpl.class, ApiExceptionHandler.class})
     static class TestConfig {
 
+        /**
+         * Создаёт подмену сервиса пользователей для HTTP-тестов.
+         */
         @Bean
         UserService userService() {
             return mock(UserService.class);
         }
 
+        /**
+         * Создаёт подмену сервиса аутентификации.
+         */
         @Bean
         AuthService authService() {
             return mock(AuthService.class);
         }
 
+        /**
+         * Создаёт контроллер профиля с тестовыми сервисами.
+         */
         @Bean
         UserController userController(UserService userService, AuthService authService) {
             return new UserController(userService, authService);
         }
 
+        /**
+         * Создаёт контроллер аутентификации с тестовым сервисом.
+         */
         @Bean
         AuthController authController(AuthService authService) {
             return new AuthController(authService);
         }
 
+        /**
+         * Регистрирует тестовый контроллер проверки полномочий методов.
+         */
         @Bean
         AdminMethodController adminMethodController() {
             return new AdminMethodController();
@@ -105,6 +126,9 @@ class AuthHttpTests {
     @RestController
     static class AdminMethodController {
 
+        /**
+         * Возвращает контрольный ответ при доступе с ролью администратора.
+         */
         @GetMapping("/api/v1/method-security-test")
         @PreAuthorize("hasRole('ADMIN')")
         public ResponseEntity<String> adminOnly() {
@@ -112,6 +136,9 @@ class AuthHttpTests {
         }
     }
 
+    /**
+     * Настраивает тестовый веб-контекст, безопасность и MockMvc перед каждым сценарием.
+     */
     @BeforeEach
     void setup() {
         applicationContext = new AnnotationConfigWebApplicationContext();
@@ -148,11 +175,17 @@ class AuthHttpTests {
         ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
     }
 
+    /**
+     * Закрывает тестовый веб-контекст после сценария.
+     */
     @AfterEach
     void close() {
         applicationContext.close();
     }
 
+    /**
+     * Проверяет отказ в доступе к профилю без JWT, с неверным или просроченным токеном.
+     */
     @Test
     void protectedProfileRejectsMissingInvalidAndExpiredTokens() throws Exception {
         mockMvc.perform(get("/api/v1/users/me"))
@@ -172,6 +205,9 @@ class AuthHttpTests {
             .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Проверяет определение профиля по субъекту JWT без раскрытия учётных данных и лишних ролей.
+     */
     @Test
     void bearerSubjectSelectsProfileWithoutExposingRolesOrCredentials() throws Exception {
         when(applicationContext.getBean(UserService.class).getCurrentUser(user.getId()))
@@ -192,6 +228,9 @@ class AuthHttpTests {
             .andExpect(status().isForbidden());
     }
 
+    /**
+     * Проверяет серверные полномочия метода независимо от правил URL.
+     */
     @Test
     void preAuthorizeEnforcesMethodRoleIndependentlyOfUrlRules() throws Exception {
         mockMvc.perform(get("/api/v1/method-security-test")
@@ -205,6 +244,9 @@ class AuthHttpTests {
             .andExpect(status().isOk());
     }
 
+    /**
+     * Проверяет публичность, валидацию и запрет кеширования ответов входа и регистрации.
+     */
     @Test
     void loginAndRegistrationArePublicValidatedAndNeverCached() throws Exception {
         AuthResponse response = tokenService.issue(user);
@@ -224,6 +266,9 @@ class AuthHttpTests {
             .andExpect(status().isBadRequest());
     }
 
+    /**
+     * Проверяет отклонение запросов входа после исчерпания числа допустимых попыток.
+     */
     @Test
     void loginRateLimitRejectsExcessAttempts() throws Exception {
         when(applicationContext.getBean(AuthService.class).login(any())).thenReturn(tokenService.issue(user));
@@ -237,6 +282,9 @@ class AuthHttpTests {
             .andExpect(header().exists("Retry-After"));
     }
 
+    /**
+     * Проверяет перевод причин ошибок учётных записей в соответствующие HTTP-статусы.
+     */
     @Test
     void accountFailuresAreTranslatedToHttpStatusesByControllerAdvice() throws Exception {
         AuthService authService = applicationContext.getBean(AuthService.class);
@@ -254,6 +302,9 @@ class AuthHttpTests {
         }
     }
 
+    /**
+     * Проверяет разрешение настроенного источника frontend и отклонение постороннего источника.
+     */
     @Test
     void corsAcceptsConfiguredFrontendAndRejectsForeignOrigin() throws Exception {
         mockMvc.perform(options("/api/v1/users/me")

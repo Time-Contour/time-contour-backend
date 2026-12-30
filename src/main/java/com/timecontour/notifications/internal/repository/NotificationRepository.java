@@ -3,9 +3,11 @@ package com.timecontour.notifications.internal.repository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
 import com.timecontour.notifications.internal.entity.UserNotification;
+
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -21,7 +23,9 @@ public interface NotificationRepository extends JpaRepository<UserNotification, 
      */
     Page<UserNotification> findByUserIdOrderByCreatedAtDescIdDesc(UUID userId, Pageable pageable);
 
-    /** Подсчитывает все непрочитанные уведомления пользователя. */
+    /**
+     * Подсчитывает все непрочитанные уведомления пользователя.
+     */
     long countByUserIdAndReadFalse(UUID userId);
 
     /**
@@ -29,6 +33,9 @@ public interface NotificationRepository extends JpaRepository<UserNotification, 
      */
     Optional<UserNotification> findByIdAndUserId(UUID id, UUID userId);
 
+    /**
+     * Сохраняет уведомление идемпотентно: повторная доставка с тем же идентификатором не создаёт дубликат.
+     */
     @Modifying
     @Query(value = """
         insert into notifications(id, user_id, message, kind, is_read, created_at)

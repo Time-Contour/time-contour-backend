@@ -4,7 +4,9 @@ import com.timecontour.ai.api.RiskAnalysis;
 import com.timecontour.ai.api.dto.RiskAnalysisResult;
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.risks.internal.dto.RiskJob;
+
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,7 +20,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RiskScheduler {
     private final ProjectAccess projectAccess;
+
     private final RiskTransactions riskTransactions;
+
     private final RiskAnalysis riskAnalysis;
 
     @Configuration

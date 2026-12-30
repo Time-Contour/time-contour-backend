@@ -10,6 +10,9 @@ public class AccountException extends RuntimeException {
 
     private final Reason reason;
 
+    /**
+     * Создаёт исключение учётной записи с машинной причиной и сообщением для клиента.
+     */
     public AccountException(Reason reason, String message) {
         super(message);
         this.reason = reason;

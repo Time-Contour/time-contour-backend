@@ -13,12 +13,14 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
+
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -66,6 +68,9 @@ public class User {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    /**
+     * Создаёт учётную запись с хешем пароля и системной ролью пользователя по умолчанию.
+     */
     @Builder
     private User(String email, String firstName, String lastName, String passwordHash) {
         this.email = email;
@@ -93,7 +98,7 @@ public class User {
     }
 
     /**
-     * Проверяет учётные данные и изменяет нормализованный адрес электронной почты.
+     * Заменяет сохранённый адрес электронной почты уже проверенным и нормализованным значением.
      */
     public void changeEmail(String normalizedEmail) {
         if (normalizedEmail == null || normalizedEmail.isBlank()) {

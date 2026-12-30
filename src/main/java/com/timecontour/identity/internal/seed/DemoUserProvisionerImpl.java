@@ -4,8 +4,10 @@ import com.timecontour.identity.api.DemoUserProvisioner;
 import com.timecontour.identity.internal.entity.RoleName;
 import com.timecontour.identity.internal.entity.User;
 import com.timecontour.identity.internal.repository.UserRepository;
+
 import java.util.Locale;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class DemoUserProvisionerImpl implements DemoUserProvisioner {
     private final UserRepository userRepository;
+
     private final PasswordEncoder passwordEncoder;
 
     /**

@@ -1,7 +1,9 @@
 package com.timecontour.tasks.internal.repository;
 
 import com.timecontour.tasks.internal.entity.TaskComment;
+
 import java.util.*;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
@@ -13,7 +15,7 @@ public interface TaskCommentRepository extends JpaRepository<TaskComment, UUID> 
     Page<TaskComment> findByTaskIdOrderByCreatedAtDescIdDesc(UUID task, Pageable page);
 
     /**
-     * Проверяет наличие записи по идентификатору задачи.
+     * Проверяет, есть ли у задачи сохранённые комментарии.
      */
     boolean existsByTaskId(UUID task);
 

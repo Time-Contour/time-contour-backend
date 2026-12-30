@@ -3,6 +3,7 @@ package com.timecontour.ai.internal.service;
 import com.timecontour.ai.internal.config.AssistantProperties;
 import com.timecontour.ai.internal.repository.UsageRepository;
 import com.timecontour.ai.internal.service.impl.GenerationQuotaImpl;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,6 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,9 +39,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class GenerationQuotaTest {
     @Autowired
     private UsageRepository repository;
+
     @Autowired
     private TransactionTemplate tx;
 
+    /**
+     * Проверяет применение настроенного лимита и отсутствие отрицательного остатка при его уменьшении.
+     */
     @Test
     void configuredLimitIsUsedAndDecreaseCannotReturnNegativeRemaining() {
         UUID user = UUID.randomUUID();
@@ -54,6 +60,9 @@ class GenerationQuotaTest {
         assertEquals(0, reduced.get(user).remaining());
     }
 
+    /**
+     * Проверяет конкурентное резервирование, изоляцию пользователей, возврат квоты и её сброс в полночь.
+     */
     @Test
     void concurrentLimitIsolationRefundAndMidnight() throws Exception {
         UUID user = UUID.randomUUID();
@@ -73,7 +82,9 @@ class GenerationQuotaTest {
                     rejected.incrementAndGet();
                 }
             })).toList();
-            for (Future<?> result : results) result.get();
+            for (Future<?> result : results) {
+                result.get();
+            }
         }
         assertEquals(50, accepted.get());
         assertEquals(10, rejected.get());

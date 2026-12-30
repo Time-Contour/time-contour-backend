@@ -12,8 +12,10 @@ import com.timecontour.projects.internal.dto.ProjectCreateRequest;
 import com.timecontour.projects.internal.dto.ProjectView;
 import com.timecontour.projects.internal.service.OrganizationService;
 import jakarta.validation.Valid;
+
 import java.util.List;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,7 +28,7 @@ public class OrganizationController {
     private final OrganizationService organizationService;
 
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу доступных пользователю проектов с поиском по коду или названию.
      */
     @GetMapping
     public PageResult<ProjectView> list(@AuthenticationPrincipal UUID user, @RequestParam(required = false) String q,
@@ -34,14 +36,16 @@ public class OrganizationController {
         return organizationService.list(user, q, page);
     }
 
-    /** Возвращает доступный пользователю проект. */
+    /**
+     * Возвращает доступный пользователю проект.
+     */
     @GetMapping("/{id}")
     public ProjectView project(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
         return organizationService.project(user, id);
     }
 
     /**
-     * Создаёт запрошенный ресурс после проверки данных и полномочий.
+     * Создаёт проект с назначенным руководителем; операция доступна системному администратору.
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -55,8 +59,8 @@ public class OrganizationController {
      */
     @GetMapping("/candidates")
     public PageResult<Person> directory(@AuthenticationPrincipal UUID user,
-                                  @RequestParam(required = false) String q,
-                                  @RequestParam(required = false) Integer page) {
+                                        @RequestParam(required = false) String q,
+                                        @RequestParam(required = false) Integer page) {
         return organizationService.directory(user, q, page);
     }
 
@@ -74,7 +78,7 @@ public class OrganizationController {
      */
     @GetMapping("/{id}/departments")
     public PageResult<TeamDepartment> units(@AuthenticationPrincipal UUID user,
-                                      @PathVariable UUID id, @RequestParam(required = false) Integer page) {
+                                            @PathVariable UUID id, @RequestParam(required = false) Integer page) {
         return organizationService.units(user, id, page);
     }
 
@@ -113,13 +117,13 @@ public class OrganizationController {
     }
 
     /**
-     * Возвращает подходящих кандидатов с учётом заданных фильтров.
+     * Возвращает страницу кандидатов для участия в проекте с отметкой уже назначенных пользователей.
      */
     @GetMapping({"/{id}/candidates", "/{id}/member-candidates"})
     public PageResult<CandidateView> candidates(@AuthenticationPrincipal UUID user,
-                                          @PathVariable UUID id,
-                                          @RequestParam(required = false) String q,
-                                          @RequestParam(required = false) Integer page) {
+                                                @PathVariable UUID id,
+                                                @RequestParam(required = false) String q,
+                                                @RequestParam(required = false) Integer page) {
         return organizationService.candidates(user, id, q, page);
     }
 
@@ -135,7 +139,7 @@ public class OrganizationController {
     }
 
     /**
-     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
+     * Добавляет участника в проект с проверкой допустимой роли, отдела и руководителя.
      */
     @PostMapping("/{id}/members")
     @ResponseStatus(HttpStatus.CREATED)
@@ -146,7 +150,7 @@ public class OrganizationController {
     }
 
     /**
-     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
+     * Изменяет назначение участника проекта после проверки полномочий, роли, отдела и зависимых назначений.
      */
     @RequestMapping(path = "/{id}/members/{member}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -158,7 +162,7 @@ public class OrganizationController {
     }
 
     /**
-     * Удаляет участника или ресурс проекта после проверки полномочий.
+     * Удаляет участника из проекта, если его назначение не связано с зависимыми данными.
      */
     @DeleteMapping("/{id}/members/{member}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

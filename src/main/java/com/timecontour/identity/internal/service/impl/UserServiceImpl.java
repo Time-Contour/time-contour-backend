@@ -8,7 +8,9 @@ import com.timecontour.identity.internal.mapper.UserMapper;
 import com.timecontour.identity.internal.repository.UserRepository;
 import com.timecontour.identity.internal.service.UserService;
 import com.timecontour.identity.internal.service.exception.AccountException;
+
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -21,7 +23,9 @@ import static com.timecontour.identity.internal.service.exception.AccountExcepti
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+
     private final UserMapper userMapper;
+
     private final ApplicationEventPublisher eventPublisher;
 
     /**

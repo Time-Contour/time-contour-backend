@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -20,6 +21,9 @@ public class AiUsage {
     @Column(nullable = false)
     private int used;
 
+    /**
+     * Конструктор для восстановления записи учёта генераций средствами JPA.
+     */
     protected AiUsage() {
     }
 }

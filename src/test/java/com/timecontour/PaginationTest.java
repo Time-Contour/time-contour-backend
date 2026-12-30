@@ -8,6 +8,9 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PaginationTest {
+    /**
+     * Проверяет единый размер страницы, предельный номер и выбранную сортировку.
+     */
     @Test
     void configuredSizeAndMaximumApplyToEveryPage() {
         Pagination pagination = new Pagination(7, 3);

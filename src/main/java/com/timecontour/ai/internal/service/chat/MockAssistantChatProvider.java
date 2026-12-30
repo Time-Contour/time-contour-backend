@@ -1,6 +1,7 @@
 package com.timecontour.ai.internal.service.chat;
 
 import java.util.List;
+
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;

@@ -11,12 +11,14 @@ import com.timecontour.identity.internal.config.SecurityConfig;
 import com.timecontour.identity.internal.controller.ApiExceptionHandler;
 import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.shared.ClockConfig;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -49,37 +51,58 @@ class AssistantHttpTest {
     @EnableWebMvc
     @Import({SecurityConfig.class, ClockConfig.class, ApiExceptionHandler.class, GenerationUsageServiceImpl.class, UsageController.class})
     static class Config {
+        /**
+         * Предоставляет тестовые ограничения контекста и квоты ассистента.
+         */
         @Bean
         AssistantProperties assistantProperties() {
             return new AssistantProperties(16000, 50, Duration.ofSeconds(165));
         }
 
+        /**
+         * Подменяет провайдер анализа рисков без сетевых вызовов.
+         */
         @Bean
         RiskExplanationProvider risks() {
             return mock(RiskExplanationProvider.class);
         }
 
+        /**
+         * Предоставляет подмену сервиса JWT для HTTP-тестов.
+         */
         @Bean
         TokenService tokens() {
             return mock(TokenService.class);
         }
 
+        /**
+         * Предоставляет подмену сервиса учёта дневной квоты.
+         */
         @Bean
         GenerationQuota quota() {
             return mock(GenerationQuota.class);
         }
 
+        /**
+         * Предоставляет подмену сервиса подготовки диалога.
+         */
         @Bean
         AssistantChatService chat() {
             return mock(AssistantChatService.class);
         }
 
+        /**
+         * Создаёт контроллер ассистента с тестовыми зависимостями.
+         */
         @Bean
         AssistantController controller(AssistantChatService chat, GenerationQuota quota, AssistantProperties assistantProperties) {
             return new AssistantController(new ChatStreamServiceImpl(chat, quota, assistantProperties));
         }
     }
 
+    /**
+     * Формирует авторизованный HTTP-запрос к потоковому API ассистента с указанным сообщением.
+     */
     private MockHttpServletRequestBuilder question(String content) {
         return post("/api/v1/assistant/chat").header("Authorization", "Bearer test")
             .contentType(MediaType.APPLICATION_JSON)
@@ -89,6 +112,9 @@ class AssistantHttpTest {
                 """.formatted(content));
     }
 
+    /**
+     * Проверяет валидацию запроса, выдачу событий SSE, ошибки асинхронного ответа и исчерпание квоты.
+     */
     @Test
     void validationStreamingAsyncDispatchFailureAndLimit() throws Exception {
         try (AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext()) {

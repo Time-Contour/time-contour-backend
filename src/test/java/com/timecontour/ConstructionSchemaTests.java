@@ -1,11 +1,13 @@
 package com.timecontour;
 
 import jakarta.persistence.EntityManager;
+
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
+
 import liquibase.changelog.ChangeSet;
 import liquibase.database.core.PostgresDatabase;
 import liquibase.database.jvm.JdbcConnection;
@@ -32,13 +34,20 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class ConstructionSchemaTests {
     @Autowired
     private EntityManager em;
+
     @Autowired
     private javax.sql.DataSource dataSource;
 
+    /**
+     * Выполняет контрольный SQL-запрос и возвращает числовой результат.
+     */
     private long count(String sql) {
         return ((Number) em.createNativeQuery(sql).getSingleResult()).longValue();
     }
 
+    /**
+     * Проверяет совместимость Liquibase с прежними авторами и путями уже применённых миграций.
+     */
     @Test
     void existingInstallationRecognizesOldAuthorsAndSqlPaths() throws Exception {
         // Для имитации предыдущей версии изменяется только эта одноразовая база данных CI.
@@ -62,6 +71,10 @@ class ConstructionSchemaTests {
     }
 
     // Выделенная пустая база данных CI. Применяем предыдущую схему до запуска миграций и проверки схемы Spring Boot.
+
+    /**
+     * Подготавливает схему прежней версии для проверки обновления существующей установки.
+     */
     @DynamicPropertySource
     static void legacy(DynamicPropertyRegistry properties) throws Exception {
         try (Connection connection = DriverManager.getConnection("jdbc:postgresql://localhost:5432/timecontour_ci",
@@ -105,6 +118,9 @@ class ConstructionSchemaTests {
         }
     }
 
+    /**
+     * Проверяет сохранение исторических строк и связей задач при упрощении схемы.
+     */
     @Test
     void migrationPreservesLegacyRowsAndLinks() {
         List<String> assertions = List.of(
@@ -113,9 +129,14 @@ class ConstructionSchemaTests {
             "select count(*) from task_relations where task_id<related_task_id",
             "select count(*) from time_contour_archive.work_reports",
             "select count(*) from tasks where title='Заказ' and id<>md5('w')::uuid");
-        for (String sql : assertions) Assertions.assertEquals(1, count(sql));
+        for (String sql : assertions) {
+            Assertions.assertEquals(1, count(sql));
+        }
     }
 
+    /**
+     * Проверяет сохранение данных уведомлений и ограничений после переименования таблицы.
+     */
     @Test
     void migrationRenamesNotificationsPreservingDataAndConstraints() {
         Assertions.assertEquals(1, count("""
@@ -133,6 +154,9 @@ class ConstructionSchemaTests {
             """));
     }
 
+    /**
+     * Проверяет переименование уведомлений при наличии прежней SQL-миграции.
+     */
     @Test
     void renameNotificationsSupportsPreviousSqlMigration() throws Exception {
         // В отдельной схеме воспроизводим имя внешнего ключа, созданное старой SQL-миграцией 009.
@@ -191,6 +215,9 @@ class ConstructionSchemaTests {
         }
     }
 
+    /**
+     * Проверяет наличие обязательных таблиц и ограничений схемы проекта после миграций.
+     */
     @Test
     void liquibaseCreatesConstructionWorkspaceSchema() {
         for (String table : List.of("users", "user_credentials", "user_roles", "projects",

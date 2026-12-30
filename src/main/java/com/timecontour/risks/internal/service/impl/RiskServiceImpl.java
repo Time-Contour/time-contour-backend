@@ -15,10 +15,12 @@ import com.timecontour.risks.internal.repository.RiskRepository;
 import com.timecontour.risks.internal.service.RiskService;
 import com.timecontour.shared.Checks;
 import com.timecontour.tasks.api.TaskFacade;
+
 import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.data.domain.Page;
@@ -33,10 +35,15 @@ import static com.timecontour.shared.Checks.*;
 @Transactional(readOnly = true)
 public class RiskServiceImpl implements RiskService {
     private final ProjectAccess projectAccess;
+
     private final TaskFacade taskFacade;
+
     private final RiskAnalysis riskAnalysis;
+
     private final RiskRepository riskRepository;
+
     private final Clock clock;
+
     private final Pagination pagination;
 
     /**
@@ -47,7 +54,7 @@ public class RiskServiceImpl implements RiskService {
     }
 
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами статуса, критичности и категории.
      */
     public RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page) {
         return feed(projectAccess.read(id, user), null, status, severity, category, true, page);
@@ -116,7 +123,7 @@ public class RiskServiceImpl implements RiskService {
     }
 
     /**
-     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
+     * Изменяет статус актуального риска после проверки права управления рисками проекта.
      */
     @Transactional
     public void change(UUID user, UUID id, UUID risk, RiskStatusRequest input) {

@@ -2,6 +2,7 @@ package com.timecontour.risks.internal.dto;
 
 import com.timecontour.ai.api.dto.RiskRecommendation;
 import com.timecontour.risks.internal.entity.AiRisk;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;

@@ -4,6 +4,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 public final class Checks {
+    /**
+     * Запрещает создание экземпляра класса общих проверок.
+     */
     private Checks() {
     }
 
@@ -35,7 +38,7 @@ public final class Checks {
     }
 
     /**
-     * Формирует HTTP-ошибку для отсутствующего ресурса.
+     * Формирует исключение HTTP 404 для отсутствующего ресурса.
      */
     public static ResponseStatusException missing() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Запись не найдена.");

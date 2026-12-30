@@ -2,6 +2,7 @@ package com.timecontour;
 
 import java.io.StringWriter;
 import java.nio.file.Path;
+
 import liquibase.Contexts;
 import liquibase.LabelExpression;
 import liquibase.Liquibase;
@@ -13,12 +14,17 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Проверяет генерацию PostgreSQL DDL новых YAML-миграций без обращения к рабочей БД. */
+/**
+ * Проверяет генерацию PostgreSQL DDL новых YAML-миграций без обращения к рабочей БД.
+ */
 class MigrationDefinitionTest {
+    /**
+     * Проверяет генерацию PostgreSQL DDL для новых миграций без подключения к рабочей БД.
+     */
     @Test
     void newMigrationsGeneratePostgresSql(@TempDir Path tempDirectory) throws Exception {
         try (ClassLoaderResourceAccessor resources = new ClassLoaderResourceAccessor()) {
-            for (String migration : new String[] {"011-shift-reports", "012-simplify-tasks", "013-project-ai-usage"}) {
+            for (String migration : new String[]{"011-shift-reports", "012-simplify-tasks", "013-project-ai-usage"}) {
                 PostgresDatabase database = new PostgresDatabase();
                 String historyFile = tempDirectory.resolve(migration + ".csv").toString().replace('\\', '/');
                 database.setConnection(new OfflineConnection("offline:postgresql?version=17&changeLogFile=" + historyFile, resources));

@@ -5,6 +5,7 @@ import com.timecontour.identity.internal.dto.EmailChangeRequest;
 import com.timecontour.identity.internal.dto.LoginRequest;
 import com.timecontour.identity.internal.dto.PasswordChangeRequest;
 import com.timecontour.identity.internal.dto.RegistrationRequest;
+
 import java.util.UUID;
 
 public interface AuthService {

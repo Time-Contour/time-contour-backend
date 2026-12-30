@@ -1,6 +1,7 @@
 package com.timecontour.notifications.internal.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -28,9 +29,15 @@ public class UserNotification {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /**
+     * Конструктор для восстановления уведомления средствами JPA.
+     */
     protected UserNotification() {
     }
 
+    /**
+     * Создаёт непрочитанное уведомление указанного получателя с текстом и типом.
+     */
     public UserNotification(UUID userId, String message, String kind) {
         this.userId = userId;
         this.message = message;

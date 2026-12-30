@@ -1,11 +1,13 @@
 package com.timecontour.identity;
 
 import com.timecontour.identity.internal.config.JwtConfig;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.Map;
 import javax.crypto.SecretKey;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.SpringApplication;
@@ -22,6 +24,9 @@ class JwtConfigTests {
     @TempDir
     private Path configDirectory;
 
+    /**
+     * Проверяет локальный запуск с резервной конфигурацией JWT без дополнительных файлов окружения.
+     */
     @Test
     void localStartupUsesFallbackWithoutAdditionalEnvFiles() {
         try (ConfigurableApplicationContext applicationContext = application().run()) {
@@ -31,6 +36,9 @@ class JwtConfigTests {
         }
     }
 
+    /**
+     * Проверяет приоритет переданных значений секрета и издателя над локальными настройками.
+     */
     @Test
     void injectedDockerValuesOverrideDevelopmentFallback() {
         String dockerSecret = Base64.getEncoder().encodeToString(new byte[32]);
@@ -46,6 +54,9 @@ class JwtConfigTests {
         }
     }
 
+    /**
+     * Создаёт изолированное тестовое приложение без системных переменных окружения.
+     */
     private SpringApplication application() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);

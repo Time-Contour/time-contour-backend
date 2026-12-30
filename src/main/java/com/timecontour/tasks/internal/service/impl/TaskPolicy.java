@@ -3,9 +3,11 @@ package com.timecontour.tasks.internal.service.impl;
 import com.timecontour.projects.api.Team;
 import com.timecontour.projects.api.dto.TeamMember;
 import com.timecontour.tasks.internal.entity.Task;
+
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+
 import org.springframework.stereotype.Component;
 
 import static com.timecontour.projects.api.Role.*;

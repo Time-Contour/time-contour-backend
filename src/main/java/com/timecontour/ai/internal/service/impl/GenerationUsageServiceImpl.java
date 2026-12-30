@@ -7,7 +7,9 @@ import com.timecontour.ai.internal.dto.GenerationUsageResponse;
 import com.timecontour.ai.internal.service.GenerationQuota;
 import com.timecontour.ai.internal.service.GenerationUsageService;
 import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
+
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -15,11 +17,13 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class GenerationUsageServiceImpl implements GenerationUsageService {
     private final GenerationQuota generationQuota;
+
     private final RiskExplanationProvider riskExplanationProvider;
+
     private final AssistantProperties assistantProperties;
 
     /**
-     * Возвращает суточную квоту генераций и сведения о провайдере анализа рисков.
+     * Возвращает дневную квоту ассистента, оставшееся число генераций, время сброса и сведения о доступности AI-провайдера.
      */
     public GenerationUsageResponse usage(UUID userId) {
         GenerationUsage usage = generationQuota.get(userId);

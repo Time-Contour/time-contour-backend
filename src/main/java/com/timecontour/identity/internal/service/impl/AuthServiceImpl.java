@@ -11,9 +11,11 @@ import com.timecontour.identity.internal.repository.UserRepository;
 import com.timecontour.identity.internal.service.AuthService;
 import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.identity.internal.service.exception.AccountException;
+
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -27,11 +29,17 @@ import static com.timecontour.identity.internal.service.exception.AccountExcepti
 public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
+
     private final PasswordEncoder passwordEncoder;
+
     private final TokenService tokenService;
+
     // Даже для несуществующей учётной записи выполняется ресурсоёмкая проверка пароля.
     private final String dummyHash;
 
+    /**
+     * Инициализирует сервис аутентификации и подготавливает вспомогательный хеш для проверки неизвестных пользователей.
+     */
     public AuthServiceImpl(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,

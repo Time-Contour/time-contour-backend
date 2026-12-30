@@ -1,10 +1,12 @@
 package com.timecontour.ai.internal.service.risk;
 
 import com.networknt.schema.*;
+
 import java.util.Map;
 
 public final class RiskSchema {
     private static final String ID = "https://time-contour.local/risks.json";
+
     public static final String DEFINITION = """
         {
          "type": "object",
@@ -139,7 +141,9 @@ public final class RiskSchema {
          }
         }
         """;
+
     private static final int MAX_RESPONSE_CHARACTERS = 64_000;
+
     private static final Schema SCHEMA = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12,
         builder -> builder.schemas(Map.of(ID, DEFINITION))).getSchema(SchemaLocation.of(ID));
 

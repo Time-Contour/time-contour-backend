@@ -1,6 +1,7 @@
 package com.timecontour;
 
 import java.util.Properties;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.ClassPathResource;
@@ -9,6 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProfilesTest {
+    /**
+     * Проверяет возможность переопределения профиля и параметров расписания через окружение.
+     */
     @Test
     void commonConfigurationAllowsProfileAndScheduleOverrides() {
         YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();

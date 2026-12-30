@@ -8,7 +8,9 @@ import com.timecontour.tasks.internal.dto.TaskReviewRequest;
 import com.timecontour.tasks.internal.dto.TaskStatusRequest;
 import com.timecontour.tasks.internal.service.TaskService;
 import jakarta.validation.Valid;
+
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,7 +23,7 @@ public class TaskController {
     private final TaskService taskService;
 
     /**
-     * Создаёт запрошенный ресурс после проверки данных и полномочий.
+     * Создаёт задачу в доступном пользователю отделе проекта после проверки данных и полномочий.
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -55,7 +57,7 @@ public class TaskController {
     }
 
     /**
-     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
+     * Назначает исполнителя задачи из допустимых участников проекта.
      */
     @PutMapping("/{task}/assignee")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -67,7 +69,7 @@ public class TaskController {
     }
 
     /**
-     * Идемпотентно сохраняет комментарий задачи и допустимые данные о выполнении работ за смену.
+     * Идемпотентно создаёт текстовый комментарий к задаче и возвращает её в очередь AI-анализа.
      */
     @PostMapping("/{task}/comments")
     @ResponseStatus(HttpStatus.CREATED)

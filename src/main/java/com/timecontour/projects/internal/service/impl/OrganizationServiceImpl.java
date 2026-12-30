@@ -28,6 +28,7 @@ import com.timecontour.projects.internal.service.OrganizationService;
 import com.timecontour.shared.Checks;
 import com.timecontour.shared.PageResult;
 import com.timecontour.shared.Pagination;
+
 import java.time.*;
 import java.util.*;
 import java.util.List;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -53,14 +55,23 @@ import static com.timecontour.shared.Checks.*;
 @Transactional(readOnly = true)
 public class OrganizationServiceImpl implements OrganizationService {
     private static final int MAX_SEARCH_CHARACTERS = 255;
+
     private final ProjectAccess projectAccess;
+
     private final UserDirectory userDirectory;
+
     private final ProjectRepository projectRepository;
+
     private final ProjectMemberRepository projectMemberRepository;
+
     private final DepartmentRepository departmentRepository;
+
     private final ProjectMembershipPolicy projectMembershipPolicy;
+
     private final ApplicationEventPublisher eventPublisher;
+
     private final Clock clock;
+
     private final Pagination pagination;
 
     /**
@@ -71,7 +82,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу доступных пользователю проектов с поиском по коду или названию.
      */
     public PageResult<ProjectView> list(UUID user, String q, Integer page) {
         boolean admin = userDirectory.admin(user);
@@ -93,7 +104,9 @@ public class OrganizationServiceImpl implements OrganizationService {
         }));
     }
 
-    /** Возвращает данные одного доступного проекта, независимо от его позиции в списке. */
+    /**
+     * Возвращает данные одного доступного проекта, независимо от его позиции в списке.
+     */
     public ProjectView project(UUID user, UUID projectId) {
         Team team = projectAccess.read(projectId, user);
         Project project = projectRepository.findById(projectId).orElseThrow(Checks::missing);
@@ -105,7 +118,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Создаёт запрошенный ресурс после проверки данных и полномочий.
+     * Создаёт проект с назначенным руководителем; операция доступна системному администратору.
      */
     @Transactional
     public UUID create(UUID user, ProjectCreateRequest input) {
@@ -201,7 +214,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Возвращает подходящих кандидатов с учётом заданных фильтров.
+     * Возвращает страницу кандидатов для участия в проекте с отметкой уже назначенных пользователей.
      */
     public PageResult<CandidateView> candidates(UUID user, UUID id, String q, Integer page) {
         Team team = projectAccess.read(id, user);
@@ -219,7 +232,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
+     * Добавляет участника в проект с проверкой допустимой роли, отдела и руководителя.
      */
     @Transactional
     public UUID assign(UUID user, UUID id, MemberAssignmentRequest input) {
@@ -227,7 +240,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
+     * Изменяет назначение участника проекта после проверки полномочий, роли, отдела и зависимых назначений.
      */
     @Transactional
     public void change(UUID user, UUID id, UUID memberId, MemberAssignmentRequest input) {
@@ -235,7 +248,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Сохраняет проверенный ресурс в текущей транзакции.
+     * Создаёт или изменяет участие в проекте под блокировкой проекта, проверяет иерархию назначений и связанные задачи.
      */
     private UUID save(UUID user, Team team, UUID memberId, MemberAssignmentRequest input) {
         TeamMember old = memberId == null ? null : team.member(memberId);
@@ -323,7 +336,7 @@ public class OrganizationServiceImpl implements OrganizationService {
     }
 
     /**
-     * Удаляет участника или ресурс проекта после проверки полномочий.
+     * Удаляет участника из проекта, если его назначение не связано с зависимыми данными.
      */
     @Transactional
     public void remove(UUID user, UUID id, UUID memberId) {

@@ -5,7 +5,9 @@ import com.timecontour.identity.internal.entity.User;
 import com.timecontour.identity.internal.entity.UserCredentials;
 import com.timecontour.identity.internal.repository.UserRepository;
 import jakarta.persistence.OptimisticLockException;
+
 import java.util.Set;
+
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,9 @@ class UserRepositoryTests {
     @Autowired
     private UserRepository userRepository;
 
+    /**
+     * Проверяет сохранение пользователя вместе с его учётными данными и системными ролями.
+     */
     @Test
     void credentialsAndRoleAssignmentsPersistWithTheirUser() {
         User user = User.builder()
@@ -55,6 +60,9 @@ class UserRepositoryTests {
         loadedUser.getRoles().forEach(role -> assertEquals(loadedUser.getId(), role.getUser().getId()));
     }
 
+    /**
+     * Проверяет загрузку учётных данных и ролей через граф сущностей без дополнительных SELECT.
+     */
     @Test
     void entityGraphsLoadCredentialsAndRolesWithoutAdditionalSelects() {
         User firstUser = User.builder()
@@ -94,6 +102,9 @@ class UserRepositoryTests {
         assertEquals(2, statistics.getPrepareStatementCount());
     }
 
+    /**
+     * Проверяет отклонение устаревших обновлений пользователя оптимистической блокировкой.
+     */
     @Test
     void staleUserUpdatesAreRejectedByOptimisticLocking() {
         User staleUser = User.builder()
@@ -115,6 +126,9 @@ class UserRepositoryTests {
         assertThrows(OptimisticLockException.class, () -> entityManager.merge(staleUser));
     }
 
+    /**
+     * Проверяет отклонение устаревшей версии учётных данных при смене пароля.
+     */
     @Test
     void stalePasswordUpdatesAreRejectedByOptimisticLocking() {
         User user = User.builder()

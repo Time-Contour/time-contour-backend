@@ -5,10 +5,12 @@ import com.timecontour.projects.api.DemoCreated;
 import com.timecontour.projects.internal.dto.DepartmentRequest;
 import com.timecontour.projects.internal.dto.MemberAssignmentRequest;
 import com.timecontour.projects.internal.dto.ProjectCreateRequest;
+
 import java.time.*;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -26,7 +28,9 @@ import static com.timecontour.projects.api.Role.*;
 @RequiredArgsConstructor
 class DemoWorkspace implements ApplicationRunner {
     private final DemoUserProvisioner demoUserProvisioner;
+
     private final OrganizationService organizationService;
+
     private final ApplicationEventPublisher eventPublisher;
 
     /**

@@ -10,6 +10,7 @@ import com.timecontour.projects.internal.dto.MemberAssignmentRequest;
 import com.timecontour.projects.internal.dto.OrganizationTree;
 import com.timecontour.projects.internal.dto.ProjectCreateRequest;
 import com.timecontour.projects.internal.dto.ProjectView;
+
 import java.time.*;
 import java.util.List;
 import java.util.UUID;
@@ -24,15 +25,17 @@ public interface OrganizationService {
     boolean hasCode(String code);
 
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу доступных пользователю проектов с поиском по коду или названию.
      */
     PageResult<ProjectView> list(UUID user, String q, Integer page);
 
-    /** Возвращает карточку доступного проекта. */
+    /**
+     * Возвращает карточку доступного проекта.
+     */
     ProjectView project(UUID user, UUID projectId);
 
     /**
-     * Создаёт запрошенный ресурс после проверки данных и полномочий.
+     * Создаёт проект с назначенным руководителем; операция доступна системному администратору.
      */
     UUID create(UUID user, ProjectCreateRequest input);
 
@@ -67,7 +70,7 @@ public interface OrganizationService {
     PageResult<Person> directory(UUID user, String q, Integer page);
 
     /**
-     * Возвращает подходящих кандидатов с учётом заданных фильтров.
+     * Возвращает страницу кандидатов для участия в проекте с отметкой уже назначенных пользователей.
      */
     PageResult<CandidateView> candidates(UUID user, UUID id, String q, Integer page);
 
@@ -77,12 +80,12 @@ public interface OrganizationService {
     List<UUID> supervisors(UUID user, UUID id, Role role, UUID departmentId);
 
     /**
-     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
+     * Добавляет участника в проект с проверкой допустимой роли, отдела и руководителя.
      */
     UUID assign(UUID user, UUID id, MemberAssignmentRequest input);
 
     /**
-     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
+     * Изменяет назначение участника проекта после проверки полномочий, роли, отдела и зависимых назначений.
      */
     void change(UUID user, UUID id, UUID member, MemberAssignmentRequest input);
 
@@ -92,7 +95,7 @@ public interface OrganizationService {
     void replace(UUID user, UUID id, MemberAssignmentRequest input);
 
     /**
-     * Удаляет участника или ресурс проекта после проверки полномочий.
+     * Удаляет участника из проекта, если его назначение не связано с зависимыми данными.
      */
     void remove(UUID user, UUID id, UUID member);
 }

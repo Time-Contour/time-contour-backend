@@ -3,9 +3,11 @@ package com.timecontour.risks.internal.entity;
 import com.timecontour.ai.api.dto.RiskFinding;
 import com.timecontour.ai.api.dto.RiskRecommendation;
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -25,22 +27,57 @@ public class AiRisk {
     @Id
     @GeneratedValue
     private UUID id;
-    private UUID projectId, taskId, analysisRunId;
-    private String category, title, description, potentialConsequences, fingerprint;
+
+    private UUID projectId;
+
+    private UUID taskId;
+
+    private UUID analysisRunId;
+
+    private String category;
+
+    private String title;
+
+    private String description;
+
+    private String potentialConsequences;
+
+    private String fingerprint;
+
     @Enumerated(EnumType.STRING)
     private Severity severity;
+
     @Enumerated(EnumType.STRING)
     private Status status;
+
     @JdbcTypeCode(SqlTypes.JSON)
     private List<String> evidence;
+
     @JdbcTypeCode(SqlTypes.JSON)
     private List<RiskRecommendation> recommendations;
+
     @JdbcTypeCode(SqlTypes.JSON)
     private Related relatedTasks;
+
     @Column(name = "is_current")
     private boolean current;
-    private Instant createdAt, updatedAt, lastDetectedAt;
 
+    private Instant createdAt;
+
+    private Instant updatedAt;
+
+    private Instant lastDetectedAt;
+
+    /**
+     * Создаёт актуальную версию риска по результату AI-анализа, учитывая предыдущую версию при её наличии.
+     *
+     * @param projectId идентификатор проекта
+     * @param claimToken идентификатор запуска анализа
+     * @param fingerprint устойчивый отпечаток категории и связанных задач
+     * @param finding проверенный результат обнаружения риска
+     * @param old предыдущая версия риска или {@code null}
+     * @param now момент выявления риска
+     */
     public AiRisk(UUID projectId, UUID claimToken, String fingerprint, RiskFinding finding, AiRisk old, Instant now) {
         this.projectId = projectId;
         taskId = finding.affectedTaskIds().getFirst();
@@ -68,7 +105,7 @@ public class AiRisk {
     }
 
     /**
-     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
+     * Обновляет статус риска и время его изменения; полномочия проверяются сервисным слоем.
      */
     public void change(Status next, Instant now) {
         status = next;

@@ -2,6 +2,7 @@ package com.timecontour.identity.internal.service;
 
 import com.timecontour.identity.internal.dto.ProfileUpdateRequest;
 import com.timecontour.identity.internal.dto.UserResponseDto;
+
 import java.util.UUID;
 
 public interface UserService {

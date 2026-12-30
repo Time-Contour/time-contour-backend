@@ -2,7 +2,9 @@ package com.timecontour.notifications.internal.controller;
 
 import com.timecontour.notifications.internal.dto.NotificationFeed;
 import com.timecontour.notifications.internal.service.NotificationApplicationService;
+
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,7 +17,7 @@ public class NotificationController {
     private final NotificationApplicationService notificationApplicationService;
 
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу уведомлений текущего пользователя и число непрочитанных записей.
      */
     @GetMapping
     public ResponseEntity<NotificationFeed> list(@AuthenticationPrincipal UUID userId, @RequestParam(required = false) Integer page) {

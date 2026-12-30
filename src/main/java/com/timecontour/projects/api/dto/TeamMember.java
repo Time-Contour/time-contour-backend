@@ -1,6 +1,7 @@
 package com.timecontour.projects.api.dto;
 
 import com.timecontour.projects.api.Role;
+
 import java.util.UUID;
 
 import static com.timecontour.projects.api.Role.*;

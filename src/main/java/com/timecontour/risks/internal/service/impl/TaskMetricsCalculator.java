@@ -7,17 +7,27 @@ import com.timecontour.reports.api.dto.ShiftReportSnapshot;
 import com.timecontour.projects.api.Team;
 import com.timecontour.projects.api.dto.TeamDepartment;
 import com.timecontour.tasks.api.dto.TaskSnapshot;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+
 import org.springframework.stereotype.Component;
 
 @Component
 class TaskMetricsCalculator {
     private static final int MAX_FACT_TEXT_CHARACTERS = 350;
+
     /**
-     * Формирует общий контекст проекта с ограничением длины отдельных текстовых полей.
+     * Преобразует снимки проекта в общий JSON-контекст AI, сохраняя связи отчётов с задачами и ограничивая длину отдельных текстовых полей.
+     *
+     * @param team снимок проекта с отделами и часовым поясом
+     * @param tasks снимки всех задач контекста
+     * @param reservedTaskIds идентификаторы задач, выбранных для анализа
+     * @param reports снимки выбранных сменных отчётов
+     * @param today текущая дата проекта
+     * @return входные данные общего анализа рисков
      */
     RiskContext context(Team team, List<TaskSnapshot> tasks, List<UUID> reservedTaskIds,
                         List<ShiftReportSnapshot> reports, LocalDate today) {
@@ -28,7 +38,9 @@ class TaskMetricsCalculator {
         return new RiskContext("project-batch-v1", today, taskFacts, List.copyOf(reservedTaskIds), reportFacts);
     }
 
-    /** Преобразует задачу в факты для AI. */
+    /**
+     * Преобразует задачу в факты для AI.
+     */
     private RiskTaskFact fact(Team team, TaskSnapshot task, LocalDate today) {
         TeamDepartment department = team.department(task.departmentId());
         boolean overdue = task.plannedEnd().isBefore(today) && !Set.of("COMPLETED", "ACCEPTED").contains(task.status());
@@ -49,7 +61,10 @@ class TaskMetricsCalculator {
         String redacted = redact(value);
         return redacted.substring(0, Math.min(MAX_FACT_TEXT_CHARACTERS, redacted.length()));
     }
-    /** Маскирует контакты и токены перед отправкой внешнему провайдеру. */
+
+    /**
+     * Маскирует контакты и токены перед отправкой внешнему провайдеру.
+     */
     private static String redact(String value) {
         return value.replaceAll("\\S+@\\S+|\\+?\\d[() \\d-]{8,}\\d|(?i)(?:bearer |sk-)\\S+", "[скрыто]");
     }

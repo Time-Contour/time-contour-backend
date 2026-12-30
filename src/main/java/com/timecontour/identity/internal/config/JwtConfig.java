@@ -3,6 +3,7 @@ package com.timecontour.identity.internal.config;
 import java.util.Base64;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,7 +13,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Configuration
 public class JwtConfig {
     private static final int MIN_HS256_SECRET_BYTES = 32;
+
     private static final int MIN_BCRYPT_STRENGTH = 10;
+
     private static final int MAX_BCRYPT_STRENGTH = 16;
 
     /**
@@ -26,6 +29,13 @@ public class JwtConfig {
         return new BCryptPasswordEncoder(bcryptStrength);
     }
 
+    /**
+     * Декодирует настроенный секрет JWT и проверяет минимальную допустимую длину ключа.
+     *
+     * @param encoded секрет подписи в Base64
+     * @return ключ симметричной подписи токенов
+     * @throws IllegalStateException если секрет невалиден или слишком короток
+     */
     @Bean
     public SecretKey jwtSecretKey(@Value("${app.jwt.secret}") String encoded) {
         byte[] bytes;

@@ -3,9 +3,11 @@ package com.timecontour.tasks.internal.service;
 import com.timecontour.projects.api.DemoCreated;
 import com.timecontour.tasks.internal.dto.TaskInput;
 import com.timecontour.tasks.internal.dto.TaskRelationRequest;
+
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
@@ -17,7 +19,9 @@ import org.springframework.stereotype.Component;
 class DemoTasks {
     private final TaskService taskService;
 
-    /** Создаёт демонстрационный граф с заблокированной поставкой и задачами рабочих. */
+    /**
+     * Создаёт демонстрационный граф с заблокированной поставкой и задачами рабочих.
+     */
     @EventListener
     void created(DemoCreated demo) {
         LocalDate today = demo.today();

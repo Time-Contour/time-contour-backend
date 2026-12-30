@@ -3,8 +3,10 @@ package com.timecontour.projects.internal.service.impl;
 import com.timecontour.projects.api.Role;
 import com.timecontour.projects.api.Team;
 import com.timecontour.projects.api.dto.TeamMember;
+
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.stereotype.Component;
 
 import static com.timecontour.projects.api.Role.*;
@@ -52,7 +54,7 @@ class ProjectMembershipPolicy {
     }
 
     /**
-     * Проверяет соответствие входных данных установленным ограничениям.
+     * Проверяет допустимость сочетания роли, отдела и руководителя с учётом полномочий пользователя и структуры проекта.
      */
     void validate(Team team, UUID user, Role role, UUID department, UUID supervisor) {
         allow(roles(team).contains(role));

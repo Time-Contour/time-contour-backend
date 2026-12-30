@@ -12,7 +12,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+
 import java.util.UUID;
+
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -38,6 +40,9 @@ public class UserRole {
     @Column(name = "role_name", nullable = false, length = 32)
     private RoleName name;
 
+    /**
+     * Связывает системную роль с указанной учётной записью.
+     */
     public UserRole(User user, RoleName name) {
         this.user = user;
         this.name = name;

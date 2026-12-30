@@ -4,7 +4,9 @@ import com.timecontour.reports.internal.dto.*;
 import com.timecontour.reports.internal.service.ShiftReportService;
 import com.timecontour.shared.PageResult;
 import jakarta.validation.Valid;
+
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,33 +18,41 @@ import org.springframework.web.bind.annotation.*;
 public class ShiftReportController {
     private final ShiftReportService shiftReportService;
 
-    /** Возвращает доступные отчёты с серверной пагинацией. */
+    /**
+     * Возвращает доступные отчёты с серверной пагинацией.
+     */
     @GetMapping
     public PageResult<ShiftReportView> list(@AuthenticationPrincipal UUID userId,
-        @PathVariable UUID projectId, @RequestParam(required = false) Integer page) {
+                                            @PathVariable UUID projectId, @RequestParam(required = false) Integer page) {
         return shiftReportService.list(userId, projectId, page);
     }
 
-    /** Возвращает карточку отчёта. */
+    /**
+     * Возвращает карточку отчёта.
+     */
     @GetMapping("/{reportId}")
     public ShiftReportDetail detail(@AuthenticationPrincipal UUID userId, @PathVariable UUID projectId,
-        @PathVariable UUID reportId) {
+                                    @PathVariable UUID reportId) {
         return shiftReportService.detail(userId, projectId, reportId);
     }
 
-    /** Создаёт отчёт текущего участника. */
+    /**
+     * Создаёт отчёт текущего участника.
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public UUID create(@AuthenticationPrincipal UUID userId, @PathVariable UUID projectId,
-        @Valid @RequestBody ShiftReportRequest request) {
+                       @Valid @RequestBody ShiftReportRequest request) {
         return shiftReportService.create(userId, projectId, request);
     }
 
-    /** Сохраняет новую версию отчёта. */
+    /**
+     * Сохраняет новую версию отчёта.
+     */
     @PutMapping("/{reportId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(@AuthenticationPrincipal UUID userId, @PathVariable UUID projectId,
-        @PathVariable UUID reportId, @Valid @RequestBody ShiftReportRequest request) {
+                       @PathVariable UUID reportId, @Valid @RequestBody ShiftReportRequest request) {
         shiftReportService.update(userId, projectId, reportId, request);
     }
 }

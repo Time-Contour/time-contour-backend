@@ -6,7 +6,9 @@ import com.timecontour.ai.internal.NetworkGuard;
 import com.timecontour.ai.internal.config.RiskModelProperties;
 import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
 import com.timecontour.ai.internal.service.risk.RiskSchema;
+
 import java.util.List;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -19,16 +21,24 @@ import tools.jackson.databind.ObjectMapper;
 public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider {
 
     private final DeepSeekChatClient deepSeekChatClient;
+
     private final ObjectMapper objectMapper;
-    private final String key, model;
+
+    private final String key;
+
+    private final String model;
+
     private final RiskModelProperties riskModelProperties;
 
+    /**
+     * Создаёт провайдер анализа рисков с настроенным HTTP-клиентом, сериализатором и параметрами модели.
+     */
     public DeepSeekRiskExplanationProvider(
-            DeepSeekChatClient deepSeekChatClient,
-            ObjectMapper objectMapper,
-            @Value("${app.ai.deepseek.api-key}") String key,
-            @Value("${app.ai.deepseek.model}") String model,
-            RiskModelProperties riskModelProperties) {
+        DeepSeekChatClient deepSeekChatClient,
+        ObjectMapper objectMapper,
+        @Value("${app.ai.deepseek.api-key}") String key,
+        @Value("${app.ai.deepseek.model}") String model,
+        RiskModelProperties riskModelProperties) {
         this.deepSeekChatClient = deepSeekChatClient;
         this.objectMapper = objectMapper;
         this.key = key;
@@ -36,11 +46,21 @@ public class DeepSeekRiskExplanationProvider implements RiskExplanationProvider 
         this.riskModelProperties = riskModelProperties;
     }
 
+    /**
+     * Возвращает идентификатор провайдера DeepSeek.
+     */
     @Override
     public String name() {
         return "DEEPSEEK";
     }
 
+    /**
+     * Отправляет общий контекст проекта в DeepSeek и преобразует проверенный JSON-ответ в результат анализа.
+     * Сетевой запрос выполняется только вне транзакции базы данных.
+     *
+     * @param context задачи и сменные отчёты, выбранные для анализа
+     * @return структурированный результат анализа рисков
+     */
     @Override
     public RiskAnalysisResult explain(RiskContext context) {
         NetworkGuard.check();

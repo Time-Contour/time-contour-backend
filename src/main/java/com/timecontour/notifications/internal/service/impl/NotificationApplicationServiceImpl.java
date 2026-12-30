@@ -8,7 +8,9 @@ import com.timecontour.notifications.internal.mapper.NotificationMapper;
 import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.notifications.internal.service.NotificationApplicationService;
 import com.timecontour.notifications.internal.service.NotificationNotFoundException;
+
 import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,8 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class NotificationApplicationServiceImpl implements NotificationApplicationService {
     private final NotificationRepository notificationRepository;
+
     private final Pagination pagination;
 
+    /**
+     * Инициализирует сервис уведомлений репозиторием и общими настройками пагинации.
+     */
     public NotificationApplicationServiceImpl(NotificationRepository notificationRepository, Pagination pagination) {
         this.notificationRepository = notificationRepository;
         this.pagination = pagination;

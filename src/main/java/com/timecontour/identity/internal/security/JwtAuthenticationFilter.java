@@ -5,7 +5,9 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import java.io.IOException;
+
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
@@ -20,16 +22,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final RequestAttributeSecurityContextRepository requestContextRepository =
         new RequestAttributeSecurityContextRepository();
+
     private final TokenService tokenService;
+
     private final AuthenticationEntryPoint authenticationEntryPoint;
 
+    /**
+     * Инициализирует фильтр проверки JWT и обработчик ошибок аутентификации.
+     */
     public JwtAuthenticationFilter(TokenService tokenService, AuthenticationEntryPoint authenticationEntryPoint) {
         this.tokenService = tokenService;
         this.authenticationEntryPoint = authenticationEntryPoint;
     }
 
     /**
-     * Проверяет аутентификацию или лимиты запросов перед продолжением цепочки фильтров сервлетов.
+     * Извлекает Bearer-токен из запроса, проверяет его и устанавливает контекст аутентификации.
      */
     @Override
     protected void doFilterInternal(

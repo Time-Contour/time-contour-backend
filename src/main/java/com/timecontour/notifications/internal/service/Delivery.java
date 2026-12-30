@@ -2,9 +2,11 @@ package com.timecontour.notifications.internal.service;
 
 import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.projects.api.ProjectAccess;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -13,7 +15,9 @@ import org.springframework.transaction.annotation.*;
 @RequiredArgsConstructor
 class Delivery {
     private final NotificationRepository notificationRepository;
+
     private final ProjectAccess projectAccess;
+
     private final Clock clock;
 
     /**

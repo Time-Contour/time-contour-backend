@@ -18,9 +18,11 @@ import com.timecontour.tasks.internal.repository.TaskRelationRepository;
 import com.timecontour.tasks.internal.repository.TaskRepository;
 import com.timecontour.tasks.internal.service.TaskQuery;
 import jakarta.persistence.criteria.Predicate;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.data.domain.Page;
@@ -36,10 +38,15 @@ import static com.timecontour.shared.Checks.*;
 @RequiredArgsConstructor
 public class TaskQueryImpl implements TaskQuery {
     private final ProjectAccess projectAccess;
+
     private final TaskRepository taskRepository;
+
     private final TaskCommentRepository taskCommentRepository;
+
     private final TaskRelationRepository taskRelationRepository;
+
     private final TaskPolicy taskPolicy;
+
     private final Pagination pagination;
 
     /**

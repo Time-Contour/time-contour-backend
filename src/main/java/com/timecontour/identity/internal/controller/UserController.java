@@ -8,7 +8,9 @@ import com.timecontour.identity.internal.dto.UserResponseDto;
 import com.timecontour.identity.internal.service.AuthService;
 import com.timecontour.identity.internal.service.UserService;
 import jakarta.validation.Valid;
+
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+
     private final AuthService authService;
 
     /**
@@ -34,7 +37,7 @@ public class UserController {
     }
 
     /**
-     * Обновляет или возвращает сведения профиля аутентифицированного пользователя.
+     * Обновляет имя и фамилию аутентифицированного пользователя и возвращает актуальный профиль.
      */
     @PatchMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")

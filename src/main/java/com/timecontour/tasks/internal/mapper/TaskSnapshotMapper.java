@@ -4,9 +4,13 @@ import com.timecontour.tasks.api.dto.TaskNoteSnapshot;
 import com.timecontour.tasks.api.dto.TaskSnapshot;
 import com.timecontour.tasks.internal.entity.Task;
 import com.timecontour.tasks.internal.entity.TaskComment;
+
 import java.util.*;
 
 public final class TaskSnapshotMapper {
+    /**
+     * Запрещает создание экземпляра статического маппера снимков задач.
+     */
     private TaskSnapshotMapper() {
     }
 

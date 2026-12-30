@@ -7,6 +7,7 @@ import com.timecontour.tasks.internal.dto.TaskInput;
 import com.timecontour.tasks.internal.dto.TaskRelationRequest;
 import com.timecontour.tasks.internal.dto.TaskReviewRequest;
 import com.timecontour.tasks.internal.dto.TaskStatusRequest;
+
 import java.time.*;
 import java.util.UUID;
 
@@ -19,7 +20,7 @@ public interface TaskService {
     void checkTransfer(BeforeTransfer event);
 
     /**
-     * Создаёт запрошенный ресурс после проверки данных и полномочий.
+     * Создаёт задачу в доступном пользователю отделе проекта после проверки данных и полномочий.
      */
     UUID create(UUID user, UUID id, TaskInput input);
 
@@ -34,12 +35,12 @@ public interface TaskService {
     void delete(UUID user, UUID id, UUID task);
 
     /**
-     * Назначает участника или исполнителя на указанный ресурс проекта с проверкой полномочий.
+     * Назначает исполнителя задачи из допустимых участников проекта.
      */
     void assign(UUID user, UUID id, UUID task, TaskAssignmentRequest input);
 
     /**
-     * Идемпотентно сохраняет комментарий задачи и допустимые данные о выполнении работ за смену.
+     * Идемпотентно создаёт текстовый комментарий к задаче и возвращает её в очередь AI-анализа.
      */
     UUID comment(UUID user, UUID id, UUID task, TaskCommentRequest input);
 

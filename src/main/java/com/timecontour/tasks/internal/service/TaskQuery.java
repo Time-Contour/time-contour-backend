@@ -6,7 +6,9 @@ import com.timecontour.tasks.internal.dto.TaskCommentView;
 import com.timecontour.tasks.internal.dto.TaskDetail;
 import com.timecontour.tasks.internal.dto.TaskFeed;
 import com.timecontour.tasks.internal.entity.Task;
+
 import java.util.UUID;
+
 import org.springframework.data.domain.*;
 
 import static com.timecontour.projects.api.Role.*;
@@ -14,7 +16,7 @@ import static com.timecontour.shared.Checks.*;
 
 public interface TaskQuery {
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу доступных задач проекта с фильтрацией по отделу, статусу, поиску и исполнителю.
      */
     TaskFeed list(UUID user, UUID id, UUID departmentId, String status, String q, Boolean mine, Integer page);
 

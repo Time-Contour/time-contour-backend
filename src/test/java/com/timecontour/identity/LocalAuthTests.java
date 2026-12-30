@@ -13,6 +13,7 @@ import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.identity.internal.service.exception.AccountException;
 import com.timecontour.identity.internal.service.impl.AuthServiceImpl;
 import com.timecontour.identity.internal.service.impl.TokenServiceImpl;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -49,14 +51,22 @@ import static org.mockito.Mockito.when;
 class LocalAuthTests {
 
     private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
+
     private static final String TEST_SECRET = Base64.getEncoder().encodeToString(new byte[32]);
 
     private UserRepository userRepository;
+
     private JwtConfig jwtConfig;
+
     private TokenService tokenService;
+
     private TokenService verificationService;
+
     private User user;
 
+    /**
+     * Инициализирует тестовые репозитории, часы и сервисы выпуска и проверки токенов.
+     */
     @BeforeEach
     void setup() {
         userRepository = mock(UserRepository.class);
@@ -74,6 +84,9 @@ class LocalAuthTests {
         ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
     }
 
+    /**
+     * Проверяет внутренний идентификатор, роли и двухчасовой срок действия подписанного токена.
+     */
     @Test
     void signedTokenContainsInternalIdRolesAndExactlyTwoHours() throws Exception {
         AuthResponse response = tokenService.issue(user);
@@ -93,6 +106,9 @@ class LocalAuthTests {
         assertFalse(claims.getClaims().containsKey("ver"));
     }
 
+    /**
+     * Проверяет отклонение подписанного токена без субъекта.
+     */
     @Test
     void signedTokenWithoutSubjectIsRejectedAsBadCredentials() throws Exception {
         SignedJWT original = SignedJWT.parse(tokenService.issue(user).accessToken());
@@ -105,6 +121,9 @@ class LocalAuthTests {
         assertThrows(BadCredentialsException.class, () -> tokenService.verify(withoutSubject.serialize()));
     }
 
+    /**
+     * Проверяет невозможность аутентификации с изменённой подписью или полезной нагрузкой JWT.
+     */
     @Test
     void forgedSignatureAndPayloadAreRejected() {
         String token = tokenService.issue(user).accessToken();
@@ -122,6 +141,9 @@ class LocalAuthTests {
         assertThrows(BadCredentialsException.class, () -> verificationService.verify(forged));
     }
 
+    /**
+     * Проверяет обязательную проверку срока действия и издателя JWT.
+     */
     @Test
     void expiryAndIssuerAreEnforced() {
         String token = tokenService.issue(user).accessToken();
@@ -141,6 +163,9 @@ class LocalAuthTests {
         assertThrows(BadCredentialsException.class, () -> foreignVerifier.verify(token));
     }
 
+    /**
+     * Проверяет получение аутентификации из подписанных утверждений JWT без запросов к БД.
+     */
     @Test
     void verificationUsesTokenClaimsWithoutDatabaseQueries() {
         String token = tokenService.issue(user).accessToken();
@@ -156,6 +181,9 @@ class LocalAuthTests {
         verifyNoInteractions(userRepository);
     }
 
+    /**
+     * Проверяет отклонение JWT с отсутствующими, неизвестными или некорректными ролями.
+     */
     @Test
     void signedTokensWithMissingUnknownOrMalformedRolesAreRejected() throws Exception {
         SignedJWT original = SignedJWT.parse(tokenService.issue(user).accessToken());
@@ -170,6 +198,9 @@ class LocalAuthTests {
         }
     }
 
+    /**
+     * Проверяет изоляцию токенов, подписанных разными секретами окружений.
+     */
     @Test
     void localAndDockerKeysCannotVerifyEachOthersTokens() {
         String token = tokenService.issue(user).accessToken();
@@ -184,6 +215,9 @@ class LocalAuthTests {
         assertThrows(BadCredentialsException.class, () -> localVerifier.verify(token));
     }
 
+    /**
+     * Проверяет отказ запуска при некорректном или слишком коротком секрете подписи.
+     */
     @Test
     void invalidSigningSecretFailsClosed() {
         assertThrows(IllegalStateException.class, () -> jwtConfig.jwtSecretKey("bad base64"));
@@ -192,6 +226,9 @@ class LocalAuthTests {
         ));
     }
 
+    /**
+     * Проверяет нормализацию почты, хеширование пароля и назначение только роли USER при регистрации.
+     */
     @Test
     void registrationNormalizesEmailHashesPasswordAndAssignsOnlyUser() {
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
@@ -217,6 +254,9 @@ class LocalAuthTests {
         assertNotNull(response.accessToken());
     }
 
+    /**
+     * Проверяет вспомогательную проверку пароля для неизвестной учётной записи.
+     */
     @Test
     void unknownAccountUsesInjectedPasswordEncoderForDummyCheck() {
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -232,6 +272,9 @@ class LocalAuthTests {
         verifyNoInteractions(tokens);
     }
 
+    /**
+     * Проверяет отказ при дублирующейся почте и неверном пароле без выдачи токена.
+     */
     @Test
     void duplicateEmailAndWrongPasswordsAreRejectedWithoutIssuingTokens() {
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
@@ -257,6 +300,9 @@ class LocalAuthTests {
         verify(userRepository, never()).save(any());
     }
 
+    /**
+     * Проверяет сохранение действительности существующего JWT после смены пароля и обязательную проверку старого пароля.
+     */
     @Test
     void passwordChangeKeepsExistingTokenValidAndRejectsWrongCurrentPassword() {
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
@@ -281,6 +327,9 @@ class LocalAuthTests {
         assertNotNull(verificationService.verify(response.accessToken()));
     }
 
+    /**
+     * Проверяет ограничение длины пароля в байтах UTF-8, а не только в символах.
+     */
     @Test
     void passwordLimitIsUtf8BytesNotOnlyCharacters() {
         AuthServiceImpl authService = new AuthServiceImpl(

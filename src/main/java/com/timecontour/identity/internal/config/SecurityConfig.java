@@ -2,8 +2,10 @@ package com.timecontour.identity.internal.config;
 
 import com.timecontour.identity.internal.security.JwtAuthenticationFilter;
 import com.timecontour.identity.internal.service.TokenService;
+
 import java.time.Clock;
 import java.util.List;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -68,6 +70,9 @@ public class SecurityConfig {
             .build();
     }
 
+    /**
+     * Создаёт конфигурацию CORS с разрешёнными источниками, HTTP-методами и сроком кеширования предварительных запросов.
+     */
     @Bean
     public UrlBasedCorsConfigurationSource corsConfigurationSource(
         @Value("${app.cors.allowed-origins:http://localhost:5173}") List<String> allowedOrigins,

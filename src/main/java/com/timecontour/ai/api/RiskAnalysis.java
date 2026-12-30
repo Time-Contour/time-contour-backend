@@ -1,6 +1,7 @@
 package com.timecontour.ai.api;
 
 import com.timecontour.ai.api.dto.RiskAnalysisResult;
+
 import java.util.*;
 
 public interface RiskAnalysis {

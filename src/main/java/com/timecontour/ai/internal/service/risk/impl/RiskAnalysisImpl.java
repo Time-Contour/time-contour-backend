@@ -8,9 +8,11 @@ import com.timecontour.ai.api.dto.RiskTaskFact;
 import com.timecontour.ai.internal.NetworkGuard;
 import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
 import com.timecontour.ai.internal.service.risk.RiskSchema;
+
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -20,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class RiskAnalysisImpl implements RiskAnalysis {
     private final RiskExplanationProvider riskExplanationProvider;
+
     private final ObjectMapper objectMapper;
 
     /**

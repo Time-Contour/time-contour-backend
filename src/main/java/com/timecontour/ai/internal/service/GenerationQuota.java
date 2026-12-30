@@ -1,6 +1,7 @@
 package com.timecontour.ai.internal.service;
 
 import com.timecontour.ai.internal.dto.GenerationUsage;
+
 import java.time.LocalDate;
 import java.util.UUID;
 

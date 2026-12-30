@@ -6,8 +6,10 @@ import com.timecontour.risks.internal.dto.RiskStatusRequest;
 import com.timecontour.risks.internal.entity.AiRisk.*;
 import com.timecontour.risks.internal.service.RiskService;
 import jakarta.validation.Valid;
+
 import java.util.List;
 import java.util.UUID;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,7 +22,7 @@ public class RiskController {
     private final RiskService riskService;
 
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами статуса, критичности и категории.
      */
     @GetMapping("/risks")
     public RiskFeed list(@AuthenticationPrincipal UUID user,
@@ -55,7 +57,7 @@ public class RiskController {
     }
 
     /**
-     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
+     * Изменяет статус актуального риска после проверки права управления рисками проекта.
      */
     @PatchMapping("/risks/{risk}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

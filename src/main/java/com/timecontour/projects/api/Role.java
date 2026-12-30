@@ -17,7 +17,7 @@ public enum Role {
     }
 
     /**
-     * Проверяет, относится ли отдел к строительному производству.
+     * Определяет, относится ли проектная роль к иерархии строительного подразделения.
      */
     public boolean construction() {
         return this == FOREMAN || this == BRIGADIER || this == WORKER;

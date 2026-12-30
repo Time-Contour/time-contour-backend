@@ -10,12 +10,14 @@ import com.timecontour.identity.internal.service.TokenService;
 import com.timecontour.identity.internal.service.UserService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +53,9 @@ class AccountTransactionTests {
     @TestConfiguration
     static class EventTestConfig {
 
+        /**
+         * Регистрирует сборщик событий учётных записей для тестов транзакций.
+         */
         @Bean
         CommittedAccountEvents committedAccountEvents() {
             return new CommittedAccountEvents();
@@ -61,6 +66,9 @@ class AccountTransactionTests {
 
         private final List<Object> events = new ArrayList<>();
 
+        /**
+         * Сохраняет полученное после транзакции событие удаления учётной записи.
+         */
         @TransactionalEventListener
         public void deleted(UserDeleted event) {
             events.add(event);
@@ -91,16 +99,25 @@ class AccountTransactionTests {
     @MockitoBean
     private TokenService tokenService;
 
+    /**
+     * Очищает список доставленных событий перед тестом.
+     */
     @BeforeEach
     void clearEvents() {
         committedAccountEvents.events.clear();
     }
 
+    /**
+     * Проверяет, что приложение не создаёт лишний стандартный сервис пользователей Spring Security.
+     */
     @Test
     void applicationDoesNotCreateDefaultUserDetailsService() {
         assertTrue(applicationContext.getBeansOfType(UserDetailsService.class).isEmpty());
     }
 
+    /**
+     * Проверяет откат пользователя, учётных данных и ролей при ошибке выдачи токена после сброса изменений в БД.
+     */
     @Test
     void failedRegistrationRollsBackUserCredentialsAndRolesAfterFlush() {
         long users = count("users");
@@ -118,6 +135,9 @@ class AccountTransactionTests {
         assertTrue(committedAccountEvents.events.isEmpty());
     }
 
+    /**
+     * Проверяет откат замены хеша пароля при ошибке после сброса изменений в БД.
+     */
     @Test
     void failedPasswordChangeRollsBackCredentialsAfterFlush() {
         String oldHash = passwordEncoder.encode("correct-password");
@@ -137,6 +157,9 @@ class AccountTransactionTests {
             .setParameter(1, user.getId()).getSingleResult());
     }
 
+    /**
+     * Проверяет атомарное сохранение учётной записи, её данных и ролей при успешной регистрации.
+     */
     @Test
     void successfulRegistrationCommitsWholeAggregate() {
         String email = UUID.randomUUID() + "@example.test";
@@ -155,6 +178,9 @@ class AccountTransactionTests {
         assertTrue(committedAccountEvents.events.isEmpty());
     }
 
+    /**
+     * Проверяет нормализацию нового адреса электронной почты и вход по нему.
+     */
     @Test
     void emailChangeStoresNormalizedEmailAndLoginUsesIt() {
         String oldEmail = UUID.randomUUID() + "@example.test";
@@ -178,6 +204,9 @@ class AccountTransactionTests {
         assertTrue(committedAccountEvents.events.isEmpty());
     }
 
+    /**
+     * Проверяет, что сохранение прежнего адреса не публикует событие изменения.
+     */
     @Test
     void unchangedEmailDoesNotPublishAnEmailChangeEvent() {
         String email = UUID.randomUUID() + "@example.test";
@@ -193,6 +222,9 @@ class AccountTransactionTests {
         assertTrue(committedAccountEvents.events.isEmpty());
     }
 
+    /**
+     * Проверяет удаление учётной записи и публикацию её идентификатора после фиксации транзакции.
+     */
     @Test
     void deletionRemovesTheAccountAndPublishesItsIdAfterCommit() {
         User user = userRepository.save(User.builder()
@@ -210,6 +242,9 @@ class AccountTransactionTests {
             .setParameter(1, user.getId()).getSingleResult());
     }
 
+    /**
+     * Настраивает подмену сервиса токенов на ошибку после принудительной синхронизации с БД.
+     */
     private void failTokenIssuanceAfterFlush() {
         when(tokenService.issue(any(User.class))).thenAnswer(invocation -> {
             entityManager.flush();
@@ -217,6 +252,9 @@ class AccountTransactionTests {
         });
     }
 
+    /**
+     * Подсчитывает строки указанной тестовой таблицы.
+     */
     private long count(String tableName) {
         return ((Number) entityManager.createNativeQuery("select count(*) from " + tableName).getSingleResult()).longValue();
     }

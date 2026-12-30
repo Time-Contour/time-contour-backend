@@ -23,6 +23,7 @@ import com.timecontour.risks.internal.service.*;
 import com.timecontour.tasks.api.TaskFacade;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
+
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -36,6 +37,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+
 import org.hamcrest.Matchers;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -93,18 +95,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestMethodOrder(OrderAnnotation.class)
 class ProjectRiskFlowTest {
     private static final String PROJECTS = "/api/v1/projects";
+
     @Autowired
     private ObjectMapper objectMapper;
+
     @Autowired
     private Clock clock;
+
     private MockMvc mvc;
+
     private String manager;
+
     private String project;
 
+    /**
+     * Настраивает MockMvc и получает токен руководителя и идентификатор демонстрационного проекта.
+     */
     @BeforeEach
     void setup(@Autowired WebApplicationContext context, @Autowired FilterChainProxy security) throws Exception {
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
-        if (manager != null) return;
+        if (manager != null) {
+            return;
+        }
         ResultActions login = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
             {"email":"manager@time-contour.local","password":"DemoPassword!2026"}
             """)).andExpect(status().isOk());
@@ -116,15 +128,22 @@ class ProjectRiskFlowTest {
 
     @Autowired
     private RiskScheduler riskScheduler;
+
     @Autowired
     private TaskFacade taskFacade;
+
     @Autowired
     private RiskTransactions riskTransactions;
+
     @Autowired
     private RiskAnalysis riskAnalysis;
+
     @Autowired
     private TransactionTemplate transactionTemplate;
 
+    /**
+     * Авторизует указанного демонстрационного пользователя и возвращает Bearer-заголовок.
+     */
     private String login(String login) throws Exception {
         ResultActions result = send("/api/v1/auth/login", "", """
             {"email":"%s@time-contour.local","password":"DemoPassword!2026"}
@@ -132,21 +151,31 @@ class ProjectRiskFlowTest {
         return "Bearer " + value(result, "/accessToken");
     }
 
+    /**
+     * Находит идентификатор задачи демонстрационного проекта по её коду.
+     */
     private String task(String code) throws Exception {
         return value(read(project + "/tasks?q=" + code, manager).andExpect(status().isOk()), "/items/0/id");
     }
 
     @Autowired
     private AssistantChatService assistantChatService;
+
     @Autowired
     private ApplicationContext context;
+
     @Autowired
     private ApplicationEventPublisher eventPublisher;
+
     @Autowired
     private EntityManager entityManager;
+
     @Autowired
     private NotificationRepository notificationRepository;
 
+    /**
+     * Проверяет локальные AI-провайдеры и запрет вызова или подписки на чат внутри транзакции.
+     */
     @Test
     void localProvidersAndDeferredChatGuard() {
         assertTrue(context.getBeansOfType(DeepSeekChatClient.class).isEmpty());
@@ -158,6 +187,9 @@ class ProjectRiskFlowTest {
         assertTrue(stream.blockFirst().startsWith("LOCAL_MOCK"));
     }
 
+    /**
+     * Проверяет ограниченное число запросов БД при загрузке структуры проекта.
+     */
     @Test
     void organizationQueryCountIsBounded() throws Exception {
         Statistics statistics = context.getBean(EntityManagerFactory.class)
@@ -174,6 +206,9 @@ class ProjectRiskFlowTest {
         }
     }
 
+    /**
+     * Проверяет формирование общего JSON DeepSeek, запрет сетевого вызова внутри транзакции и отклонение невалидного ответа через подмену клиента.
+     */
     @Test
     void productionAdapterRejectsTransactionsAndInvalidJsonWithoutRealHttp() {
         AtomicInteger calls = new AtomicInteger();
@@ -205,6 +240,9 @@ class ProjectRiskFlowTest {
         assertThrows(IllegalStateException.class, () -> client.explain(input));
     }
 
+    /**
+     * Проверяет однократное получение уведомления после фиксации транзакции и отсутствие доставки при откате.
+     */
     @Test
     void eventsAreDeliveredOnceAfterCommit() throws Exception {
         UUID id = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
@@ -223,6 +261,9 @@ class ProjectRiskFlowTest {
         assertEquals(before + 1, notificationRepository.countByUserId(user));
     }
 
+    /**
+     * Проверяет ограниченное количество SQL-запросов для списков задач и рисков.
+     */
     @Test
     void taskAndRiskFeedsUseBoundedQueries() throws Exception {
         Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
@@ -236,6 +277,9 @@ class ProjectRiskFlowTest {
         assertTrue(statistics.getPrepareStatementCount() <= 10, () -> "Risk queries: " + statistics.getPrepareStatementCount());
     }
 
+    /**
+     * Проверяет право рабочего комментировать свою задачу и запрет недоступных действий и смены статуса.
+     */
     @Test
     void workerCanCommentButCannotChangeStatus() throws Exception {
         String worker = login("worker");
@@ -250,11 +294,14 @@ class ProjectRiskFlowTest {
         send(url + "/accept", worker, "{}").andExpect(status().isForbidden());
         String version = value(read(url, worker), "/task/version");
         mvc.perform(MockMvcRequestBuilders.patch(url + "/status").header("Authorization", worker)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\",\"version\":" + version + "}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\",\"version\":" + version + "}"))
             .andExpect(status().isForbidden());
         read("/api/v1/notifications", worker).andExpect(jsonPath("$.items[*].kind", hasItem("success")));
     }
 
+    /**
+     * Проверяет общий анализ проекта, создание и версионирование рисков и отбрасывание устаревших результатов.
+     */
     @Test
     @Order(1)
     void backgroundChecksAreGroupedVersionedAndRejectStaleResults() throws Exception {
@@ -294,6 +341,9 @@ class ProjectRiskFlowTest {
         read(project + "/risks", login("admin")).andExpect(status().isForbidden());
     }
 
+    /**
+     * Проверяет замену истёкшего резервирования, недопустимость старого результата и сохранение истории рисков при повторной ошибке.
+     */
     @Test
     @Order(2)
     void retryKeepsHistoryAndExpiredClaimsAreReplaced() throws Exception {
@@ -317,6 +367,9 @@ class ProjectRiskFlowTest {
         assertEquals("RETRY", entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?").setParameter(1, task).getSingleResult());
     }
 
+    /**
+     * Проверяет запрет связи задачи с собой, обратного дубликата связи и корректность контекста графа.
+     */
     @Test
     void relationCycleAndReverseDuplicate() throws Exception {
         String a = task("S-001"), b = task("W-002"), c = task("W-003");
@@ -331,6 +384,9 @@ class ProjectRiskFlowTest {
         assertEquals(Set.of(UUID.fromString(a), UUID.fromString(b), UUID.fromString(c)), Set.copyOf(contextIds));
     }
 
+    /**
+     * Проверяет идемпотентность конкурентных комментариев и последовательность переходов статуса задачи.
+     */
     @Test
     @Order(3)
     void parallelCommentsAndStatusLifecycle() throws Exception {
@@ -358,6 +414,9 @@ class ProjectRiskFlowTest {
         read(url, manager).andExpect(jsonPath("$.task.status").value("ACCEPTED"));
     }
 
+    /**
+     * Проверяет, что FAILED остаётся только контекстом, а изменение задачи сбрасывает попытки.
+     */
     @Test
     @Order(4)
     void failedTaskIsContextOnlyAndResetsAfterActualChange() throws Exception {
@@ -399,6 +458,9 @@ class ProjectRiskFlowTest {
             .setParameter(1, failedTaskId).getSingleResult()).intValue());
     }
 
+    /**
+     * Проверяет уникальность отчёта, права доступа, обработку старого снимка и лимит повторных попыток.
+     */
     @Test
     @Order(5)
     void shiftReportsAreUniqueAndAnalysisRejectsOldSnapshot() throws Exception {
@@ -462,6 +524,9 @@ class ProjectRiskFlowTest {
         assertNull(riskTransactions.prepare(projectId));
     }
 
+    /**
+     * Проверяет один вызов на проект, независимые резервирования и попытки обеих очередей, дедупликацию задач и расход квоты.
+     */
     @Test
     @Order(6)
     void schedulerSendsOneProjectPayloadWithIndependentClaimsAndNoDuplicateTasks() throws Exception {
@@ -544,6 +609,9 @@ class ProjectRiskFlowTest {
         assertEquals(usedBefore + 1, quotaUsed(projectId));
     }
 
+    /**
+     * Проверяет отклонение общего результата при изменении контекстной задачи без перезаписи её новой версии.
+     */
     @Test
     @Order(7)
     void changingContextOnlyTaskInvalidatesEntireBatchWithoutOverwritingNewVersion() throws Exception {
@@ -573,6 +641,9 @@ class ProjectRiskFlowTest {
         assertEquals(0, reportAttempts(reportId));
     }
 
+    /**
+     * Проверяет общий откат резервирований задач и отчётов при исчерпании проектной квоты.
+     */
     @Test
     @Order(8)
     void exhaustedQuotaRollsBackBothReservations() throws Exception {
@@ -582,7 +653,7 @@ class ProjectRiskFlowTest {
         int previousLimit = ((Number) entityManager.createNativeQuery("select daily_limit from project_ai_usage where project_id=?")
             .setParameter(1, projectId).getSingleResult()).intValue();
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery(
-            "update project_ai_usage set daily_limit=used where project_id=?")
+                "update project_ai_usage set daily_limit=used where project_id=?")
             .setParameter(1, projectId).executeUpdate());
         try {
             assertThrows(RiskTransactions.BudgetExhausted.class, () -> riskTransactions.prepare(projectId));
@@ -592,11 +663,14 @@ class ProjectRiskFlowTest {
             assertEquals(0, reportAttempts(reportId));
         } finally {
             transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery(
-                "update project_ai_usage set daily_limit=? where project_id=?")
+                    "update project_ai_usage set daily_limit=? where project_id=?")
                 .setParameter(1, previousLimit).setParameter(2, projectId).executeUpdate());
         }
     }
 
+    /**
+     * Проверяет переход обеих очередей в FAILED после истечения третьей попытки без нового AI-вызова.
+     */
     @Test
     @Order(9)
     void expiredThirdAttemptIsTerminalForBothQueuesAndDoesNotCallAi() throws Exception {
@@ -625,7 +699,9 @@ class ProjectRiskFlowTest {
         assertNull(riskTransactions.prepare(projectId));
     }
 
-    /** Создаёт задачу через публичный API для тестов общего пакета. */
+    /**
+     * Создаёт задачу через публичный API для тестов общего пакета.
+     */
     private UUID createAnalysisTask(String code) throws Exception {
         String departmentId = value(read(PROJECTS, login("brigadier")), "/items/0/departmentId");
         return UUID.fromString(value(send(project + "/tasks", manager, """
@@ -634,19 +710,23 @@ class ProjectRiskFlowTest {
             """.formatted(departmentId, code)).andExpect(status().isCreated()), ""));
     }
 
-    /** Создаёт отчёт руководителя с указанными связанными задачами. */
+    /**
+     * Создаёт отчёт руководителя с указанными связанными задачами.
+     */
     private UUID createAnalysisReport(String date, UUID... taskIds) throws Exception {
         String body = objectMapper.writeValueAsString(Map.of(
             "reportDate", date, "description", "Сменный отчёт " + date, "taskIds", List.of(taskIds)));
         return UUID.fromString(value(send(project + "/reports", manager, body).andExpect(status().isCreated()), ""));
     }
 
-    /** Устанавливает состояние очереди задачи, включая срок резервирования и повторной попытки. */
+    /**
+     * Устанавливает состояние очереди задачи, включая срок резервирования и повторной попытки.
+     */
     private void updateTaskAnalysis(UUID projectId, UUID taskId, String state, int attempts, boolean due) {
         entityManager.createNativeQuery("""
-            update tasks set ai_analysis_status=?, ai_attempts=?, ai_next_attempt_at=?,
-                ai_lease_until=?, ai_claim_token=? where project_id=? and id=?
-            """).setParameter(1, state).setParameter(2, attempts)
+                update tasks set ai_analysis_status=?, ai_attempts=?, ai_next_attempt_at=?,
+                    ai_lease_until=?, ai_claim_token=? where project_id=? and id=?
+                """).setParameter(1, state).setParameter(2, attempts)
             .setParameter(3, "RETRY".equals(state) || "ANALYZED".equals(state)
                 ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
             .setParameter(4, "PROCESSING".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
@@ -654,43 +734,63 @@ class ProjectRiskFlowTest {
             .setParameter(6, projectId).setParameter(7, taskId).executeUpdate();
     }
 
-    /** Устанавливает независимое состояние очереди отчёта. */
+    /**
+     * Устанавливает независимое состояние очереди отчёта.
+     */
     private void updateReportAnalysis(UUID projectId, UUID reportId, String state, int attempts, boolean due) {
         entityManager.createNativeQuery("""
-            update shift_reports set ai_status=?, ai_attempts=?, ai_next_attempt_at=?,
-                ai_lease_until=?, ai_claim_token=? where project_id=? and id=?
-            """).setParameter(1, state).setParameter(2, attempts)
+                update shift_reports set ai_status=?, ai_attempts=?, ai_next_attempt_at=?,
+                    ai_lease_until=?, ai_claim_token=? where project_id=? and id=?
+                """).setParameter(1, state).setParameter(2, attempts)
             .setParameter(3, "RETRY".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
             .setParameter(4, "PROCESSING".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
             .setParameter(5, "PROCESSING".equals(state) ? UUID.randomUUID() : null)
             .setParameter(6, projectId).setParameter(7, reportId).executeUpdate();
     }
 
+    /**
+     * Возвращает сохранённое число попыток AI-анализа тестовой задачи.
+     */
     private int taskAttempts(UUID taskId) {
         return ((Number) entityManager.createNativeQuery("select ai_attempts from tasks where id=?")
             .setParameter(1, taskId).getSingleResult()).intValue();
     }
 
+    /**
+     * Возвращает сохранённое число попыток AI-анализа тестового отчёта.
+     */
     private int reportAttempts(UUID reportId) {
         return ((Number) entityManager.createNativeQuery("select ai_attempts from shift_reports where id=?")
             .setParameter(1, reportId).getSingleResult()).intValue();
     }
 
+    /**
+     * Возвращает расход дневной квоты тестового проекта.
+     */
     private int quotaUsed(UUID projectId) {
         return ((Number) entityManager.createNativeQuery("select used from project_ai_usage where project_id=?")
             .setParameter(1, projectId).getSingleResult()).intValue();
     }
 
+    /**
+     * Возвращает сохранённое состояние AI-анализа тестовой задачи.
+     */
     private String taskAnalysisStatus(UUID taskId) {
         return (String) entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?")
             .setParameter(1, taskId).getSingleResult();
     }
 
+    /**
+     * Возвращает сохранённое состояние AI-анализа тестового отчёта.
+     */
     private String reportAnalysisStatus(UUID reportId) {
         return (String) entityManager.createNativeQuery("select ai_status from shift_reports where id=?")
             .setParameter(1, reportId).getSingleResult();
     }
 
+    /**
+     * Проверяет назначение и замену руководителя администратором без предоставления ему операционных прав проекта.
+     */
     @Test
     void adminAppointsAndReplacesManagerWithoutGrantingOperationalAccess() throws Exception {
         String admin = login("admin");
@@ -721,6 +821,9 @@ class ProjectRiskFlowTest {
         read(projectTwo + "/risks", admin).andExpect(status().isForbidden());
     }
 
+    /**
+     * Проверяет делегирование полномочий по иерархии и изоляцию данных разных проектов.
+     */
     @Test
     void delegationAndProjectIsolation() throws Exception {
         String newcomer = "Bearer " + value(mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
@@ -746,6 +849,9 @@ class ProjectRiskFlowTest {
         read(PROJECTS + "/" + second + "/organization", manager).andExpect(status().isForbidden());
     }
 
+    /**
+     * Проверяет непересекающиеся страницы списка и отклонение недопустимого номера страницы.
+     */
     @Test
     @Order(100)
     void paginationReturnsDisjointPagesAndRejectsInvalidPage() throws Exception {
@@ -792,15 +898,24 @@ class ProjectRiskFlowTest {
             .andExpect(jsonPath("$.items.length()").value(Matchers.greaterThanOrEqualTo(1)));
     }
 
+    /**
+     * Выполняет GET-запрос с указанным заголовком авторизации.
+     */
     private ResultActions read(String url, String bearer) throws Exception {
         return mvc.perform(get(url).header("Authorization", bearer));
     }
 
+    /**
+     * Выполняет POST-запрос с авторизацией и JSON-телом.
+     */
     private ResultActions send(String url, String bearer, String body) throws Exception {
         return mvc.perform(post(url).header("Authorization", bearer)
             .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    /**
+     * Извлекает строковое значение из JSON-ответа по JSON Pointer.
+     */
     private String value(ResultActions result, String pointer) throws Exception {
         return objectMapper.readTree(result.andReturn().getResponse().getContentAsByteArray()).at(pointer).asString();
     }

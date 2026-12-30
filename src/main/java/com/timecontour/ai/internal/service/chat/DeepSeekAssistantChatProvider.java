@@ -1,7 +1,9 @@
 package com.timecontour.ai.internal.service.chat;
 
 import com.timecontour.ai.internal.NetworkGuard;
+
 import java.util.List;
+
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.context.annotation.Profile;
@@ -23,6 +25,9 @@ class DeepSeekAssistantChatProvider implements AssistantChatProvider {
 
     private final ChatClient chatClient;
 
+    /**
+     * Создаёт клиент потокового чата на основе настроенного построителя.
+     */
     DeepSeekAssistantChatProvider(ChatClient.Builder chatClientBuilder) {
         this.chatClient = chatClientBuilder.build();
     }

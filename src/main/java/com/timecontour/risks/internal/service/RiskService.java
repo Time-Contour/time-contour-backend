@@ -4,15 +4,17 @@ import com.timecontour.risks.internal.dto.RiskFeed;
 import com.timecontour.risks.internal.dto.RiskPreview;
 import com.timecontour.risks.internal.dto.RiskStatusRequest;
 import com.timecontour.risks.internal.entity.AiRisk.*;
+
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.data.domain.*;
 
 import static com.timecontour.shared.Checks.*;
 
 public interface RiskService {
     /**
-     * Возвращает ресурсы, доступные текущему пользователю.
+     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами статуса, критичности и категории.
      */
     RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page);
 
@@ -27,7 +29,7 @@ public interface RiskService {
     List<RiskPreview> preview(UUID user, UUID project, UUID task);
 
     /**
-     * Применяет запрошенное изменение после проверки полномочий и текущего состояния.
+     * Изменяет статус актуального риска после проверки права управления рисками проекта.
      */
     void change(UUID user, UUID id, UUID risk, RiskStatusRequest input);
 }
