@@ -1,0 +1,44 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-rename-notifications
+      author: imareev
+      dbms: postgresql
+      # Разрешаем исходную контрольную сумму для баз, где миграция уже успешно выполнилась.
+      validCheckSum: "9:fe147194f511e75ef5939693a08765db"
+      comment: Переименование таблицы уведомлений с сохранением данных и связей.
+      changes:
+        - renameTable:
+            oldTableName: user_notifications
+            newTableName: notifications
+        # Liquibase Community не поддерживает декларативное переименование ограничений и индексов.
+        - sql:
+            splitStatements: true
+            sql: |
+              ALTER TABLE notifications RENAME CONSTRAINT user_notifications_pkey TO notifications_pkey;
+              ALTER INDEX user_notifications_user_created_idx RENAME TO notifications_user_created_idx;
+        # В старой SQL-миграции 009 имя внешнего ключа было сгенерировано PostgreSQL.
+        - sql:
+            splitStatements: false
+            sql: |
+              DO $$
+              BEGIN
+                  IF EXISTS (
+                      SELECT 1 FROM pg_constraint
+                      WHERE conrelid = 'notifications'::regclass
+                          AND conname = 'user_notifications_user_id_fkey'
+                  ) THEN
+                      ALTER TABLE notifications RENAME CONSTRAINT user_notifications_user_id_fkey TO notifications_user_id_fk;
+                  ELSE
+                      ALTER TABLE notifications RENAME CONSTRAINT user_notifications_user_id_fk TO notifications_user_id_fk;
+                  END IF;
+              END $$;
+      rollback:
+        - sql:
+            splitStatements: true
+            sql: |
+              ALTER TABLE notifications RENAME CONSTRAINT notifications_pkey TO user_notifications_pkey;
+              ALTER TABLE notifications RENAME CONSTRAINT notifications_user_id_fk TO user_notifications_user_id_fk;
+              ALTER INDEX notifications_user_created_idx RENAME TO user_notifications_user_created_idx;
+        - renameTable:
+            oldTableName: notifications
+            newTableName: user_notifications

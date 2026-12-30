@@ -1,3 +1,5 @@
-/** Technical infrastructure shared by application modules. No business rules belong here. */
+/**
+ * Общая техническая инфраструктура модулей приложения. Не содержит бизнес-правил.
+ */
 @org.springframework.modulith.ApplicationModule(allowedDependencies = {})
 package com.timecontour.shared;

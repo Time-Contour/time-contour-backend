@@ -1,0 +1,62 @@
+databaseChangeLog:
+  - changeSet:
+      id: 013-project-ai-usage
+      author: imareev
+      changes:
+        - createTable:
+            tableName: project_ai_usage
+            columns:
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: usage_day
+                  type: date
+              - column:
+                  name: used
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: daily_limit
+                  type: integer
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: project_ai_usage
+            baseColumnNames: project_id
+            referencedTableName: projects
+            referencedColumnNames: id
+            constraintName: project_ai_usage_project_fk
+            onDelete: CASCADE
+        - sql:
+            sql: |
+              INSERT INTO project_ai_usage(project_id, usage_day, used, daily_limit)
+                SELECT id, ai_usage_day, ai_used, ai_daily_limit FROM projects;
+              ALTER TABLE project_ai_usage ADD CHECK (used >= 0 AND daily_limit >= 0);
+        - dropColumn:
+            tableName: projects
+            columnName: ai_usage_day
+        - dropColumn:
+            tableName: projects
+            columnName: ai_used
+        - dropColumn:
+            tableName: projects
+            columnName: ai_daily_limit
+  - changeSet:
+      id: 013-department-created-at
+      author: imareev
+      changes:
+        - addColumn:
+            tableName: departments
+            columns:
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false

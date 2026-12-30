@@ -1,3 +1,2 @@
-/** Delivers messages; it does not own users, verification codes or authentication rules. */
-@org.springframework.modulith.ApplicationModule(allowedDependencies = "shared")
+@org.springframework.modulith.ApplicationModule(allowedDependencies = {"projects::api", "tasks::api", "risks::api", "shared"})
 package com.timecontour.notifications;

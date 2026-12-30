@@ -1,0 +1,450 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-construction-workspace
+      author: imareev
+      comment: Add project planning, work reports, department tasks, risk decisions and audit history.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: 006-construction-workspace
+                author: timecontour
+                changeLogFile: db/changelog/migrations/006-construction-workspace.yaml
+      changes:
+        - createTable:
+            tableName: projects
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: code
+                  type: varchar(40)
+                  constraints: { nullable: false }
+              - column:
+                  name: name
+                  type: varchar(200)
+                  constraints: { nullable: false }
+              - column: { name: location, type: varchar(255) }
+              - column: { name: description, type: varchar(1000) }
+              - column:
+                  name: plan_start_date
+                  type: date
+                  constraints: { nullable: false }
+              - column:
+                  name: plan_end_date
+                  type: date
+                  constraints: { nullable: false }
+              - column:
+                  name: timezone
+                  type: varchar(80)
+                  defaultValue: Europe/Moscow
+                  constraints: { nullable: false }
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+        - addUniqueConstraint:
+            tableName: projects
+            columnNames: code
+            constraintName: projects_code_uq
+
+        - createTable:
+            tableName: departments
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: departments_project_fk
+                    references: projects(id)
+              - column:
+                  name: code
+                  type: varchar(40)
+                  constraints: { nullable: false }
+              - column:
+                  name: name
+                  type: varchar(160)
+                  constraints: { nullable: false }
+        - addUniqueConstraint:
+            tableName: departments
+            columnNames: project_id, code
+            constraintName: departments_project_code_uq
+
+        - createTable:
+            tableName: project_members
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: project_members_project_fk
+                    references: projects(id)
+              - column:
+                  name: user_id
+                  type: uuid
+                  constraints: { nullable: false }
+              - column:
+                  name: role
+                  type: varchar(32)
+                  constraints: { nullable: false }
+              - column: { name: department_id, type: uuid }
+        - addUniqueConstraint:
+            tableName: project_members
+            columnNames: project_id, user_id
+            constraintName: project_members_project_user_uq
+        - addForeignKeyConstraint:
+            baseTableName: project_members
+            baseColumnNames: department_id
+            referencedTableName: departments
+            referencedColumnNames: id
+            constraintName: project_members_department_fk
+
+        - createTable:
+            tableName: work_items
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: work_items_project_fk
+                    references: projects(id)
+              - column:
+                  name: code
+                  type: varchar(40)
+                  constraints: { nullable: false }
+              - column:
+                  name: title
+                  type: varchar(220)
+                  constraints: { nullable: false }
+              - column: { name: description, type: varchar(1500) }
+              - column: { name: location, type: varchar(180) }
+              - column:
+                  name: unit
+                  type: varchar(24)
+                  constraints: { nullable: false }
+              - column:
+                  name: planned_volume
+                  type: numeric(14,3)
+                  constraints: { nullable: false }
+              - column:
+                  name: completed_volume
+                  type: numeric(14,3)
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }
+              - column:
+                  name: plan_start_date
+                  type: date
+                  constraints: { nullable: false }
+              - column:
+                  name: plan_end_date
+                  type: date
+                  constraints: { nullable: false }
+              - column:
+                  name: status
+                  type: varchar(24)
+                  constraints: { nullable: false }
+              - column: { name: responsible_user_id, type: uuid }
+              - column: { name: brigadier_user_id, type: uuid }
+              - column: { name: crew_name, type: varchar(120) }
+              - column: { name: review_comment, type: varchar(1000) }
+              - column:
+                  name: version
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+        - addUniqueConstraint:
+            tableName: work_items
+            columnNames: project_id, code
+            constraintName: work_items_project_code_uq
+        - createIndex:
+            tableName: work_items
+            indexName: work_items_project_dates_idx
+            columns:
+              - column: { name: project_id }
+              - column: { name: plan_start_date }
+              - column: { name: plan_end_date }
+
+        - createTable:
+            tableName: work_reports
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: work_item_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: work_reports_work_fk
+                    references: work_items(id)
+              - column:
+                  name: author_user_id
+                  type: uuid
+                  constraints: { nullable: false }
+              - column:
+                  name: report_date
+                  type: date
+                  constraints: { nullable: false }
+              - column:
+                  name: completed_volume
+                  type: numeric(14,3)
+                  constraints: { nullable: false }
+              - column:
+                  name: worker_count
+                  type: integer
+                  constraints: { nullable: false }
+              - column:
+                  name: downtime_hours
+                  type: numeric(6,2)
+                  constraints: { nullable: false }
+              - column: { name: downtime_reason, type: varchar(300) }
+              - column: { name: comment, type: varchar(1200) }
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+        - createIndex:
+            tableName: work_reports
+            indexName: work_reports_work_date_idx
+            columns:
+              - column: { name: work_item_id }
+              - column: { name: report_date }
+
+        - createTable:
+            tableName: work_dependencies
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: work_dependencies_project_fk
+                    references: projects(id)
+              - column:
+                  name: predecessor_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: work_dependencies_predecessor_fk
+                    references: work_items(id)
+              - column:
+                  name: successor_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: work_dependencies_successor_fk
+                    references: work_items(id)
+              - column:
+                  name: lag_days
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }
+              - column:
+                  name: reserve_days
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }
+        - addUniqueConstraint:
+            tableName: work_dependencies
+            columnNames: predecessor_id, successor_id
+            constraintName: work_dependencies_pair_uq
+        - sql:
+            sql: ALTER TABLE work_dependencies ADD CONSTRAINT work_dependencies_not_self_ck CHECK (predecessor_id <> successor_id);
+
+        - createTable:
+            tableName: department_tasks
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: department_tasks_project_fk
+                    references: projects(id)
+              - column:
+                  name: department_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: department_tasks_department_fk
+                    references: departments(id)
+              - column:
+                  name: title
+                  type: varchar(220)
+                  constraints: { nullable: false }
+              - column: { name: description, type: varchar(1200) }
+              - column:
+                  name: due_date
+                  type: date
+                  constraints: { nullable: false }
+              - column: { name: expected_ready_date, type: date }
+              - column:
+                  name: status
+                  type: varchar(24)
+                  constraints: { nullable: false }
+              - column: { name: assignee_user_id, type: uuid }
+              - column: { name: blocker_reason, type: varchar(500) }
+              - column:
+                  name: version
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+
+        - createTable:
+            tableName: department_task_works
+            columns:
+              - column:
+                  name: task_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    foreignKeyName: department_task_works_task_fk
+                    references: department_tasks(id)
+              - column:
+                  name: work_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    foreignKeyName: department_task_works_work_fk
+                    references: work_items(id)
+
+        - createTable:
+            tableName: risk_decisions
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: risk_decisions_project_fk
+                    references: projects(id)
+              - column:
+                  name: work_item_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: risk_decisions_work_fk
+                    references: work_items(id)
+              - column:
+                  name: author_user_id
+                  type: uuid
+                  constraints: { nullable: false }
+              - column:
+                  name: decision
+                  type: varchar(500)
+                  constraints: { nullable: false }
+              - column:
+                  name: action
+                  type: varchar(1000)
+                  constraints: { nullable: false }
+              - column: { name: responsible_user_id, type: uuid }
+              - column: { name: follow_up_date, type: date }
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+
+        - createTable:
+            tableName: audit_logs
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints: { primaryKey: true, nullable: false }
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: audit_logs_project_fk
+                    references: projects(id)
+              - column:
+                  name: actor_user_id
+                  type: uuid
+                  constraints: { nullable: false }
+              - column:
+                  name: entity_type
+                  type: varchar(48)
+                  constraints: { nullable: false }
+              - column:
+                  name: entity_id
+                  type: uuid
+                  constraints: { nullable: false }
+              - column:
+                  name: action
+                  type: varchar(48)
+                  constraints: { nullable: false }
+              - column: { name: details, type: text }
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints: { nullable: false }
+        - createIndex:
+            tableName: audit_logs
+            indexName: audit_logs_project_created_idx
+            columns:
+              - column: { name: project_id }
+              - column:
+                  name: created_at
+                  descending: true

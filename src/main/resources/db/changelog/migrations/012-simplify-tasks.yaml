@@ -1,0 +1,41 @@
+databaseChangeLog:
+  - changeSet:
+      id: 012-simplify-tasks
+      author: imareev
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE time_contour_archive.task_details_before_simplification AS
+                SELECT id, project_id, expected_completion_date, actual_start, actual_end, progress, blocked_reason, planned_volume, completed_volume, unit, review_comment, ai_input_hash FROM tasks;
+              UPDATE tasks SET description = concat_ws(E'\n\n', nullif(description, ''), blocked_reason)
+                WHERE blocked_reason IS NOT NULL AND blocked_reason <> '';
+        - dropColumn:
+            tableName: tasks
+            columnName: expected_completion_date
+        - dropColumn:
+            tableName: tasks
+            columnName: actual_start
+        - dropColumn:
+            tableName: tasks
+            columnName: actual_end
+        - dropColumn:
+            tableName: tasks
+            columnName: progress
+        - dropColumn:
+            tableName: tasks
+            columnName: blocked_reason
+        - dropColumn:
+            tableName: tasks
+            columnName: planned_volume
+        - dropColumn:
+            tableName: tasks
+            columnName: completed_volume
+        - dropColumn:
+            tableName: tasks
+            columnName: unit
+        - dropColumn:
+            tableName: tasks
+            columnName: review_comment
+        - dropColumn:
+            tableName: tasks
+            columnName: ai_input_hash

@@ -1,0 +1,199 @@
+databaseChangeLog:
+  - changeSet:
+      id: 011-task-analysis-status
+      author: imareev
+      changes:
+        - renameColumn:
+            tableName: tasks
+            oldColumnName: ai_status
+            newColumnName: ai_analysis_status
+            columnDataType: varchar(24)
+        - update:
+            tableName: tasks
+            columns:
+              - column:
+                  name: ai_next_attempt_at
+                  valueComputed: 'NULL'
+            where: ai_analysis_status = 'FAILED'
+        - createIndex:
+            tableName: tasks
+            indexName: tasks_project_created_idx
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: created_at
+                  descending: true
+              - column:
+                  name: id
+                  descending: true
+  - changeSet:
+      id: 011-shift-reports
+      author: imareev
+      changes:
+        - createTable:
+            tableName: shift_reports
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: author_member_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: report_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ai_status
+                  type: varchar(24)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ai_input_hash
+                  type: varchar(64)
+              - column:
+                  name: ai_analyzed_at
+                  type: timestamptz
+              - column:
+                  name: ai_next_attempt_at
+                  type: timestamptz
+              - column:
+                  name: ai_lease_until
+                  type: timestamptz
+              - column:
+                  name: ai_claim_token
+                  type: uuid
+              - column:
+                  name: ai_attempts
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ai_last_error
+                  type: text
+        - sql:
+            sql: |
+              ALTER TABLE shift_reports ADD CHECK (ai_status IN ('PENDING','PROCESSING','ANALYZED','RETRY','FAILED'));
+              ALTER TABLE shift_reports ADD CHECK (ai_attempts >= 0);
+        - addUniqueConstraint:
+            tableName: shift_reports
+            columnNames: author_member_id, report_date
+            constraintName: shift_report_author_date_uq
+        - addUniqueConstraint:
+            tableName: shift_reports
+            columnNames: project_id, id
+            constraintName: shift_reports_project_id_uq
+        - addForeignKeyConstraint:
+            baseTableName: shift_reports
+            baseColumnNames: project_id, author_member_id
+            referencedTableName: project_members
+            referencedColumnNames: project_id, id
+            constraintName: shift_report_author_fk
+        - createIndex:
+            tableName: shift_reports
+            indexName: shift_reports_list_idx
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: author_member_id
+              - column:
+                  name: created_at
+                  descending: true
+              - column:
+                  name: id
+                  descending: true
+        - createIndex:
+            tableName: shift_reports
+            indexName: shift_reports_queue_idx
+            columns:
+              - column:
+                  name: project_id
+              - column:
+                  name: ai_status
+              - column:
+                  name: ai_next_attempt_at
+              - column:
+                  name: ai_lease_until
+        - createTable:
+            tableName: shift_report_tasks
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: project_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: shift_report_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: task_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: shift_report_tasks
+            columnNames: shift_report_id, task_id
+            constraintName: shift_report_task_uq
+        - addForeignKeyConstraint:
+            baseTableName: shift_report_tasks
+            baseColumnNames: project_id, shift_report_id
+            referencedTableName: shift_reports
+            referencedColumnNames: project_id, id
+            constraintName: shift_report_task_report_fk
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: shift_report_tasks
+            baseColumnNames: project_id, task_id
+            referencedTableName: tasks
+            referencedColumnNames: project_id, id
+            constraintName: shift_report_task_task_fk
+        - createIndex:
+            tableName: shift_report_tasks
+            indexName: shift_report_task_task_idx
+            columns:
+              - column:
+                  name: task_id

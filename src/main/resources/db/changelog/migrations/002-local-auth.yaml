@@ -1,11 +1,15 @@
 databaseChangeLog:
-  # Preserve the identity and checksum of the original SQL migration.
-  - logicalFilePath: db/changelog/migrations/002-local-auth.sql
   - changeSet:
-      id: raw
-      author: includeAll
-      validCheckSum: 9:d7fc8574093f9fa2a22002869c384cab
+      id: 002-local-auth
+      author: imareev
       comment: New local-auth tables start empty. Legacy users are neither copied nor changed.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: raw
+                author: includeAll
+                changeLogFile: db/changelog/migrations/002-local-auth.sql
       changes:
         - createTable:
             tableName: app_users

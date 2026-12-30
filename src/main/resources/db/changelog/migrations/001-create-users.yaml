@@ -1,10 +1,14 @@
 databaseChangeLog:
-  # Preserve the identity and checksum of the original SQL migration.
-  - logicalFilePath: db/changelog/migrations/001-create-users.sql
   - changeSet:
-      id: raw
-      author: includeAll
-      validCheckSum: 9:8c5bd9ba21e6f288ca79638da728f4b5
+      id: 001-create-users
+      author: imareev
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - changeSetExecuted:
+                id: raw
+                author: includeAll
+                changeLogFile: db/changelog/migrations/001-create-users.sql
       changes:
         - createTable:
             tableName: users
