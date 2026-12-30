@@ -1,5 +1,7 @@
 package com.timecontour.reports.api.dto;
 
+import java.util.List;
 import java.util.UUID;
 
-public record ShiftReportClaim(UUID projectId, UUID token, ShiftReportSnapshot snapshot) {}
+/** Независимое резервирование всех готовых отчётов проекта. */
+public record ShiftReportClaim(UUID projectId, UUID token, List<ShiftReportSnapshot> snapshots) {}

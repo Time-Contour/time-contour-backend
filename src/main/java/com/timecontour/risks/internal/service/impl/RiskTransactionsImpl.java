@@ -10,7 +10,7 @@ import com.timecontour.projects.api.dto.TeamMember;
 import com.timecontour.risks.api.RiskDetected;
 import com.timecontour.reports.api.ShiftReportAnalysis;
 import com.timecontour.reports.api.dto.ShiftReportClaim;
-import com.timecontour.risks.internal.dto.ShiftReportRiskJob;
+import com.timecontour.reports.api.dto.ShiftReportSnapshot;
 import com.timecontour.risks.internal.dto.RiskJob;
 import com.timecontour.risks.internal.entity.AiRisk;
 import com.timecontour.risks.internal.repository.RiskRepository;
@@ -19,10 +19,19 @@ import com.timecontour.tasks.api.TaskFacade;
 import com.timecontour.tasks.api.dto.TaskClaim;
 import com.timecontour.tasks.api.dto.TaskSnapshot;
 import java.nio.charset.StandardCharsets;
-import java.security.*;
-import java.time.*;
-import java.util.*;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -56,69 +65,71 @@ public class RiskTransactionsImpl implements RiskTransactions {
         }
     }
 
-    /**
-     * Формирует проверенный контекст ограниченного размера для AI-провайдера.
-     */
-    private RiskContext context(Team team, TaskClaim claim) {
-        return taskMetricsCalculator.context(team, claim.snapshots(), LocalDate.now(clock.withZone(ZoneId.of(team.timezone()))));
+    /** Собирает ссылки всех выбранных отчётов без повторения идентификаторов задач. */
+    private List<UUID> reportTaskIds(List<ShiftReportSnapshot> reports) {
+        return reports.stream().flatMap(report -> report.taskIds().stream()).distinct().toList();
     }
 
-    /**
-     * Резервирует лимит анализа проекта и формирует согласованный снимок входных данных.
-     */
-    public RiskJob prepare(UUID projectId, UUID taskId) {
-        TaskClaim claim = taskFacade.claim(projectId, taskId);
-        if (claim == null) {
+    /** Формирует общий контекст с учётом часового пояса проекта. */
+    private RiskContext context(Team team, TaskClaim taskClaim, List<TaskSnapshot> tasks,
+                                List<ShiftReportSnapshot> reports) {
+        LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(team.timezone())));
+        return taskMetricsCalculator.context(team, tasks, taskClaim.reservedTaskIds(), reports, today);
+    }
+
+    /** Под одной блокировкой резервирует обе очереди и одну генерацию проекта. */
+    public RiskJob prepare(UUID projectId) {
+        projectAccess.lock(projectId);
+        TaskClaim taskClaim = taskFacade.claim(projectId);
+        ShiftReportClaim reportClaim = shiftReportAnalysis.claim(projectId);
+        if (taskClaim.reservedTaskIds().isEmpty() && reportClaim.snapshots().isEmpty()) {
             return null;
         }
-        RiskContext input = context(projectAccess.snapshot(projectId), claim);
+        List<UUID> linkedTaskIds = reportTaskIds(reportClaim.snapshots());
+        List<TaskSnapshot> tasks = taskFacade.contextSnapshots(projectId, taskClaim.reservedTaskIds(), linkedTaskIds);
+        Set<UUID> snapshotTaskIds = tasks.stream().map(TaskSnapshot::id).collect(Collectors.toSet());
+        if (!snapshotTaskIds.containsAll(taskClaim.reservedTaskIds())
+            || !snapshotTaskIds.containsAll(linkedTaskIds)) {
+            throw new IllegalStateException("Нет обязательной задачи в контексте анализа");
+        }
+        RiskContext input = context(projectAccess.snapshot(projectId), taskClaim, tasks, reportClaim.snapshots());
         String hash = digest(objectMapper.writeValueAsString(input));
         if (!projectAccess.reserve(projectId, clock.instant())) {
-            // Отменяем также резервирование анализа. Проект будет проверен при следующем запуске планировщика.
+            // Откат транзакции освобождает обе очереди без расходования попыток.
             throw new BudgetExhausted();
         }
-        return new RiskJob(claim, input, hash);
+        return new RiskJob(projectId, UUID.randomUUID(), taskClaim, reportClaim, tasks, input, hash);
     }
 
     /**
-     * Сохраняет проверенные результаты анализа, только если исходные данные задач ещё актуальны.
+     * Проверяет все входные данные и резервирования, затем сохраняет риски и
+     * завершает обе очереди атомарно. Любое изменение делает общий результат устаревшим.
      */
     public void commit(RiskJob job, RiskAnalysisResult result) {
-        TaskClaim claim = job.claim();
-        UUID projectId = claim.projectId();
+        UUID projectId = job.projectId();
         projectAccess.lock(projectId);
+        List<ShiftReportSnapshot> reports = shiftReportAnalysis.currentSnapshots(job.reportClaim());
+        List<TaskSnapshot> tasks = taskFacade.contextSnapshots(projectId, job.taskClaim().reservedTaskIds(),
+            reportTaskIds(reports));
         Team team = projectAccess.snapshot(projectId);
-        if (!job.hash().equals(digest(objectMapper.writeValueAsString(context(team, claim))))) {
-            taskFacade.discard(claim);
+        Instant now = clock.instant();
+        if (!job.reportClaim().snapshots().equals(reports) || !job.taskSnapshots().equals(tasks)
+            || !taskFacade.isCurrent(job.taskClaim(), now) || !shiftReportAnalysis.isCurrent(job.reportClaim(), now)
+            || !job.hash().equals(digest(objectMapper.writeValueAsString(context(team, job.taskClaim(), tasks, reports))))) {
+            taskFacade.discard(job.taskClaim());
+            shiftReportAnalysis.discard(job.reportClaim());
             return;
         }
-        if (!taskFacade.complete(claim, job.hash())) {
-            return;
-        }
-        saveFindings(team, claim.claimToken(), claim.snapshots(), result);
+        taskFacade.complete(job.taskClaim(), now);
+        shiftReportAnalysis.complete(job.reportClaim(), job.hash(), now);
+        saveFindings(team, job.analysisId(), tasks, result);
     }
 
-    /** Резервирует отчёт, не изменяя состояние связанных задач. */
-    public ShiftReportRiskJob prepareReport(UUID projectId, UUID reportId) {
-        ShiftReportClaim claim = shiftReportAnalysis.claim(projectId, reportId);
-        if (claim == null) {
-            return null;
-        }
-        Team team = projectAccess.snapshot(projectId);
-        RiskContext input = taskMetricsCalculator.reportContext(team, claim.snapshot(),
-            LocalDate.now(clock.withZone(ZoneId.of(team.timezone()))));
-        if (!projectAccess.reserve(projectId, clock.instant())) {
-            throw new BudgetExhausted();
-        }
-        return new ShiftReportRiskJob(claim, input, digest(objectMapper.writeValueAsString(input)));
-    }
-
-    /** Фиксирует результат отчёта и риски в одной транзакции. */
-    public void commitReport(ShiftReportRiskJob job, RiskAnalysisResult result) {
-        ShiftReportClaim claim = job.claim();
-        if (shiftReportAnalysis.complete(claim, job.hash())) {
-            saveFindings(projectAccess.snapshot(claim.projectId()), claim.token(), claim.snapshot().tasks(), result);
-        }
+    /** Фиксирует ошибку обеих очередей, не меняя контекстные задачи и новые версии. */
+    public void failed(RiskJob job) {
+        projectAccess.lock(job.projectId());
+        taskFacade.failed(job.taskClaim());
+        shiftReportAnalysis.failed(job.reportClaim());
     }
 
     /** Обновляет общую ленту рисков независимо от источника анализа. */
@@ -133,9 +144,9 @@ public class RiskTransactionsImpl implements RiskTransactions {
             unique.putIfAbsent(key, finding);
         }
         Map<String, AiRisk> previous = riskRepository.findByProjectIdAndCurrentTrueAndFingerprintIn(projectId, unique.keySet()).stream()
-            .collect(Collectors.toMap(AiRisk::getFingerprint, r -> r));
+            .collect(Collectors.toMap(AiRisk::getFingerprint, risk -> risk));
         Instant now = clock.instant();
-        previous.values().forEach(r -> r.retire(now));
+        previous.values().forEach(risk -> risk.retire(now));
         riskRepository.flush();
         unique.forEach((key, finding) -> {
             AiRisk old = previous.get(key);

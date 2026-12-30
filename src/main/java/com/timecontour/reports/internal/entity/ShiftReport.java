@@ -70,15 +70,18 @@ public class ShiftReport {
     /** Проверяет доступность отчёта для резервирования. */
     public boolean eligible(Instant now, int maxAttempts, Duration retryInterval) {
         if ("FAILED".equals(aiStatus) || "ANALYZED".equals(aiStatus)
-            || aiLeaseUntil != null && aiLeaseUntil.isAfter(now)
-            || aiNextAttemptAt != null && aiNextAttemptAt.isAfter(now)) {
+            || aiLeaseUntil != null && aiLeaseUntil.isAfter(now)) {
             return false;
         }
         if (aiAttempts >= maxAttempts) {
             fail(now, maxAttempts, retryInterval);
             return false;
         }
-        return true;
+        return switch (aiStatus) {
+            case "PENDING", "PROCESSING" -> true;
+            case "RETRY" -> aiNextAttemptAt != null && !aiNextAttemptAt.isAfter(now);
+            default -> false;
+        };
     }
 
     /** Резервирует отчёт для одного запуска анализа. */
@@ -114,7 +117,7 @@ public class ShiftReport {
 
     /** Отбрасывает устаревший результат, не расходуя попытку новой версии. */
     public void stale() {
-        aiAttempts = 0;
+        aiAttempts = Math.max(0, aiAttempts - 1);
         aiNextAttemptAt = null;
         release("PENDING");
     }

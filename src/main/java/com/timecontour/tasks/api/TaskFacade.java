@@ -18,14 +18,17 @@ public interface TaskFacade {
     List<UUID> candidates(UUID projectId);
 
     /**
-     * Резервирует анализ связанной группы задач на ограниченное время.
+     * Резервирует все готовые к анализу задачи проекта на ограниченное время.
      */
-    TaskClaim claim(UUID projectId, UUID anchorTaskId);
+    TaskClaim claim(UUID projectId);
 
     /**
-     * Завершает зарезервированный анализ, если резервирование и снимок задач остаются действительными.
+     * Проверяет принадлежность и срок всех резервирований.
      */
-    boolean complete(TaskClaim claim, String hash);
+    boolean isCurrent(TaskClaim claim, Instant now);
+
+    /** Завершает проверенное резервирование под блокировкой проекта. */
+    void complete(TaskClaim claim, Instant now);
 
     /**
      * Освобождает резервирование после ошибки анализа и сохраняет состояние повторной попытки.
@@ -50,6 +53,6 @@ public interface TaskFacade {
      */
     List<TaskLink> links(Team team, Collection<UUID> ids);
 
-    /** Возвращает снимки явно связанных задач, независимо от их AI-статуса. */
-    List<TaskSnapshot> snapshots(UUID projectId, Collection<UUID> taskIds, int commentLimit);
+    /** Собирает единый снимок зарезервированных задач, связанных отчётов и графа задач. */
+    List<TaskSnapshot> contextSnapshots(UUID projectId, Collection<UUID> reservedTaskIds, Collection<UUID> reportTaskIds);
 }

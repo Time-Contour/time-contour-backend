@@ -4,7 +4,6 @@ import com.timecontour.tasks.internal.entity.Task;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 
 public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificationExecutor<Task> {
@@ -27,15 +26,16 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
      * Возвращает подходящих кандидатов с учётом заданных фильтров.
      */
     @Query("""
-        select t.id from Task t where t.projectId = :project and
+        select t from Task t where t.projectId = :project and
         (t.aiStatus = 'PENDING'
         or (t.aiStatus = 'PROCESSING' and t.aiLeaseUntil <= :now)
-        or (t.aiStatus = 'RETRY' and t.aiNextAttemptAt <= :now)
-        or (t.aiStatus = 'ANALYZED' and t.aiNextAttemptAt <= :now
-            and t.status not in ('ACCEPTED', 'COMPLETED')))
+        or (t.aiStatus = 'RETRY' and t.aiNextAttemptAt <= :now))
         order by t.updatedAt, t.id
         """)
-    List<UUID> candidates(UUID project, Instant now, Pageable page);
+    List<Task> candidates(UUID project, Instant now);
+
+    /** Загружает задачи только указанного проекта одним запросом. */
+    List<Task> findAllByProjectIdAndIdIn(UUID projectId, Collection<UUID> taskIds);
 
     interface StateTotals {
         /**

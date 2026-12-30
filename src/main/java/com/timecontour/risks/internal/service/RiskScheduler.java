@@ -4,17 +4,13 @@ import com.timecontour.ai.api.RiskAnalysis;
 import com.timecontour.ai.api.dto.RiskAnalysisResult;
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.risks.internal.dto.RiskJob;
-import com.timecontour.risks.internal.dto.ShiftReportRiskJob;
-import com.timecontour.reports.api.ShiftReportAnalysis;
-import com.timecontour.tasks.api.TaskFacade;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.*;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -22,8 +18,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RiskScheduler {
     private final ProjectAccess projectAccess;
-    private final TaskFacade taskFacade;
-    private final ShiftReportAnalysis shiftReportAnalysis;
     private final RiskTransactions riskTransactions;
     private final RiskAnalysis riskAnalysis;
 
@@ -34,65 +28,39 @@ public class RiskScheduler {
     }
 
     /**
-     * Обрабатывает подходящие группы задач с учётом ошибок и лимитов проектов.
+     * Выполняет не более одного AI-вызова для каждого проекта за один обход.
      */
     @Scheduled(fixedDelayString = "${app.risk.schedule.fixed-delay}",
         initialDelayString = "${app.risk.schedule.initial-delay}")
     public void run() {
         for (UUID projectId : projectAccess.projectIds()) {
-            analyzeReports(projectId);
             analyzeProject(projectId);
         }
     }
 
     /**
-     * Обрабатывает каждую связанную группу задач один раз за обход проекта.
+     * Резервирует общий пакет, вызывает провайдера вне транзакции,
+     * затем атомарно фиксирует результат или ошибку.
      */
     private void analyzeProject(UUID projectId) {
-        Set<UUID> handledTaskIds = new HashSet<>();
-        for (UUID taskId : taskFacade.candidates(projectId)) {
-            if (handledTaskIds.contains(taskId)) {
-                continue;
+        RiskJob job = null;
+        try {
+            job = riskTransactions.prepare(projectId);
+            if (job == null) {
+                return;
             }
-
-            RiskJob job = null;
-            try {
-                job = riskTransactions.prepare(projectId, taskId);
-                if (job == null) {
-                    continue;
-                }
-
-                handledTaskIds.addAll(job.claim().reservedTaskIds());
-                RiskAnalysisResult result = riskAnalysis.analyze(job.input());
-                riskTransactions.commit(job, result);
-            } catch (RiskTransactions.BudgetExhausted exhausted) {
-                break;
-            } catch (RuntimeException error) {
-                log.warn("Risk analysis project={} task={} error={}", projectId, taskId,
-                    error.getClass().getSimpleName());
-                if (job != null) {
-                    taskFacade.failed(job.claim());
-                }
-            }
-        }
-    }
-
-    /** Обрабатывает отчёты независимо от состояния и резервирования задач. */
-    private void analyzeReports(UUID projectId) {
-        for (UUID reportId : shiftReportAnalysis.candidates(projectId)) {
-            ShiftReportRiskJob job = null;
-            try {
-                job = riskTransactions.prepareReport(projectId, reportId);
-                if (job != null) {
-                    riskTransactions.commitReport(job, riskAnalysis.analyze(job.input()));
-                }
-            } catch (RiskTransactions.BudgetExhausted exhausted) {
-                break;
-            } catch (RuntimeException error) {
-                log.warn("Shift report analysis project={} report={} error={}", projectId, reportId,
-                    error.getClass().getSimpleName());
-                if (job != null) {
-                    shiftReportAnalysis.failed(job.claim());
+            RiskAnalysisResult result = riskAnalysis.analyze(job.input());
+            riskTransactions.commit(job, result);
+        } catch (RiskTransactions.BudgetExhausted exhausted) {
+            log.debug("Risk analysis budget exhausted project={}", projectId);
+        } catch (RuntimeException error) {
+            log.warn("Risk analysis project={} error={}", projectId, error.getClass().getSimpleName());
+            if (job != null) {
+                try {
+                    riskTransactions.failed(job);
+                } catch (RuntimeException releaseError) {
+                    // При недоступной БД аренда будет восстановлена следующим обходом.
+                    log.warn("Risk analysis release project={} error={}", projectId, releaseError.getClass().getSimpleName());
                 }
             }
         }

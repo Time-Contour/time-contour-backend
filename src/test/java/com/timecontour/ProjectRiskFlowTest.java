@@ -15,22 +15,27 @@ import com.timecontour.notifications.internal.entity.UserNotification;
 import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.projects.api.ProjectMemberAssigned;
 import com.timecontour.risks.internal.dto.RiskJob;
-import com.timecontour.risks.internal.dto.ShiftReportRiskJob;
-import com.timecontour.reports.api.ShiftReportAnalysis;
+import com.timecontour.ai.api.dto.RiskAnalysisResult;
+import com.timecontour.ai.api.dto.RiskShiftReportFact;
+import com.timecontour.ai.api.dto.RiskTaskFact;
+import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.risks.internal.service.*;
 import com.timecontour.tasks.api.TaskFacade;
-import com.timecontour.tasks.api.dto.TaskClaim;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import org.hamcrest.Matchers;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -57,10 +62,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import reactor.core.publisher.Flux;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -76,6 +84,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "spring.jpa.hibernate.ddl-auto=create-drop",
     "spring.jpa.open-in-view=false",
     "spring.jpa.properties.hibernate.generate_statistics=true",
+    "app.security.auth-rate-limit.attempts=100",
     "spring.ai.model.chat=none",
     "app.jwt.secret=dGltZS1jb250b3VyLXRlc3Qtc2lnbmluZy1rZXktMzItYnl0ZXM=",
     "app.jwt.issuer=project-flow-test"
@@ -168,15 +177,28 @@ class ProjectRiskFlowTest {
     @Test
     void productionAdapterRejectsTransactionsAndInvalidJsonWithoutRealHttp() {
         AtomicInteger calls = new AtomicInteger();
+        UUID taskId = UUID.randomUUID();
+        UUID reportId = UUID.randomUUID();
+        LocalDate date = LocalDate.now(clock);
         DeepSeekChatClient stub = (auth, body) -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            assertEquals(2, body.messages().size());
+            JsonNode payload = objectMapper.readTree(body.messages().getLast().content());
+            assertEquals(taskId.toString(), payload.at("/tasks/0/id").asText());
+            assertEquals(taskId.toString(), payload.at("/taskIdsToAnalyze/0").asText());
+            assertEquals(reportId.toString(), payload.at("/shiftReports/0/id").asText());
+            assertEquals(taskId.toString(), payload.at("/shiftReports/0/taskIds/0").asText());
+            assertTrue(payload.path("shiftReport").isMissingNode());
             String content = calls.incrementAndGet() == 1 ? "{\"risks\":[]}" : "{\"unexpected\":[]}";
             return new DeepSeekChatResponse(List.of(
                 new DeepSeekChoice(
                     new DeepSeekResponseMessage(content))));
         };
         DeepSeekRiskExplanationProvider client = new DeepSeekRiskExplanationProvider(stub, objectMapper, "test", "test", new RiskModelProperties(0.1, 4000));
-        RiskContext input = new RiskContext("test", LocalDate.now(), List.of());
+        RiskTaskFact fact = new RiskTaskFact(taskId, "T-1", "Проверка", null, "Отдел", "OPEN",
+            date, date.plusDays(2), null, false, List.of(), List.of());
+        RiskContext input = new RiskContext("test", date, List.of(fact), List.of(taskId),
+            List.of(new RiskShiftReportFact(reportId, date, "Отчёт", List.of(taskId))));
         assertThrows(IllegalStateException.class, () -> transactionTemplate.execute(s -> client.explain(input)));
         assertEquals(0, calls.get());
         assertTrue(client.explain(input).risks().isEmpty());
@@ -239,10 +261,11 @@ class ProjectRiskFlowTest {
         String worker = login("worker");
         UUID id = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
         String target = task("W-002");
-        UUID anchor = UUID.fromString(task("S-001"));
-        RiskJob job = riskTransactions.prepare(id, anchor);
+        RiskJob job = riskTransactions.prepare(id);
+        assertNotNull(job);
         assertEquals(3, job.input().tasks().size());
-        assertNull(riskTransactions.prepare(id, anchor));
+        assertEquals(job.taskClaim().reservedTaskIds(), job.input().taskIdsToAnalyze());
+        assertNull(riskTransactions.prepare(id));
         assertThrows(RuntimeException.class, () -> transactionTemplate.execute(s -> riskAnalysis.analyze(job.input())));
         send(project + "/tasks/" + target + "/comments", worker, """
             {"text":"Ждём материалы","requestId":"%s"}
@@ -278,13 +301,17 @@ class ProjectRiskFlowTest {
         UUID task = UUID.fromString(task("W-002"));
         String before = value(read(project + "/risks", manager), "/items/0/id");
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_analysis_status='PENDING', ai_next_attempt_at=null where id=?").setParameter(1, task).executeUpdate());
-        TaskClaim old = taskFacade.claim(id, task);
+        RiskJob old = riskTransactions.prepare(id);
         assertNotNull(old);
+        assertTrue(old.taskClaim().reservedTaskIds().contains(task));
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_lease_until=current_timestamp - interval '1' hour where project_id=?").setParameter(1, id).executeUpdate());
-        TaskClaim replacement = taskFacade.claim(id, task);
+        RiskJob replacement = riskTransactions.prepare(id);
         assertNotNull(replacement);
-        assertFalse(taskFacade.complete(old, "invalid"));
-        taskFacade.failed(replacement);
+        assertTrue(replacement.taskClaim().reservedTaskIds().contains(task));
+        riskTransactions.commit(old, riskAnalysis.analyze(old.input()));
+        assertEquals("PROCESSING", entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?")
+            .setParameter(1, task).getSingleResult());
+        riskTransactions.failed(replacement);
         assertTrue(taskFacade.candidates(id).isEmpty());
         assertEquals(before, value(read(project + "/risks", manager), "/items/0/id"));
         assertEquals("RETRY", entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?").setParameter(1, task).getSingleResult());
@@ -299,9 +326,9 @@ class ProjectRiskFlowTest {
         send(url, manager, link.formatted(b)).andExpect(status().isConflict());
         send(url, manager, link.formatted(c)).andExpect(status().isCreated());
         send(project + "/tasks/" + c + "/relations", manager, link.formatted(a)).andExpect(status().isConflict());
-        TaskClaim claim = taskFacade.claim(UUID.fromString(project.substring(project.lastIndexOf('/') + 1)), UUID.fromString(a));
-        assertEquals(3, claim.snapshots().size());
-        taskFacade.failed(claim);
+        List<UUID> contextIds = taskFacade.contextSnapshots(UUID.fromString(project.substring(project.lastIndexOf('/') + 1)),
+            List.of(UUID.fromString(a)), List.of()).stream().map(snapshot -> snapshot.id()).toList();
+        assertEquals(Set.of(UUID.fromString(a), UUID.fromString(b), UUID.fromString(c)), Set.copyOf(contextIds));
     }
 
     @Test
@@ -342,9 +369,9 @@ class ProjectRiskFlowTest {
               ai_claim_token=null, ai_lease_until=null where id in (?,?)
             """).setParameter(1, failedTaskId).setParameter(2, linkedTaskId).executeUpdate());
         for (int attempt = 1; attempt <= 3; attempt++) {
-            TaskClaim claim = taskFacade.claim(projectId, failedTaskId);
-            assertNotNull(claim);
-            taskFacade.failed(claim);
+            RiskJob job = riskTransactions.prepare(projectId);
+            assertTrue(job.taskClaim().reservedTaskIds().contains(failedTaskId));
+            riskTransactions.failed(job);
             if (attempt < 3) {
                 transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
                     update tasks set ai_next_attempt_at=current_timestamp - interval '1' hour where id=?
@@ -354,15 +381,14 @@ class ProjectRiskFlowTest {
         assertEquals("FAILED", entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?")
             .setParameter(1, failedTaskId).getSingleResult());
         assertFalse(taskFacade.candidates(projectId).contains(failedTaskId));
-        assertNull(taskFacade.claim(projectId, failedTaskId));
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
             update tasks set ai_analysis_status='PENDING',ai_attempts=0,ai_next_attempt_at=null where id=?
             """).setParameter(1, linkedTaskId).executeUpdate());
-        TaskClaim claim = taskFacade.claim(projectId, linkedTaskId);
-        assertNotNull(claim);
-        assertTrue(claim.snapshots().stream().anyMatch(snapshot -> snapshot.id().equals(failedTaskId)));
-        assertFalse(claim.reservedTaskIds().contains(failedTaskId));
-        assertTrue(taskFacade.complete(claim, "verified"));
+        RiskJob job = riskTransactions.prepare(projectId);
+        assertNotNull(job);
+        assertTrue(job.input().tasks().stream().anyMatch(snapshot -> snapshot.id().equals(failedTaskId)));
+        assertFalse(job.taskClaim().reservedTaskIds().contains(failedTaskId));
+        riskTransactions.commit(job, new RiskAnalysisResult(List.of()));
         assertEquals("FAILED", entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?")
             .setParameter(1, failedTaskId).getSingleResult());
         send(project + "/tasks/" + failedTaskId + "/comments", manager, """
@@ -396,10 +422,11 @@ class ProjectRiskFlowTest {
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
             update tasks set ai_analysis_status='ANALYZED',ai_attempts=0,ai_next_attempt_at=null where id=?
             """).setParameter(1, UUID.fromString(taskId)).executeUpdate());
-        ShiftReportRiskJob job = riskTransactions.prepareReport(projectId, UUID.fromString(reportId));
+        RiskJob job = riskTransactions.prepare(projectId);
         assertNotNull(job);
-        assertEquals(UUID.fromString(taskId), job.input().tasks().getFirst().id());
-        assertNotNull(job.input().shiftReport());
+        assertTrue(job.input().tasks().stream().anyMatch(task -> task.id().equals(UUID.fromString(taskId))));
+        assertFalse(job.taskClaim().reservedTaskIds().contains(UUID.fromString(taskId)));
+        assertEquals(List.of(UUID.fromString(reportId)), job.input().shiftReports().stream().map(report -> report.id()).toList());
         String version = value(read(reportUrl, foreman), "/report/version");
         String update = """
             {"reportDate":"2026-01-01","description":"Уточнили результаты смены","taskIds":["%s"],"version":%s}
@@ -408,7 +435,7 @@ class ProjectRiskFlowTest {
             .contentType(MediaType.APPLICATION_JSON).content(update)).andExpect(status().isForbidden());
         mvc.perform(MockMvcRequestBuilders.put(reportUrl).header("Authorization", foreman)
             .contentType(MediaType.APPLICATION_JSON).content(update)).andExpect(status().isNoContent());
-        riskTransactions.commitReport(job, riskAnalysis.analyze(job.input()));
+        riskTransactions.commit(job, riskAnalysis.analyze(job.input()));
         read(reportUrl, foreman).andExpect(jsonPath("$.report.aiStatus").value("PENDING"));
         riskScheduler.run();
         read(reportUrl, foreman).andExpect(jsonPath("$.report.aiStatus").value("ANALYZED"));
@@ -422,16 +449,246 @@ class ProjectRiskFlowTest {
             update shift_reports set ai_status='PENDING', ai_attempts=0, ai_next_attempt_at=null where id=?
             """).setParameter(1, reportUuid).executeUpdate());
         for (int attempt = 1; attempt <= 3; attempt++) {
-            ShiftReportRiskJob failedJob = riskTransactions.prepareReport(projectId, reportUuid);
+            RiskJob failedJob = riskTransactions.prepare(projectId);
             assertNotNull(failedJob);
-            assertEquals(10, failedJob.input().tasks().getFirst().comments().size());
-            context.getBean(ShiftReportAnalysis.class).failed(failedJob.claim());
+            assertEquals(10, failedJob.input().tasks().stream().filter(task -> task.id().equals(UUID.fromString(taskId)))
+                .findFirst().orElseThrow().comments().size());
+            riskTransactions.failed(failedJob);
             transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
                 update shift_reports set ai_next_attempt_at=current_timestamp - interval '1' hour where id=?
                 """).setParameter(1, reportUuid).executeUpdate());
         }
         read(reportUrl, foreman).andExpect(jsonPath("$.report.aiStatus").value("FAILED"));
-        assertNull(riskTransactions.prepareReport(projectId, reportUuid));
+        assertNull(riskTransactions.prepare(projectId));
+    }
+
+    @Test
+    @Order(6)
+    void schedulerSendsOneProjectPayloadWithIndependentClaimsAndNoDuplicateTasks() throws Exception {
+        UUID projectId = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
+        UUID pendingTask = UUID.fromString(task("W-002"));
+        UUID retryTask = UUID.fromString(task("S-001"));
+        UUID expiredTask = UUID.fromString(task("W-003"));
+        UUID analyzedTask = UUID.fromString(task("L-1"));
+        UUID failedTask = createAnalysisTask("BATCH-FAILED");
+        UUID delayedTask = createAnalysisTask("BATCH-DELAYED");
+        UUID busyTask = createAnalysisTask("BATCH-BUSY");
+
+        UUID pendingReport = createAnalysisReport("2026-01-02", pendingTask, analyzedTask, failedTask);
+        UUID retryReport = createAnalysisReport("2026-01-03", pendingTask, delayedTask, busyTask);
+        UUID expiredReport = createAnalysisReport("2026-01-04", retryTask, expiredTask, failedTask);
+        UUID delayedReport = createAnalysisReport("2026-01-05", pendingTask);
+        UUID failedReport = createAnalysisReport("2026-01-06", failedTask);
+
+        transactionTemplate.executeWithoutResult(status -> {
+            updateTaskAnalysis(projectId, pendingTask, "PENDING", 0, false);
+            updateTaskAnalysis(projectId, retryTask, "RETRY", 1, true);
+            updateTaskAnalysis(projectId, expiredTask, "PROCESSING", 1, true);
+            updateTaskAnalysis(projectId, analyzedTask, "ANALYZED", 0, true);
+            updateTaskAnalysis(projectId, failedTask, "FAILED", 3, true);
+            updateTaskAnalysis(projectId, delayedTask, "RETRY", 1, false);
+            updateTaskAnalysis(projectId, busyTask, "PROCESSING", 1, false);
+            updateReportAnalysis(projectId, pendingReport, "PENDING", 0, false);
+            updateReportAnalysis(projectId, retryReport, "RETRY", 1, true);
+            updateReportAnalysis(projectId, expiredReport, "PROCESSING", 2, true);
+            updateReportAnalysis(projectId, delayedReport, "RETRY", 1, false);
+            updateReportAnalysis(projectId, failedReport, "FAILED", 3, true);
+        });
+        int usedBefore = quotaUsed(projectId);
+        ProjectAccess schedulerProjectAccess = mock(ProjectAccess.class);
+        when(schedulerProjectAccess.projectIds()).thenReturn(List.of(projectId));
+        RiskAnalysis provider = mock(RiskAnalysis.class);
+        AtomicReference<RiskContext> captured = new AtomicReference<>();
+        when(provider.analyze(any(RiskContext.class))).thenAnswer(invocation -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            RiskContext payload = invocation.getArgument(0);
+            captured.set(payload);
+            assertEquals(1, taskAttempts(pendingTask));
+            assertEquals(2, taskAttempts(retryTask));
+            assertEquals(2, taskAttempts(expiredTask));
+            assertEquals(0, taskAttempts(analyzedTask));
+            assertEquals(3, taskAttempts(failedTask));
+            assertEquals(1, taskAttempts(delayedTask));
+            assertEquals(1, taskAttempts(busyTask));
+            assertEquals(3, reportAttempts(expiredReport));
+            return new RiskAnalysisResult(List.of());
+        });
+        new RiskScheduler(schedulerProjectAccess, riskTransactions, provider).run();
+        verify(provider, times(1)).analyze(any(RiskContext.class));
+        RiskContext payload = captured.get();
+        Set<UUID> allTaskIds = Set.of(pendingTask, retryTask, expiredTask, analyzedTask, failedTask, delayedTask, busyTask);
+        assertEquals(allTaskIds, payload.tasks().stream().map(RiskTaskFact::id).collect(Collectors.toSet()));
+        assertEquals(allTaskIds.size(), payload.tasks().size());
+        assertEquals(Set.of(pendingTask, retryTask, expiredTask), Set.copyOf(payload.taskIdsToAnalyze()));
+        assertEquals(Set.of(pendingReport, retryReport, expiredReport),
+            payload.shiftReports().stream().map(report -> report.id()).collect(Collectors.toSet()));
+        assertEquals(Set.of(pendingTask, analyzedTask, failedTask), Set.copyOf(payload.shiftReports().stream()
+            .filter(report -> report.id().equals(pendingReport)).findFirst().orElseThrow().taskIds()));
+        assertEquals(10, payload.tasks().stream().filter(task -> task.id().equals(pendingTask))
+            .findFirst().orElseThrow().comments().size());
+        assertEquals(usedBefore + 1, quotaUsed(projectId));
+        assertEquals("ANALYZED", taskAnalysisStatus(pendingTask));
+        assertEquals("ANALYZED", taskAnalysisStatus(retryTask));
+        assertEquals("ANALYZED", taskAnalysisStatus(expiredTask));
+        assertEquals("ANALYZED", taskAnalysisStatus(analyzedTask));
+        assertEquals("FAILED", taskAnalysisStatus(failedTask));
+        assertEquals("RETRY", taskAnalysisStatus(delayedTask));
+        assertEquals("PROCESSING", taskAnalysisStatus(busyTask));
+        assertEquals("ANALYZED", reportAnalysisStatus(pendingReport));
+        assertEquals("ANALYZED", reportAnalysisStatus(retryReport));
+        assertEquals("ANALYZED", reportAnalysisStatus(expiredReport));
+        assertEquals("RETRY", reportAnalysisStatus(delayedReport));
+        assertEquals("FAILED", reportAnalysisStatus(failedReport));
+        new RiskScheduler(schedulerProjectAccess, riskTransactions, provider).run();
+        verify(provider, times(1)).analyze(any(RiskContext.class));
+        assertEquals(usedBefore + 1, quotaUsed(projectId));
+    }
+
+    @Test
+    @Order(7)
+    void changingContextOnlyTaskInvalidatesEntireBatchWithoutOverwritingNewVersion() throws Exception {
+        UUID projectId = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
+        UUID pendingTask = UUID.fromString(task("W-002"));
+        UUID contextTask = UUID.fromString(task("BATCH-FAILED"));
+        UUID reportId = createAnalysisReport("2026-01-07", pendingTask, contextTask);
+        transactionTemplate.executeWithoutResult(status -> {
+            updateTaskAnalysis(projectId, pendingTask, "PENDING", 0, false);
+            updateTaskAnalysis(projectId, contextTask, "FAILED", 3, true);
+        });
+        RiskJob job = riskTransactions.prepare(projectId);
+        assertNotNull(job);
+        assertTrue(job.taskClaim().reservedTaskIds().contains(pendingTask));
+        assertFalse(job.taskClaim().reservedTaskIds().contains(contextTask));
+        assertTrue(job.input().tasks().stream().anyMatch(task -> task.id().equals(contextTask)));
+        send(project + "/tasks/" + contextTask + "/comments", manager, """
+            {"text":"Новые данные контекста","requestId":"%s"}
+            """.formatted(UUID.randomUUID())).andExpect(status().isCreated());
+
+        riskTransactions.commit(job, riskAnalysis.analyze(job.input()));
+        assertEquals("PENDING", taskAnalysisStatus(contextTask));
+        assertEquals("PENDING", taskAnalysisStatus(pendingTask));
+        assertEquals("PENDING", reportAnalysisStatus(reportId));
+        assertEquals(0, taskAttempts(contextTask));
+        assertEquals(0, taskAttempts(pendingTask));
+        assertEquals(0, reportAttempts(reportId));
+    }
+
+    @Test
+    @Order(8)
+    void exhaustedQuotaRollsBackBothReservations() throws Exception {
+        UUID projectId = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
+        UUID pendingTask = UUID.fromString(task("W-002"));
+        UUID reportId = createAnalysisReport("2026-01-08", pendingTask);
+        int previousLimit = ((Number) entityManager.createNativeQuery("select daily_limit from project_ai_usage where project_id=?")
+            .setParameter(1, projectId).getSingleResult()).intValue();
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery(
+            "update project_ai_usage set daily_limit=used where project_id=?")
+            .setParameter(1, projectId).executeUpdate());
+        try {
+            assertThrows(RiskTransactions.BudgetExhausted.class, () -> riskTransactions.prepare(projectId));
+            assertEquals("PENDING", taskAnalysisStatus(pendingTask));
+            assertEquals("PENDING", reportAnalysisStatus(reportId));
+            assertEquals(0, taskAttempts(pendingTask));
+            assertEquals(0, reportAttempts(reportId));
+        } finally {
+            transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery(
+                "update project_ai_usage set daily_limit=? where project_id=?")
+                .setParameter(1, previousLimit).setParameter(2, projectId).executeUpdate());
+        }
+    }
+
+    @Test
+    @Order(9)
+    void expiredThirdAttemptIsTerminalForBothQueuesAndDoesNotCallAi() throws Exception {
+        UUID projectId = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
+        UUID taskId = UUID.fromString(task("W-002"));
+        UUID reportId = createAnalysisReport("2026-01-09", taskId);
+        transactionTemplate.executeWithoutResult(status -> {
+            entityManager.createNativeQuery("""
+                update tasks set ai_analysis_status='ANALYZED', ai_attempts=0, ai_next_attempt_at=null,
+                    ai_claim_token=null, ai_lease_until=null where project_id=?
+                """).setParameter(1, projectId).executeUpdate();
+            entityManager.createNativeQuery("""
+                update shift_reports set ai_status='ANALYZED', ai_attempts=0, ai_next_attempt_at=null,
+                    ai_claim_token=null, ai_lease_until=null where project_id=?
+                """).setParameter(1, projectId).executeUpdate();
+            updateTaskAnalysis(projectId, taskId, "PROCESSING", 3, true);
+            updateReportAnalysis(projectId, reportId, "PROCESSING", 3, true);
+        });
+        int usedBefore = quotaUsed(projectId);
+        assertNull(riskTransactions.prepare(projectId));
+        assertEquals("FAILED", taskAnalysisStatus(taskId));
+        assertEquals("FAILED", reportAnalysisStatus(reportId));
+        assertEquals(3, taskAttempts(taskId));
+        assertEquals(3, reportAttempts(reportId));
+        assertEquals(usedBefore, quotaUsed(projectId));
+        assertNull(riskTransactions.prepare(projectId));
+    }
+
+    /** Создаёт задачу через публичный API для тестов общего пакета. */
+    private UUID createAnalysisTask(String code) throws Exception {
+        String departmentId = value(read(PROJECTS, login("brigadier")), "/items/0/departmentId");
+        return UUID.fromString(value(send(project + "/tasks", manager, """
+            {"departmentId":"%s","code":"%s","title":"Проверка пакета",
+             "plannedStart":"2026-01-01","plannedEnd":"2027-01-01"}
+            """.formatted(departmentId, code)).andExpect(status().isCreated()), ""));
+    }
+
+    /** Создаёт отчёт руководителя с указанными связанными задачами. */
+    private UUID createAnalysisReport(String date, UUID... taskIds) throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+            "reportDate", date, "description", "Сменный отчёт " + date, "taskIds", List.of(taskIds)));
+        return UUID.fromString(value(send(project + "/reports", manager, body).andExpect(status().isCreated()), ""));
+    }
+
+    /** Устанавливает состояние очереди задачи, включая срок резервирования и повторной попытки. */
+    private void updateTaskAnalysis(UUID projectId, UUID taskId, String state, int attempts, boolean due) {
+        entityManager.createNativeQuery("""
+            update tasks set ai_analysis_status=?, ai_attempts=?, ai_next_attempt_at=?,
+                ai_lease_until=?, ai_claim_token=? where project_id=? and id=?
+            """).setParameter(1, state).setParameter(2, attempts)
+            .setParameter(3, "RETRY".equals(state) || "ANALYZED".equals(state)
+                ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
+            .setParameter(4, "PROCESSING".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
+            .setParameter(5, "PROCESSING".equals(state) ? UUID.randomUUID() : null)
+            .setParameter(6, projectId).setParameter(7, taskId).executeUpdate();
+    }
+
+    /** Устанавливает независимое состояние очереди отчёта. */
+    private void updateReportAnalysis(UUID projectId, UUID reportId, String state, int attempts, boolean due) {
+        entityManager.createNativeQuery("""
+            update shift_reports set ai_status=?, ai_attempts=?, ai_next_attempt_at=?,
+                ai_lease_until=?, ai_claim_token=? where project_id=? and id=?
+            """).setParameter(1, state).setParameter(2, attempts)
+            .setParameter(3, "RETRY".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
+            .setParameter(4, "PROCESSING".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
+            .setParameter(5, "PROCESSING".equals(state) ? UUID.randomUUID() : null)
+            .setParameter(6, projectId).setParameter(7, reportId).executeUpdate();
+    }
+
+    private int taskAttempts(UUID taskId) {
+        return ((Number) entityManager.createNativeQuery("select ai_attempts from tasks where id=?")
+            .setParameter(1, taskId).getSingleResult()).intValue();
+    }
+
+    private int reportAttempts(UUID reportId) {
+        return ((Number) entityManager.createNativeQuery("select ai_attempts from shift_reports where id=?")
+            .setParameter(1, reportId).getSingleResult()).intValue();
+    }
+
+    private int quotaUsed(UUID projectId) {
+        return ((Number) entityManager.createNativeQuery("select used from project_ai_usage where project_id=?")
+            .setParameter(1, projectId).getSingleResult()).intValue();
+    }
+
+    private String taskAnalysisStatus(UUID taskId) {
+        return (String) entityManager.createNativeQuery("select ai_analysis_status from tasks where id=?")
+            .setParameter(1, taskId).getSingleResult();
+    }
+
+    private String reportAnalysisStatus(UUID reportId) {
+        return (String) entityManager.createNativeQuery("select ai_status from shift_reports where id=?")
+            .setParameter(1, reportId).getSingleResult();
     }
 
     @Test

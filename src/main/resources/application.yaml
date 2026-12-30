@@ -31,13 +31,10 @@ app:
   risk:
     analysis:
       lease-duration: ${APP_RISK_LEASE_DURATION:PT180S}
-      refresh-interval: ${APP_RISK_REFRESH_INTERVAL:PT24H}
       retry-interval: ${APP_RISK_RETRY_INTERVAL:PT1H}
       max-attempts: ${APP_RISK_MAX_ATTEMPTS:3}
-      batch-size: ${APP_RISK_BATCH_SIZE:200}
       max-group-depth: ${APP_RISK_MAX_GROUP_DEPTH:3}
-      max-group-size: ${APP_RISK_MAX_GROUP_SIZE:12}
-      recent-comments: ${APP_RISK_RECENT_COMMENTS:8}
+      recent-comments: ${APP_RISK_RECENT_COMMENTS:10}
     schedule:
       fixed-delay: ${APP_RISK_SCHEDULE_FIXED_DELAY:PT1H}
       initial-delay: ${APP_RISK_SCHEDULE_INITIAL_DELAY:PT10S}

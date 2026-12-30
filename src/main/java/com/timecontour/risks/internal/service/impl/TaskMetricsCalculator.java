@@ -7,29 +7,25 @@ import com.timecontour.reports.api.dto.ShiftReportSnapshot;
 import com.timecontour.projects.api.Team;
 import com.timecontour.projects.api.dto.TeamDepartment;
 import com.timecontour.tasks.api.dto.TaskSnapshot;
-import java.time.*;
 import java.time.LocalDate;
-import java.util.*;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 @Component
 class TaskMetricsCalculator {
     private static final int MAX_FACT_TEXT_CHARACTERS = 350;
     /**
-     * Формирует проверенный контекст ограниченного размера для AI-провайдера.
+     * Формирует общий контекст проекта с ограничением длины отдельных текстовых полей.
      */
-    RiskContext context(Team team, List<TaskSnapshot> rows, LocalDate today) {
-        return new RiskContext("group-v1", today, rows.stream().map(t -> fact(team, t, today)).toList());
-    }
-
-    /**
-     * Преобразует снимок задачи в данные и показатели выполнения для AI-модели.
-     */
-    RiskContext reportContext(Team team, ShiftReportSnapshot report, LocalDate today) {
-        RiskShiftReportFact reportFact = new RiskShiftReportFact(report.id(), report.reportDate(), redact(report.description()));
-        return new RiskContext("shift-report-v1", today, report.tasks().stream()
-            .map(task -> fact(team, task, today)).toList(), reportFact);
+    RiskContext context(Team team, List<TaskSnapshot> tasks, List<UUID> reservedTaskIds,
+                        List<ShiftReportSnapshot> reports, LocalDate today) {
+        List<RiskTaskFact> taskFacts = tasks.stream().map(task -> fact(team, task, today)).toList();
+        List<RiskShiftReportFact> reportFacts = reports.stream()
+            .map(report -> new RiskShiftReportFact(report.id(), report.reportDate(), redact(report.description()), report.taskIds()))
+            .toList();
+        return new RiskContext("project-batch-v1", today, taskFacts, List.copyOf(reservedTaskIds), reportFacts);
     }
 
     /** Преобразует задачу в факты для AI. */
@@ -50,11 +46,11 @@ class TaskMetricsCalculator {
         if (value == null) {
             return null;
         }
-        String s = redact(value);
-        return s.substring(0, Math.min(MAX_FACT_TEXT_CHARACTERS, s.length()));
+        String redacted = redact(value);
+        return redacted.substring(0, Math.min(MAX_FACT_TEXT_CHARACTERS, redacted.length()));
     }
     /** Маскирует контакты и токены перед отправкой внешнему провайдеру. */
     private static String redact(String value) {
-            return value.replaceAll("\\S+@\\S+|\\+?\\d[() \\d-]{8,}\\d|(?i)(?:bearer |sk-)\\S+", "[скрыто]");
+        return value.replaceAll("\\S+@\\S+|\\+?\\d[() \\d-]{8,}\\d|(?i)(?:bearer |sk-)\\S+", "[скрыто]");
     }
 }

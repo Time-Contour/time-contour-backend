@@ -5,14 +5,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Лимиты и интервалы фонового анализа задач. */
 @ConfigurationProperties("app.risk.analysis")
-public record TaskAnalysisProperties(Duration leaseDuration, Duration refreshInterval, Duration retryInterval,
-                                     int maxAttempts, int batchSize, int maxGroupDepth, int maxGroupSize,
+public record TaskAnalysisProperties(Duration leaseDuration, Duration retryInterval,
+                                     int maxAttempts, int maxGroupDepth,
                                      int recentComments) {
     public TaskAnalysisProperties {
-        if (!positive(leaseDuration) || !positive(refreshInterval) || !positive(retryInterval)
-            || maxAttempts < 1 || maxAttempts > 3 || batchSize < 1 || batchSize > 1_000
-            || maxGroupDepth < 0 || maxGroupDepth > 12 || maxGroupSize < 1 || maxGroupSize > 16
-            || recentComments < 1 || recentComments > 100) {
+        if (!positive(leaseDuration) || !positive(retryInterval)
+            || maxAttempts < 1 || maxAttempts > 3
+            || maxGroupDepth < 0 || maxGroupDepth > 12
+            || recentComments < 1 || recentComments > 10) {
             throw new IllegalArgumentException("Invalid task analysis settings");
         }
     }

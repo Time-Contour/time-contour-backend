@@ -135,10 +135,10 @@ public class Task {
     /**
      * Отмечает анализ задачи успешным и освобождает его резервирование.
      */
-    public void finish(Instant now, Duration refreshInterval) {
+    public void finish(Instant now) {
         aiAnalyzedAt = now;
         aiAttempts = 0;
-        aiNextAttemptAt = now.plus(refreshInterval);
+        aiNextAttemptAt = null;
         aiLastError = null;
         release("ANALYZED");
     }

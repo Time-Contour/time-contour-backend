@@ -8,8 +8,9 @@ import com.timecontour.ai.api.dto.RiskTaskFact;
 import com.timecontour.ai.internal.NetworkGuard;
 import com.timecontour.ai.internal.service.risk.RiskExplanationProvider;
 import com.timecontour.ai.internal.service.risk.RiskSchema;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -36,7 +37,7 @@ public class RiskAnalysisImpl implements RiskAnalysis {
         NetworkGuard.check();
         RiskAnalysisResult result = riskExplanationProvider.explain(context);
         RiskSchema.validate(objectMapper.writeValueAsString(result));
-        List<UUID> ids = context.tasks().stream().map(RiskTaskFact::id).toList();
+        Set<UUID> ids = context.tasks().stream().map(RiskTaskFact::id).collect(Collectors.toSet());
         for (RiskFinding risk : result.risks()) {
             if (!ids.containsAll(risk.causeTaskIds()) || !ids.containsAll(risk.affectedTaskIds())) {
                 throw new IllegalStateException("Неизвестная задача в ответе");

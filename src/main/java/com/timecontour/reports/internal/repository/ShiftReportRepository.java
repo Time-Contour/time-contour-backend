@@ -23,11 +23,14 @@ public interface ShiftReportRepository extends JpaRepository<ShiftReport, UUID> 
 
     /** Выбирает только ожидающие анализа отчёты, исключая исчерпанные версии. */
     @Query("""
-        select report.id from ShiftReport report where report.projectId = :projectId
+        select report from ShiftReport report where report.projectId = :projectId
         and (report.aiStatus = 'PENDING'
             or (report.aiStatus = 'RETRY' and report.aiNextAttemptAt <= :now)
             or (report.aiStatus = 'PROCESSING' and report.aiLeaseUntil <= :now))
         order by report.updatedAt, report.id
         """)
-    List<UUID> candidates(UUID projectId, Instant now, Pageable pageable);
+    List<ShiftReport> candidates(UUID projectId, Instant now);
+
+    /** Загружает выбранные отчёты проекта без отдельных запросов на каждый отчёт. */
+    List<ShiftReport> findAllByProjectIdAndIdIn(UUID projectId, Collection<UUID> reportIds);
 }
