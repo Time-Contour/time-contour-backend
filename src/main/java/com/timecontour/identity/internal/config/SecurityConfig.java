@@ -9,6 +9,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
@@ -44,6 +45,7 @@ public class SecurityConfig {
         TokenService tokenService,
         AuthenticationEntryPoint authenticationEntryPoint,
         Clock clock,
+        Environment environment,
         @Value("${app.security.auth-rate-limit.attempts}") int attempts,
         @Value("${app.security.auth-rate-limit.window-ms}") long windowMillis,
         @Value("${app.security.auth-rate-limit.max-addresses}") int maxAddresses
@@ -59,14 +61,23 @@ public class SecurityConfig {
                 new JwtAuthenticationFilter(tokenService, authenticationEntryPoint),
                 UsernamePasswordAuthenticationFilter.class
             )
-            .authorizeHttpRequests(authorization -> authorization
+            .authorizeHttpRequests(authorization -> {
+                if (environment.matchesProfiles("local & !prod")) {
+                    authorization.requestMatchers("/docs", "/docs/**", "/swagger-ui.html", "/swagger-ui/**",
+                        "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll();
+                } else {
+                    authorization.requestMatchers("/docs", "/docs/**", "/swagger-ui.html", "/swagger-ui/**",
+                        "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").denyAll();
+                }
+                authorization
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/auth/login",
                     "/api/v1/auth/register"
                 ).permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().hasAnyRole("USER", "ADMIN"))
+                .anyRequest().hasAnyRole("USER", "ADMIN");
+            })
             .build();
     }
 

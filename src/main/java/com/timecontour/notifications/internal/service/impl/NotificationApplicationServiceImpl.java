@@ -9,7 +9,9 @@ import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.notifications.internal.service.NotificationApplicationService;
 import com.timecontour.notifications.internal.service.NotificationNotFoundException;
 
+import java.util.Set;
 import java.util.UUID;
+import com.timecontour.notifications.internal.dto.NotificationUnreadView;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,13 @@ public class NotificationApplicationServiceImpl implements NotificationApplicati
         Page<UserNotification> notifications = notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId, pagination.request(page));
         return new NotificationFeed(notifications.stream().map(notificationMapper::toView).toList(),
             notifications.getTotalElements(), notificationRepository.countByUserIdAndReadFalse(userId));
+    }
+
+    /** Обновляет только принадлежащие пользователю уведомления; повтор безопасен. */
+    @Transactional
+    public NotificationUnreadView markSeen(UUID userId, Set<UUID> ids) {
+        notificationRepository.markSeen(userId, ids);
+        return new NotificationUnreadView(notificationRepository.countByUserIdAndReadFalse(userId));
     }
 
     /**

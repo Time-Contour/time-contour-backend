@@ -900,6 +900,43 @@ class ProjectRiskFlowTest {
             .andExpect(jsonPath("$.items.length()").value(Matchers.greaterThanOrEqualTo(1)));
     }
 
+    /** Проверяет локальную документацию и агрегаты, независимые от пагинации. */
+    @Test
+    void localDocumentationAndDashboardSummary() throws Exception {
+        mvc.perform(get("/docs")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.info.title").value("Контур сроков"))
+            .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+            .andExpect(jsonPath("$.paths['/api/v1/projects/{id}/tasks/summary']").exists());
+        read(project + "/tasks/summary", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.total").isNumber())
+            .andExpect(jsonPath("$.statuses").isMap());
+        read(project + "/risks/summary", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.analysis.states").isMap());
+    }
+
+    /** Пакетное прочтение не изменяет уведомления другого пользователя и безопасно повторяется. */
+    @Test
+    void seenNotificationsAreScopedAndIdempotent() throws Exception {
+        UUID userId = UUID.fromString(value(read("/api/v1/users/me", manager), "/id"));
+        UUID otherUserId = UUID.randomUUID();
+        UUID visible = notificationRepository.save(new UserNotification(userId, "Видимое", NotificationKind.INFO)).getId();
+        UUID hidden = notificationRepository.save(new UserNotification(userId, "За пределами экрана", NotificationKind.INFO)).getId();
+        UUID foreign = notificationRepository.save(new UserNotification(otherUserId, "Чужое", NotificationKind.INFO)).getId();
+        long before = notificationRepository.countByUserIdAndReadFalse(userId);
+        String body = """
+            {"ids":["%s","%s"]}
+            """.formatted(visible, foreign);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(MockMvcRequestBuilders.patch("/api/v1/notifications/read")
+                    .header("Authorization", manager).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.unread").value(before - 1));
+        }
+        assertTrue(notificationRepository.findById(visible).orElseThrow().isRead());
+        assertFalse(notificationRepository.findById(hidden).orElseThrow().isRead());
+        assertFalse(notificationRepository.findById(foreign).orElseThrow().isRead());
+    }
+
     /**
      * Выполняет GET-запрос с указанным заголовком авторизации.
      */

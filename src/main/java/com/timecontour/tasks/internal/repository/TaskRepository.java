@@ -1,6 +1,6 @@
 package com.timecontour.tasks.internal.repository;
 
-import com.timecontour.shared.AiAnalysisStatus;
+import com.timecontour.tasks.internal.dto.StateTotals;
 
 import com.timecontour.tasks.internal.entity.Task;
 
@@ -10,7 +10,7 @@ import java.util.*;
 
 import org.springframework.data.jpa.repository.*;
 
-public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificationExecutor<Task> {
+public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificationExecutor<Task>, TaskStatisticsRepository {
     /**
      * Находит задачу по идентификатору только в пределах указанного проекта.
      */
@@ -43,32 +43,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
      */
     List<Task> findAllByProjectIdAndIdIn(UUID projectId, Collection<UUID> taskIds);
 
-    interface StateTotals {
-        /**
-         * Возвращает состояние анализа.
-         */
-        AiAnalysisStatus getState();
 
-        /**
-         * Возвращает количество задач.
-         */
-        long getAmount();
-
-        /**
-         * Возвращает время последнего завершённого AI-анализа в группе задач.
-         */
-        Instant getAnalyzed();
-
-        /**
-         * Возвращает количество просроченных задач.
-         */
-        long getOverdue();
-
-        /**
-         * Возвращает количество заблокированных задач.
-         */
-        long getBlocked();
-    }
 
     /**
      * Группирует задачи проекта по состоянию AI-анализа и подсчитывает просроченные и заблокированные задачи.

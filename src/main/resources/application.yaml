@@ -38,3 +38,9 @@ app:
     schedule:
       fixed-delay: ${APP_RISK_SCHEDULE_FIXED_DELAY:PT1H}
       initial-delay: ${APP_RISK_SCHEDULE_INITIAL_DELAY:PT10S}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

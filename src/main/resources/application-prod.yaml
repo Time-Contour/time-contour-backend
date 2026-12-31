@@ -56,3 +56,9 @@ app:
 logging:
   level:
     com.timecontour: ${APP_LOG_LEVEL:INFO}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

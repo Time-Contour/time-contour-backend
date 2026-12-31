@@ -6,6 +6,7 @@ import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.projects.api.Role;
 import com.timecontour.projects.api.Team;
 import com.timecontour.risks.internal.dto.RiskFeed;
+import com.timecontour.risks.internal.dto.RiskOverview;
 import com.timecontour.risks.internal.dto.RiskPreview;
 import com.timecontour.risks.internal.dto.RiskStatusRequest;
 import com.timecontour.risks.internal.entity.AiRisk;
@@ -54,6 +55,16 @@ public class RiskServiceImpl implements RiskService {
      */
     public RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page) {
         return feed(projectAccess.read(id, user), null, status, severity, category, true, page);
+    }
+
+    /** Считает актуальные риски без загрузки карточек и связанных задач. */
+    @Override
+    public RiskOverview summary(UUID userId, UUID projectId) {
+        Team team = projectAccess.read(projectId, userId);
+        allow(team.actor() != null);
+        long total = riskRepository.count((root, query, builder) -> builder.and(
+            builder.equal(root.get("projectId"), projectId), builder.isTrue(root.get("current"))));
+        return new RiskOverview(total, taskFacade.summary(team));
     }
 
     /**
@@ -111,6 +122,9 @@ public class RiskServiceImpl implements RiskService {
         Page<AiRisk> result = riskRepository.findAll(spec, pagination.request(page, Sort.by("createdAt", "id").descending()));
         HashSet<UUID> ids = new HashSet<UUID>();
         result.forEach(r -> {
+            if (r.getTaskId() != null) {
+                ids.add(r.getTaskId());
+            }
             ids.addAll(r.getRelatedTasks().causeTaskIds());
             ids.addAll(r.getRelatedTasks().affectedTaskIds());
         });

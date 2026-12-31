@@ -1,5 +1,8 @@
 package com.timecontour.projects.internal.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.timecontour.shared.PageResult;
 import com.timecontour.identity.api.Person;
 import com.timecontour.projects.api.Role;
@@ -21,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Проекты и участники")
 @RestController
 @RequestMapping("/api/v1/projects")
 @RequiredArgsConstructor
@@ -30,8 +34,9 @@ public class OrganizationController {
     /**
      * Возвращает страницу доступных пользователю проектов с поиском по коду или названию.
      */
+    @Operation(summary = "Возвращает страницу доступных пользователю проектов с поиском по коду или названию")
     @GetMapping
-    public PageResult<ProjectView> list(@AuthenticationPrincipal UUID user, @RequestParam(required = false) String q,
+    public PageResult<ProjectView> list(@Parameter(hidden = true) @AuthenticationPrincipal UUID user, @RequestParam(required = false) String q,
                                         @RequestParam(required = false) Integer page) {
         return organizationService.list(user, q, page);
     }
@@ -39,17 +44,19 @@ public class OrganizationController {
     /**
      * Возвращает доступный пользователю проект.
      */
+    @Operation(summary = "Возвращает доступный пользователю проект")
     @GetMapping("/{id}")
-    public ProjectView project(@AuthenticationPrincipal UUID user, @PathVariable UUID id) {
+    public ProjectView project(@Parameter(hidden = true) @AuthenticationPrincipal UUID user, @PathVariable UUID id) {
         return organizationService.project(user, id);
     }
 
     /**
      * Создаёт проект с назначенным руководителем; операция доступна системному администратору.
      */
+    @Operation(summary = "Создаёт проект с назначенным руководителем; операция доступна системному администратору")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UUID create(@AuthenticationPrincipal UUID user,
+    public UUID create(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @Valid @RequestBody ProjectCreateRequest input) {
         return organizationService.create(user, input);
     }
@@ -57,8 +64,9 @@ public class OrganizationController {
     /**
      * Выполняет поиск пользователей для уполномоченных администраторов.
      */
+    @Operation(summary = "Выполняет поиск пользователей для уполномоченных администраторов")
     @GetMapping("/candidates")
-    public PageResult<Person> directory(@AuthenticationPrincipal UUID user,
+    public PageResult<Person> directory(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                                         @RequestParam(required = false) String q,
                                         @RequestParam(required = false) Integer page) {
         return organizationService.directory(user, q, page);
@@ -67,8 +75,9 @@ public class OrganizationController {
     /**
      * Возвращает отделы проекта, иерархию участников и полномочия управления.
      */
+    @Operation(summary = "Возвращает отделы проекта, иерархию участников и полномочия управления")
     @GetMapping("/{id}/organization")
-    public OrganizationTree tree(@AuthenticationPrincipal UUID user,
+    public OrganizationTree tree(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                                  @PathVariable UUID id) {
         return organizationService.tree(user, id);
     }
@@ -76,8 +85,9 @@ public class OrganizationController {
     /**
      * Возвращает отделы выбранного проекта.
      */
+    @Operation(summary = "Возвращает отделы выбранного проекта")
     @GetMapping("/{id}/departments")
-    public PageResult<TeamDepartment> units(@AuthenticationPrincipal UUID user,
+    public PageResult<TeamDepartment> units(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                                             @PathVariable UUID id, @RequestParam(required = false) Integer page) {
         return organizationService.units(user, id, page);
     }
@@ -85,9 +95,10 @@ public class OrganizationController {
     /**
      * Создаёт отдел после проверки полномочий управления проектом.
      */
+    @Operation(summary = "Создаёт отдел после проверки полномочий управления проектом")
     @PostMapping("/{id}/departments")
     @ResponseStatus(HttpStatus.CREATED)
-    public UUID addUnit(@AuthenticationPrincipal UUID user,
+    public UUID addUnit(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                         @PathVariable UUID id,
                         @Valid @RequestBody DepartmentRequest input) {
         return organizationService.addUnit(user, id, input);
@@ -98,7 +109,7 @@ public class OrganizationController {
      */
     @RequestMapping(path = "/{id}/departments/{unit}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void rename(@AuthenticationPrincipal UUID user,
+    public void rename(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID unit,
                        @Valid @RequestBody DepartmentRequest input) {
@@ -108,9 +119,10 @@ public class OrganizationController {
     /**
      * Удаляет отдел только при отсутствии зависимых назначений.
      */
+    @Operation(summary = "Обновляет редактируемые поля отдела")
     @DeleteMapping("/{id}/departments/{unit}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeUnit(@AuthenticationPrincipal UUID user,
+    public void removeUnit(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                            @PathVariable UUID id,
                            @PathVariable UUID unit) {
         organizationService.removeUnit(user, id, unit);
@@ -119,8 +131,9 @@ public class OrganizationController {
     /**
      * Возвращает страницу кандидатов для участия в проекте с отметкой уже назначенных пользователей.
      */
+    @Operation(summary = "Возвращает страницу кандидатов для участия в проекте с отметкой уже назначенных пользователей")
     @GetMapping({"/{id}/candidates", "/{id}/member-candidates"})
-    public PageResult<CandidateView> candidates(@AuthenticationPrincipal UUID user,
+    public PageResult<CandidateView> candidates(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                                                 @PathVariable UUID id,
                                                 @RequestParam(required = false) String q,
                                                 @RequestParam(required = false) Integer page) {
@@ -130,8 +143,9 @@ public class OrganizationController {
     /**
      * Возвращает допустимых руководителей для выбранного отдела и роли.
      */
+    @Operation(summary = "Возвращает допустимых руководителей для выбранного отдела и роли")
     @GetMapping("/{id}/supervisors")
-    public List<UUID> supervisors(@AuthenticationPrincipal UUID user,
+    public List<UUID> supervisors(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                                   @PathVariable UUID id,
                                   @RequestParam(required = false) Role role,
                                   @RequestParam(required = false) UUID departmentId) {
@@ -141,9 +155,10 @@ public class OrganizationController {
     /**
      * Добавляет участника в проект с проверкой допустимой роли, отдела и руководителя.
      */
+    @Operation(summary = "Добавляет участника в проект с проверкой допустимой роли, отдела и руководителя")
     @PostMapping("/{id}/members")
     @ResponseStatus(HttpStatus.CREATED)
-    public UUID assign(@AuthenticationPrincipal UUID user,
+    public UUID assign(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @Valid @RequestBody MemberAssignmentRequest input) {
         return organizationService.assign(user, id, input);
@@ -154,7 +169,7 @@ public class OrganizationController {
      */
     @RequestMapping(path = "/{id}/members/{member}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void change(@AuthenticationPrincipal UUID user,
+    public void change(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID member,
                        @Valid @RequestBody MemberAssignmentRequest input) {
@@ -164,9 +179,10 @@ public class OrganizationController {
     /**
      * Удаляет участника из проекта, если его назначение не связано с зависимыми данными.
      */
+    @Operation(summary = "Изменяет назначение участника проекта после проверки полномочий, роли, отдела и зависимых назначений")
     @DeleteMapping("/{id}/members/{member}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remove(@AuthenticationPrincipal UUID user,
+    public void remove(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID member) {
         organizationService.remove(user, id, member);
@@ -175,9 +191,10 @@ public class OrganizationController {
     /**
      * Заменяет руководителя проекта и сохраняет допустимые связи подчинённости.
      */
+    @Operation(summary = "Заменяет руководителя проекта и сохраняет допустимые связи подчинённости")
     @PutMapping("/{id}/manager")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void replace(@AuthenticationPrincipal UUID user,
+    public void replace(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                         @PathVariable UUID id,
                         @Valid @RequestBody MemberAssignmentRequest input) {
         organizationService.replace(user, id, input);

@@ -1,5 +1,8 @@
 package com.timecontour.identity.internal.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.dto.EmailChangeRequest;
 import com.timecontour.identity.internal.dto.PasswordChangeRequest;
@@ -18,6 +21,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Пользователи")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/users/me")
@@ -29,19 +33,21 @@ public class UserController {
     /**
      * Возвращает сведения об аутентифицированном пользователе.
      */
+    @Operation(summary = "Возвращает сведения об аутентифицированном пользователе")
     @GetMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<UserResponseDto> me(@AuthenticationPrincipal UUID userId) {
+    public ResponseEntity<UserResponseDto> me(@Parameter(hidden = true) @AuthenticationPrincipal UUID userId) {
         return ResponseEntity.ok(userService.getCurrentUser(userId));
     }
 
     /**
      * Обновляет имя и фамилию аутентифицированного пользователя и возвращает актуальный профиль.
      */
+    @Operation(summary = "Обновляет имя и фамилию аутентифицированного пользователя и возвращает актуальный профиль")
     @PatchMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<UserResponseDto> profile(
-        @AuthenticationPrincipal UUID userId,
+        @Parameter(hidden = true) @AuthenticationPrincipal UUID userId,
         @Valid @RequestBody ProfileUpdateRequest request
     ) {
         return ResponseEntity.ok(userService.updateProfile(userId, request));
@@ -50,9 +56,10 @@ public class UserController {
     /**
      * Удаляет текущую учётную запись и публикует событие её удаления.
      */
+    @Operation(summary = "Удаляет текущую учётную запись и публикует событие её удаления")
     @DeleteMapping
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal UUID userId) {
+    public ResponseEntity<Void> deleteAccount(@Parameter(hidden = true) @AuthenticationPrincipal UUID userId) {
         userService.deleteAccount(userId);
         return ResponseEntity.noContent().build();
     }
@@ -60,10 +67,11 @@ public class UserController {
     /**
      * Обрабатывает запрос аутентифицированного пользователя на смену электронной почты.
      */
+    @Operation(summary = "Обрабатывает запрос аутентифицированного пользователя на смену электронной почты")
     @PutMapping("/email")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Void> email(
-        @AuthenticationPrincipal UUID userId,
+        @Parameter(hidden = true) @AuthenticationPrincipal UUID userId,
         @Valid @RequestBody EmailChangeRequest request
     ) {
         authService.changeEmail(userId, request);
@@ -73,10 +81,11 @@ public class UserController {
     /**
      * Обрабатывает запрос аутентифицированного пользователя на смену пароля.
      */
+    @Operation(summary = "Обрабатывает запрос аутентифицированного пользователя на смену пароля")
     @PutMapping("/password")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<AuthResponse> password(
-        @AuthenticationPrincipal UUID userId,
+        @Parameter(hidden = true) @AuthenticationPrincipal UUID userId,
         @Valid @RequestBody PasswordChangeRequest request
     ) {
         return ResponseEntity.ok()

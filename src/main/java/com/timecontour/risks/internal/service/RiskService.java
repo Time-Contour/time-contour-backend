@@ -1,6 +1,7 @@
 package com.timecontour.risks.internal.service;
 
 import com.timecontour.risks.internal.dto.RiskFeed;
+import com.timecontour.risks.internal.dto.RiskOverview;
 import com.timecontour.risks.internal.dto.RiskPreview;
 import com.timecontour.risks.internal.dto.RiskStatusRequest;
 import com.timecontour.risks.internal.entity.AiRisk.*;
@@ -17,6 +18,9 @@ public interface RiskService {
      * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами статуса, критичности и категории.
      */
     RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page);
+
+    /** Возвращает сводку рисков для обзора проекта. */
+    RiskOverview summary(UUID userId, UUID projectId);
 
     /**
      * Возвращает историю рисков выбранной задачи.

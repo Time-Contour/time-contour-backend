@@ -1,5 +1,8 @@
 package com.timecontour.ai.internal.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.timecontour.ai.internal.config.ChatRequestLimits;
 import com.timecontour.ai.internal.dto.AssistantChatRequest;
 import com.timecontour.ai.internal.dto.ChatPayload;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
+@Tag(name = "AI-ассистент")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/assistant")
@@ -27,8 +31,9 @@ public class AssistantController {
     /**
      * Принимает запрос к ассистенту и возвращает поток событий SSE.
      */
+    @Operation(summary = "Принимает запрос к ассистенту и возвращает поток событий SSE")
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<ChatPayload>> chat(@AuthenticationPrincipal UUID userId,
+    public Flux<ServerSentEvent<ChatPayload>> chat(@Parameter(hidden = true) @AuthenticationPrincipal UUID userId,
                                                    @Valid @RequestBody AssistantChatRequest request) {
         return chatStreamService.stream(userId, request)
             .map(event -> ServerSentEvent.builder(new ChatPayload(event.text())).event(event.type()).build());

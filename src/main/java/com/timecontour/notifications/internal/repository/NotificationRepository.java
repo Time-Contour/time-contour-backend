@@ -6,6 +6,7 @@ import com.timecontour.notifications.internal.entity.UserNotification;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -32,6 +33,11 @@ public interface NotificationRepository extends JpaRepository<UserNotification, 
      * Находит запись по идентификатору и идентификатору пользователя.
      */
     Optional<UserNotification> findByIdAndUserId(UUID id, UUID userId);
+
+    /** Помечает показанные уведомления только указанного пользователя одним запросом. */
+    @Modifying
+    @Query("update UserNotification n set n.read = true where n.userId = :userId and n.id in :ids and n.read = false")
+    int markSeen(UUID userId, Set<UUID> ids);
 
     /**
      * Сохраняет уведомление идемпотентно: повторная доставка с тем же идентификатором не создаёт дубликат.

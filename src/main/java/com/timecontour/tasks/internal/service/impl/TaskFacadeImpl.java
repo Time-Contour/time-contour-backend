@@ -16,7 +16,7 @@ import com.timecontour.tasks.internal.entity.TaskRelation;
 import com.timecontour.tasks.internal.mapper.TaskSnapshotMapper;
 import com.timecontour.tasks.internal.repository.TaskCommentRepository;
 import com.timecontour.tasks.internal.repository.TaskRelationRepository;
-import com.timecontour.tasks.internal.repository.TaskRepository.StateTotals;
+import com.timecontour.tasks.internal.dto.StateTotals;
 import com.timecontour.tasks.internal.repository.TaskRepository;
 
 import java.time.Clock;

@@ -12,6 +12,7 @@ import com.timecontour.shared.Checks;
 import com.timecontour.tasks.internal.dto.TaskCommentView;
 import com.timecontour.tasks.internal.dto.TaskDetail;
 import com.timecontour.tasks.internal.dto.TaskFeed;
+import com.timecontour.tasks.internal.dto.TaskStatusTotals;
 import com.timecontour.tasks.internal.dto.TaskView;
 import com.timecontour.tasks.internal.entity.Task;
 import com.timecontour.tasks.internal.mapper.TaskMapper;
@@ -79,6 +80,13 @@ public class TaskQueryImpl implements TaskQuery {
             .filter(team::leads)
             .toList();
         return new TaskFeed(items, result.getTotalElements(), creatableDepartments);
+    }
+
+    /** Подсчитывает все доступные задачи независимо от размера страницы. */
+    @Override
+    public TaskStatusTotals summary(UUID userId, UUID projectId) {
+        Team team = projectAccess.read(projectId, userId);
+        return taskRepository.statusTotals(visibleTasks(team, false));
     }
 
     /**

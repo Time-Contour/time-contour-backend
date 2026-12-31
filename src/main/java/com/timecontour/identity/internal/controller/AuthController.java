@@ -1,5 +1,7 @@
 package com.timecontour.identity.internal.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.timecontour.identity.internal.dto.AuthResponse;
 import com.timecontour.identity.internal.dto.LoginRequest;
 import com.timecontour.identity.internal.dto.RegistrationRequest;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Авторизация")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -24,6 +27,7 @@ public class AuthController {
     /**
      * Проверяет учётные данные и выдаёт токен доступа.
      */
+    @Operation(summary = "Проверяет учётные данные и выдаёт токен доступа")
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok()
@@ -34,6 +38,7 @@ public class AuthController {
     /**
      * Создаёт учётную запись с системной ролью по умолчанию и выдаёт токен.
      */
+    @Operation(summary = "Создаёт учётную запись с системной ролью по умолчанию и выдаёт токен")
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegistrationRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)

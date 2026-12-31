@@ -1,5 +1,8 @@
 package com.timecontour.tasks.internal.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.timecontour.tasks.internal.dto.TaskAssignmentRequest;
 import com.timecontour.tasks.internal.dto.TaskCommentRequest;
 import com.timecontour.tasks.internal.dto.TaskInput;
@@ -16,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Задачи")
 @RestController
 @RequestMapping("/api/v1/projects/{id}/tasks")
 @RequiredArgsConstructor
@@ -25,9 +29,10 @@ public class TaskController {
     /**
      * Создаёт задачу в доступном пользователю отделе проекта после проверки данных и полномочий.
      */
+    @Operation(summary = "Создаёт задачу в доступном пользователю отделе проекта после проверки данных и полномочий")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UUID create(@AuthenticationPrincipal UUID user,
+    public UUID create(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @Valid @RequestBody TaskInput input) {
         return taskService.create(user, id, input);
@@ -36,9 +41,10 @@ public class TaskController {
     /**
      * Применяет проверенное обновление с контролем полномочий и версии.
      */
+    @Operation(summary = "Применяет проверенное обновление с контролем полномочий и версии")
     @PutMapping("/{task}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void update(@AuthenticationPrincipal UUID user,
+    public void update(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @Valid @RequestBody TaskInput input) {
@@ -48,9 +54,10 @@ public class TaskController {
     /**
      * Удаляет ресурс после проверки полномочий и зависимых данных.
      */
+    @Operation(summary = "Удаляет ресурс после проверки полномочий и зависимых данных")
     @DeleteMapping("/{task}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@AuthenticationPrincipal UUID user,
+    public void delete(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task) {
         taskService.delete(user, id, task);
@@ -59,9 +66,10 @@ public class TaskController {
     /**
      * Назначает исполнителя задачи из допустимых участников проекта.
      */
+    @Operation(summary = "Назначает исполнителя задачи из допустимых участников проекта")
     @PutMapping("/{task}/assignee")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void assign(@AuthenticationPrincipal UUID user,
+    public void assign(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @Valid @RequestBody TaskAssignmentRequest input) {
@@ -71,9 +79,10 @@ public class TaskController {
     /**
      * Идемпотентно создаёт текстовый комментарий к задаче и возвращает её в очередь AI-анализа.
      */
+    @Operation(summary = "Идемпотентно создаёт текстовый комментарий к задаче и возвращает её в очередь AI-анализа")
     @PostMapping("/{task}/comments")
     @ResponseStatus(HttpStatus.CREATED)
-    public UUID comment(@AuthenticationPrincipal UUID user,
+    public UUID comment(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                         @PathVariable UUID id,
                         @PathVariable UUID task,
                         @Valid @RequestBody TaskCommentRequest input) {
@@ -83,9 +92,10 @@ public class TaskController {
     /**
      * Создаёт проверенную связь между двумя задачами.
      */
+    @Operation(summary = "Создаёт проверенную связь между двумя задачами")
     @PostMapping("/{task}/relations")
     @ResponseStatus(HttpStatus.CREATED)
-    public void link(@AuthenticationPrincipal UUID user,
+    public void link(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                      @PathVariable UUID id,
                      @PathVariable UUID task,
                      @Valid @RequestBody TaskRelationRequest input) {
@@ -95,9 +105,10 @@ public class TaskController {
     /**
      * Удаляет указанную связь между задачами.
      */
+    @Operation(summary = "Удаляет указанную связь между задачами")
     @DeleteMapping("/{task}/relations/{other}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unlink(@AuthenticationPrincipal UUID user,
+    public void unlink(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @PathVariable UUID other) {
@@ -107,9 +118,10 @@ public class TaskController {
     /**
      * Принимает завершённую строительную работу после проверки полномочий приёмки.
      */
+    @Operation(summary = "Принимает завершённую строительную работу после проверки полномочий приёмки")
     @PostMapping("/{task}/accept")
     @ResponseStatus(HttpStatus.CREATED)
-    public void accept(@AuthenticationPrincipal UUID user,
+    public void accept(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task) {
         taskService.accept(user, id, task);
@@ -118,9 +130,10 @@ public class TaskController {
     /**
      * Возвращает работу на доработку с комментарием проверяющего.
      */
+    @Operation(summary = "Возвращает работу на доработку с комментарием проверяющего")
     @PostMapping("/{task}/return")
     @ResponseStatus(HttpStatus.CREATED)
-    public void revise(@AuthenticationPrincipal UUID user,
+    public void revise(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @Valid @RequestBody TaskReviewRequest input) {
@@ -130,9 +143,10 @@ public class TaskController {
     /**
      * Отправляет завершённую работу на проверку.
      */
+    @Operation(summary = "Отправляет завершённую работу на проверку")
     @PostMapping("/{task}/submit")
     @ResponseStatus(HttpStatus.CREATED)
-    public void submit(@AuthenticationPrincipal UUID user,
+    public void submit(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task) {
         taskService.submit(user, id, task);
@@ -141,9 +155,10 @@ public class TaskController {
     /**
      * Проверяет и применяет запрошенный переход статуса.
      */
+    @Operation(summary = "Проверяет и применяет запрошенный переход статуса")
     @PatchMapping("/{task}/status")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void status(@AuthenticationPrincipal UUID user,
+    public void status(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                        @PathVariable UUID id,
                        @PathVariable UUID task,
                        @Valid @RequestBody TaskStatusRequest input) {

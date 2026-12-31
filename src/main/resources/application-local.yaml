@@ -39,3 +39,13 @@ app:
 logging:
   level:
     com.timecontour: INFO
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /docs
+    tags-sorter: alpha
+    operations-sorter: method
+  paths-to-match: /api/v1/**
