@@ -224,6 +224,12 @@ class ProjectRiskFlowTest {
         DeepSeekChatClient stub = (auth, body) -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             assertEquals(2, body.messages().size());
+            String instructions = body.messages().getFirst().content();
+            assertTrue(instructions.contains("Не ограничивайся одним кодом задачи"));
+            assertTrue(instructions.contains("Объединяй повторяющиеся наблюдения"));
+            assertTrue(instructions.contains("Не копируй строки отчёта как перечень полей"));
+            assertTrue(instructions.contains("Даты оформляй в формате ДД.ММ.ГГГГ"));
+            assertTrue(instructions.contains("Не придумывай фактические даты начала или завершения"));
             JsonNode payload = objectMapper.readTree(body.messages().getLast().content());
             assertEquals(taskId.toString(), payload.at("/tasks/0/id").asText());
             assertEquals(taskId.toString(), payload.at("/taskIdsToAnalyze/0").asText());
