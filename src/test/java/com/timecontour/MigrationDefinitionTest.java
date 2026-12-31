@@ -12,6 +12,7 @@ import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -35,7 +36,11 @@ class MigrationDefinitionTest {
                     String generated = sql.toString();
                     if (migration.equals("016-project-risks")) {
                         assertTrue(generated.contains("CREATE UNIQUE INDEX current_risk ON ai_risk(project_id, fingerprint) WHERE is_current"), generated);
-                        assertTrue(generated.contains("DROP COLUMN analysis_run_id"), generated);
+                        assertFalse(generated.contains("ai_risk_analysis_run_id_uq"), generated);
+                        int archive = generated.indexOf("CREATE TABLE time_contour_archive.risk_metadata");
+                        int dropRun = generated.indexOf("DROP COLUMN analysis_run_id");
+                        int recalculate = generated.indexOf("UPDATE ai_risk r SET fingerprint");
+                        assertTrue(archive >= 0 && archive < dropRun && dropRun < recalculate, generated);
                     }
                     if (migration.equals("015-reports-and-queue")) {
                         assertTrue(generated.contains("INSERT INTO shift_reports"), generated);

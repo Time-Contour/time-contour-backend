@@ -2,6 +2,8 @@ databaseChangeLog:
   - changeSet:
       id: 016-project-risks
       author: imareev
+      # Исходная версия 016 уже могла успешно выполниться на схеме из YAML-версии 009.
+      validCheckSum: "9:8b3b67cab0b95477a14885af2e4f7e1c"
       changes:
         - sql:
             sql: |
@@ -10,9 +12,11 @@ databaseChangeLog:
                 SELECT id, project_id, task_id, category, fingerprint, analysis_run_id, is_current, last_detected_at
                 FROM ai_risk;
 
-              ALTER TABLE ai_risk DROP CONSTRAINT ai_risk_analysis_run_id_uq;
+              -- В SQL- и YAML-версиях 009 имена UNIQUE различаются. PostgreSQL удалит
+              -- зависимые ограничения и индексы вместе со столбцами до пересчёта fingerprint.
+              ALTER TABLE ai_risk DROP COLUMN task_id, DROP COLUMN category,
+                DROP COLUMN analysis_run_id, DROP COLUMN last_detected_at;
               DROP INDEX current_risk;
-              DROP INDEX risk_feed;
 
               WITH links AS (
                 SELECT id,
@@ -39,7 +43,5 @@ databaseChangeLog:
               UPDATE ai_risk r SET is_current = false, version = version + 1
               FROM ranked WHERE ranked.id = r.id AND ranked.position > 1;
 
-              ALTER TABLE ai_risk DROP COLUMN task_id, DROP COLUMN category,
-                DROP COLUMN analysis_run_id, DROP COLUMN last_detected_at;
               CREATE UNIQUE INDEX current_risk ON ai_risk(project_id, fingerprint) WHERE is_current;
               CREATE INDEX risk_feed ON ai_risk(project_id, is_current, created_at DESC, id DESC);
