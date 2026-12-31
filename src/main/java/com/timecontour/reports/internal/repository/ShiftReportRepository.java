@@ -30,10 +30,11 @@ public interface ShiftReportRepository extends JpaRepository<ShiftReport, UUID> 
      */
     boolean existsByAuthorMemberId(UUID authorMemberId);
 
-    /**
-     * Возвращает страницу отчётов проекта, авторы которых входят в разрешённый набор участников.
-     */
-    Page<ShiftReport> findByProjectIdAndAuthorMemberIdIn(UUID projectId, Collection<UUID> authors, Pageable pageable);
+    /** Загружает все отчёты проекта руководителю с ограничением на уровне БД. */
+    Page<ShiftReport> findByProjectId(UUID projectId, Pageable pageable);
+
+    /** Ограничивает выборку остальных участников их собственными отчётами. */
+    Page<ShiftReport> findByProjectIdAndAuthorMemberId(UUID projectId, UUID authorMemberId, Pageable pageable);
 
     /**
      * Выбирает ожидающие анализа отчёты, отчёты с наступившим сроком RETRY и истёкшим резервированием PROCESSING.
@@ -41,8 +42,8 @@ public interface ShiftReportRepository extends JpaRepository<ShiftReport, UUID> 
     @Query("""
         select report from ShiftReport report where report.projectId = :projectId
         and (report.aiStatus = com.timecontour.shared.AiAnalysisStatus.PENDING
-            or (report.aiStatus = com.timecontour.shared.AiAnalysisStatus.RETRY and report.aiNextAttemptAt <= :now)
-            or (report.aiStatus = com.timecontour.shared.AiAnalysisStatus.PROCESSING and report.aiLeaseUntil <= :now))
+            or (report.aiStatus in (com.timecontour.shared.AiAnalysisStatus.PROCESSING,
+                com.timecontour.shared.AiAnalysisStatus.RETRY) and report.aiAvailableAt <= :now))
         order by report.updatedAt, report.id
         """)
     List<ShiftReport> candidates(UUID projectId, Instant now);

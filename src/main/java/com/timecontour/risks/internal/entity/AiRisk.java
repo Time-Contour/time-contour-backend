@@ -14,7 +14,7 @@ import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
-@Table(name = "ai_risk", uniqueConstraints = @UniqueConstraint(columnNames = {"project_id", "fingerprint", "analysis_run_id"}))
+@Table(name = "ai_risk")
 @NoArgsConstructor
 public class AiRisk {
     public enum Status {OPEN, ACKNOWLEDGED, IN_PROGRESS, RESOLVED}
@@ -32,12 +32,6 @@ public class AiRisk {
     private long version;
 
     private UUID projectId;
-
-    private UUID taskId;
-
-    private UUID analysisRunId;
-
-    private String category;
 
     private String title;
 
@@ -69,23 +63,17 @@ public class AiRisk {
 
     private Instant updatedAt;
 
-    private Instant lastDetectedAt;
-
     /**
      * Создаёт актуальную версию риска по результату AI-анализа, учитывая предыдущую версию при её наличии.
      *
      * @param projectId идентификатор проекта
-     * @param claimToken идентификатор запуска анализа
-     * @param fingerprint устойчивый отпечаток категории и связанных задач
+     * @param fingerprint устойчивый отпечаток двух наборов связанных задач
      * @param finding проверенный результат обнаружения риска
      * @param old предыдущая версия риска или {@code null}
      * @param now момент выявления риска
      */
-    public AiRisk(UUID projectId, UUID claimToken, String fingerprint, RiskFinding finding, AiRisk old, Instant now) {
+    public AiRisk(UUID projectId, String fingerprint, RiskFinding finding, AiRisk old, Instant now) {
         this.projectId = projectId;
-        taskId = finding.affectedTaskIds().getFirst();
-        analysisRunId = claimToken;
-        category = finding.category();
         severity = Severity.valueOf(finding.severity());
         title = finding.title();
         description = finding.description();
@@ -96,7 +84,7 @@ public class AiRisk {
         this.fingerprint = fingerprint;
         current = true;
         status = old == null || old.status == Status.RESOLVED && severity.compareTo(old.severity) > 0 ? Status.OPEN : old.status;
-        createdAt = updatedAt = lastDetectedAt = now;
+        createdAt = updatedAt = now;
     }
 
     /**

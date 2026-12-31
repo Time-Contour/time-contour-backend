@@ -181,12 +181,17 @@ public class OrganizationServiceImpl implements OrganizationService {
      */
     public OrganizationTree tree(UUID user, UUID id) {
         Team team = projectAccess.read(id, user);
-        Map<UUID, String> names = userDirectory.people(team.members().values().stream().map(TeamMember::userId).toList())
-            .stream().collect(Collectors.toMap(Person::id, Person::name));
-        List<MemberView> nodes = team.members().values().stream().map(m -> new MemberView(m.id(), m.userId(),
-            names.getOrDefault(m.userId(), "Нет данных"), m.role(), m.departmentId(), m.supervisorMemberId(),
-            projectMembershipPolicy.editable(team, m))).sorted(Comparator.comparing(MemberView::name)).toList();
-        return new OrganizationTree(nodes, team.departments(), projectMembershipPolicy.roles(team), team.admin() || team.manager(), team.admin(),
+        List<Role> roles = projectMembershipPolicy.roles(team);
+        Map<UUID, Person> people = userDirectory.people(team.members().values().stream().map(TeamMember::userId).toList())
+            .stream().collect(Collectors.toMap(Person::id, person -> person));
+        List<MemberView> nodes = team.members().values().stream().map(member -> {
+            Person person = people.get(member.userId());
+            String email = !roles.isEmpty() && person != null ? person.email() : null;
+            return new MemberView(member.id(), member.userId(), person == null ? "Нет данных" : person.name(),
+                member.role(), member.departmentId(), member.supervisorMemberId(),
+                projectMembershipPolicy.editable(team, member), email);
+        }).sorted(Comparator.comparing(MemberView::name)).toList();
+        return new OrganizationTree(nodes, team.departments(), roles, team.admin() || team.manager(), team.admin(),
             team.actor() == null ? null : team.actor().id(), pagination.pageSize());
     }
 

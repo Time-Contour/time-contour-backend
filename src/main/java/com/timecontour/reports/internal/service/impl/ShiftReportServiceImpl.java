@@ -1,16 +1,14 @@
 package com.timecontour.reports.internal.service.impl;
 
-import com.timecontour.reports.internal.mapper.ShiftReportMapper;
-
 import com.timecontour.identity.api.Person;
 import com.timecontour.identity.api.UserDirectory;
 import com.timecontour.projects.api.BeforeMemberDelete;
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.projects.api.Team;
-import com.timecontour.projects.api.dto.TeamMember;
 import com.timecontour.reports.internal.dto.*;
 import com.timecontour.reports.internal.entity.ShiftReport;
 import com.timecontour.reports.internal.entity.ShiftReportTask;
+import com.timecontour.reports.internal.mapper.ShiftReportMapper;
 import com.timecontour.reports.internal.repository.ShiftReportRepository;
 import com.timecontour.reports.internal.repository.ShiftReportTaskRepository;
 import com.timecontour.reports.internal.service.ShiftReportService;
@@ -29,11 +27,11 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import static com.timecontour.projects.api.Role.*;
 import static com.timecontour.shared.Checks.*;
 
 @Service
@@ -49,26 +47,16 @@ public class ShiftReportServiceImpl implements ShiftReportService {
     private final Pagination pagination;
     private final Clock clock;
 
-    /**
-     * Руководитель видит собственные отчёты и отчёты руководителей отделов, остальные — свои.
-     */
-    private boolean visible(Team team, TeamMember author) {
-        return team.actor() != null && author != null && (team.actor().id().equals(author.id())
-            || team.manager() && (author.role() == DEPARTMENT_HEAD || author.role() == FOREMAN));
-    }
-
-    /**
-     * Возвращает страницу отчётов после проверки доступа на уровне SQL.
-     */
+    /** Руководитель видит все отчёты своего проекта. Остальные участники видят только свои. */
     public PageResult<ShiftReportView> list(UUID userId, UUID projectId, Integer page) {
         Team team = projectAccess.read(projectId, userId);
-        List<UUID> authors = team.members().values().stream().filter(member -> visible(team, member))
-            .map(TeamMember::id).toList();
-        if (authors.isEmpty()) {
+        if (team.actor() == null) {
             return new PageResult<>(List.of(), 0);
         }
-        Page<ShiftReport> reports = shiftReportRepository.findByProjectIdAndAuthorMemberIdIn(projectId, authors,
-            pagination.request(page, Sort.by(Sort.Direction.DESC, "createdAt", "id")));
+        Pageable request = pagination.request(page, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        Page<ShiftReport> reports = team.manager()
+            ? shiftReportRepository.findByProjectId(projectId, request)
+            : shiftReportRepository.findByProjectIdAndAuthorMemberId(projectId, team.actor().id(), request);
         Map<UUID, Person> people = userDirectory.people(reports.stream()
                 .map(report -> team.member(report.getAuthorMemberId()).userId()).distinct().toList())
             .stream().collect(Collectors.toMap(Person::id, Function.identity()));
@@ -81,7 +69,7 @@ public class ShiftReportServiceImpl implements ShiftReportService {
     public ShiftReportDetail detail(UUID userId, UUID projectId, UUID reportId) {
         Team team = projectAccess.read(projectId, userId);
         ShiftReport report = find(projectId, reportId);
-        allow(visible(team, team.members().get(report.getAuthorMemberId())));
+        allow(team.actor() != null && (team.manager() || team.actor().id().equals(report.getAuthorMemberId())));
         UUID authorUserId = team.member(report.getAuthorMemberId()).userId();
         Map<UUID, Person> people = userDirectory.people(List.of(authorUserId)).stream()
             .collect(Collectors.toMap(Person::id, Function.identity()));

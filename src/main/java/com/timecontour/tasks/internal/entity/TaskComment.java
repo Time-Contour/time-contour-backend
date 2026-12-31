@@ -2,7 +2,6 @@ package com.timecontour.tasks.internal.entity;
 
 import jakarta.persistence.*;
 
-import java.math.*;
 import java.time.*;
 import java.util.*;
 
@@ -23,18 +22,6 @@ public class TaskComment {
     private String text;
 
     private Instant createdAt;
-
-    private LocalDate reportDate;
-
-    @Column(precision = 14, scale = 3)
-    private BigDecimal completedVolumeDelta;
-
-    private Integer workerCount;
-
-    @Column(precision = 6, scale = 2)
-    private BigDecimal downtimeHours;
-
-    private String downtimeReason;
 
     /**
      * Создаёт текстовый комментарий задачи с идентификатором запроса, автором и моментом публикации.

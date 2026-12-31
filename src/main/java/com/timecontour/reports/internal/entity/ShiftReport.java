@@ -1,6 +1,6 @@
 package com.timecontour.reports.internal.entity;
 
-import com.timecontour.shared.AiAnalysisStatus;
+import com.timecontour.shared.AnalysisState;
 
 import jakarta.persistence.*;
 
@@ -16,7 +16,7 @@ import lombok.Getter;
 @Entity
 @Getter
 @Table(name = "shift_reports")
-public class ShiftReport {
+public class ShiftReport extends AnalysisState {
     @Id
     @GeneratedValue
     private UUID id;
@@ -33,29 +33,10 @@ public class ShiftReport {
 
     private Instant updatedAt;
 
-    @Enumerated(EnumType.STRING)
-    private AiAnalysisStatus aiStatus = AiAnalysisStatus.PENDING;
-
     private String aiInputHash;
-
-    private Instant aiAnalyzedAt;
-
-    private Instant aiNextAttemptAt;
-
-    private Instant aiLeaseUntil;
-
-    private UUID aiClaimToken;
-
-    private int aiAttempts;
-
-    private String aiLastError;
 
     /** Версия содержимого для форм редактирования. Фоновый анализ её не меняет. */
     private long version;
-
-    /** Защищает всю строку, включая статус, аренду и счётчик попыток анализа. */
-    @Version
-    private long lockVersion;
 
     /**
      * Конструктор для восстановления сменного отчёта средствами JPA.
@@ -95,109 +76,13 @@ public class ShiftReport {
         version++;
         this.description = description;
         updatedAt = now;
-        aiStatus = AiAnalysisStatus.PENDING;
-        aiAttempts = 0;
+        resetAnalysis();
         aiInputHash = null;
-        aiLastError = null;
-        aiNextAttemptAt = null;
-        aiClaimToken = null;
-        aiLeaseUntil = null;
     }
 
-    /**
-     * Проверяет возможность резервирования версии отчёта с учётом его статуса, срока аренды и числа попыток.
-     * Если исчерпан лимит попыток, переводит отчёт в FAILED.
-     *
-     * @param now момент проверки
-     * @param maxAttempts максимальное число попыток
-     * @param retryInterval базовый интервал повторной попытки
-     * @return {@code true}, если отчёт готов к новому резервированию
-     */
-    public boolean eligible(Instant now, int maxAttempts, Duration retryInterval) {
-        if (aiStatus == AiAnalysisStatus.FAILED || aiStatus == AiAnalysisStatus.ANALYZED
-            || aiLeaseUntil != null && aiLeaseUntil.isAfter(now)) {
-            return false;
-        }
-        if (aiAttempts >= maxAttempts) {
-            fail(now, maxAttempts, retryInterval);
-            return false;
-        }
-        return switch (aiStatus) {
-            case PENDING, PROCESSING -> true;
-            case RETRY -> aiNextAttemptAt != null && !aiNextAttemptAt.isAfter(now);
-            default -> false;
-        };
-    }
-
-    /**
-     * Резервирует отчёт для текущего запуска анализа и увеличивает счётчик попыток.
-     *
-     * @param claimToken уникальный маркер резервирования
-     * @param now момент резервирования
-     * @param leaseDuration срок действия резервирования
-     */
-    public void claim(UUID claimToken, Instant now, Duration leaseDuration) {
-        aiStatus = AiAnalysisStatus.PROCESSING;
-        aiClaimToken = claimToken;
-        aiLeaseUntil = now.plus(leaseDuration);
-        aiAttempts++;
-    }
-
-    /**
-     * Проверяет принадлежность отчёта текущему запуску и срок его резервирования.
-     *
-     * @param claimToken маркер текущего запуска
-     * @param now момент проверки
-     * @return {@code true}, если маркер совпадает и аренда ещё действует
-     */
-    public boolean owned(UUID claimToken, Instant now) {
-        return claimToken.equals(aiClaimToken) && aiLeaseUntil != null && aiLeaseUntil.isAfter(now);
-    }
-
-    /**
-     * Фиксирует успешное завершение анализа, сохраняет отпечаток входных данных и сбрасывает попытки.
-     *
-     * @param now момент завершения анализа
-     * @param inputHash SHA-256 входных данных анализа
-     */
+    /** Сохраняет отпечаток проверенного контекста вместе с результатом анализа отчёта. */
     public void finish(Instant now, String inputHash) {
-        aiAnalyzedAt = now;
+        finish(now);
         aiInputHash = inputHash;
-        aiAttempts = 0;
-        aiLastError = null;
-        aiNextAttemptAt = null;
-        release(AiAnalysisStatus.ANALYZED);
-    }
-
-    /**
-     * Фиксирует ошибку версии отчёта, назначая RETRY с нарастающим интервалом либо окончательный FAILED.
-     *
-     * @param now момент ошибки
-     * @param maxAttempts максимальное число попыток
-     * @param retryInterval базовый интервал между попытками
-     */
-    public void fail(Instant now, int maxAttempts, Duration retryInterval) {
-        boolean exhausted = aiAttempts >= maxAttempts;
-        aiLastError = "Не удалось выполнить анализ";
-        aiNextAttemptAt = exhausted ? null : now.plus(retryInterval.multipliedBy(aiAttempts));
-        release(exhausted ? AiAnalysisStatus.FAILED : AiAnalysisStatus.RETRY);
-    }
-
-    /**
-     * Освобождает устаревшее резервирование, возвращает отчёт в PENDING и компенсирует попытку текущего запуска.
-     */
-    public void stale() {
-        aiAttempts = Math.max(0, aiAttempts - 1);
-        aiNextAttemptAt = null;
-        release(AiAnalysisStatus.PENDING);
-    }
-
-    /**
-     * Устанавливает итоговое состояние анализа и освобождает маркер и срок резервирования.
-     */
-    private void release(AiAnalysisStatus status) {
-        aiStatus = status;
-        aiClaimToken = null;
-        aiLeaseUntil = null;
     }
 }

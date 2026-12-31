@@ -21,13 +21,8 @@ public interface TaskSnapshotMapper {
     TaskSnapshot toSnapshot(Task task, List<TaskComment> comments, SortedSet<UUID> neighbors);
 
     /**
-     * Преобразует комментарий и необязательные данные сменного отчёта в снимок.
+     * Преобразует комментарий в снимок.
      */
     @Mapping(target = "at", source = "createdAt")
-    @Mapping(target = "date", source = "reportDate")
-    @Mapping(target = "volume", source = "completedVolumeDelta")
-    @Mapping(target = "workers", source = "workerCount")
-    @Mapping(target = "downtime", source = "downtimeHours")
-    @Mapping(target = "reason", source = "downtimeReason")
     TaskNoteSnapshot toNote(TaskComment comment);
 }

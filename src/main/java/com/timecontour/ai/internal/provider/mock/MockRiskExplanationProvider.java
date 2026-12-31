@@ -46,7 +46,7 @@ class MockRiskExplanationProvider implements RiskExplanationProvider {
             context.tasks().stream().filter(t -> task.related().contains(t.id()))
                 .filter(t -> !Set.of("COMPLETED", "ACCEPTED").contains(t.status()))
                 .limit(MAX_SCHEMA_ITEMS - 1).map(RiskTaskFact::id).forEach(affected::add);
-            findings.add(new RiskFinding(blocked ? "SUPPLY" : "SCHEDULE", List.of(task.id()), affected, "HIGH",
+            findings.add(new RiskFinding(List.of(task.id()), affected, "HIGH",
                 "Возможная задержка · " + task.code(),
                 "LOCAL_MOCK · Срок задачи под угрозой. Влияние на связанные задачи предположительное.",
                 List.of(blocked ? "Задача заблокирована" : "Прогноз или текущая дата позже плана"),

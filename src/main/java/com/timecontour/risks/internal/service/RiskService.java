@@ -9,15 +9,11 @@ import com.timecontour.risks.internal.entity.AiRisk.*;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.data.domain.*;
-
-import static com.timecontour.shared.Checks.*;
-
 public interface RiskService {
     /**
-     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами статуса, критичности и категории.
+     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами по статусу и критичности.
      */
-    RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page);
+    RiskFeed list(UUID user, UUID id, Status status, Severity severity, Integer page);
 
     /** Возвращает сводку рисков для обзора проекта. */
     RiskOverview summary(UUID userId, UUID projectId);

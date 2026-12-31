@@ -32,8 +32,8 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
     @Query("""
         select t from Task t where t.projectId = :project and
         (t.aiStatus = com.timecontour.shared.AiAnalysisStatus.PENDING
-        or (t.aiStatus = com.timecontour.shared.AiAnalysisStatus.PROCESSING and t.aiLeaseUntil <= :now)
-        or (t.aiStatus = com.timecontour.shared.AiAnalysisStatus.RETRY and t.aiNextAttemptAt <= :now))
+        or (t.aiStatus in (com.timecontour.shared.AiAnalysisStatus.PROCESSING,
+                com.timecontour.shared.AiAnalysisStatus.RETRY) and t.aiAvailableAt <= :now))
         order by t.updatedAt, t.id
         """)
     List<Task> candidates(UUID project, Instant now);

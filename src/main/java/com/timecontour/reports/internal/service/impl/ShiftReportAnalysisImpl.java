@@ -45,10 +45,11 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
         projectAccess.lock(projectId);
         Instant now = clock.instant();
         List<ShiftReport> reports = shiftReportRepository.candidates(projectId, now).stream()
-            .filter(report -> report.eligible(now, maxAttempts, retryInterval)).toList();
-        UUID claimToken = UUID.randomUUID();
-        reports.forEach(report -> report.claim(claimToken, now, leaseDuration));
-        return new ShiftReportClaim(projectId, claimToken, snapshots(reports));
+            .filter(report -> report.claim(now, leaseDuration, maxAttempts)).toList();
+        shiftReportRepository.flush();
+        Map<UUID, Long> versions = reports.stream()
+            .collect(Collectors.toUnmodifiableMap(ShiftReport::getId, ShiftReport::getLockVersion));
+        return new ShiftReportClaim(projectId, versions, snapshots(reports));
     }
 
     /**
@@ -75,7 +76,7 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
      */
     private List<ShiftReport> owned(ShiftReportClaim claim) {
         return claimedReports(claim).stream()
-            .filter(report -> claim.token().equals(report.getAiClaimToken())).toList();
+            .filter(report -> report.ownedBy(claim.versions().get(report.getId()))).toList();
     }
 
     /**
@@ -85,7 +86,7 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
         projectAccess.lock(claim.projectId());
         List<ShiftReport> reports = owned(claim);
         return reports.size() == claim.snapshots().size()
-            && reports.stream().allMatch(report -> report.owned(claim.token(), now));
+            && reports.stream().allMatch(report -> report.busy(now));
     }
 
     /**
@@ -95,7 +96,7 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
         projectAccess.lock(claim.projectId());
         List<ShiftReport> reports = owned(claim);
         if (reports.size() != claim.snapshots().size()
-            || reports.stream().anyMatch(report -> !report.owned(claim.token(), now))) {
+            || reports.stream().anyMatch(report -> !report.busy(now))) {
             throw new IllegalStateException("Резервирование отчётов устарело");
         }
         reports.forEach(report -> report.finish(now, inputHash));
@@ -108,8 +109,8 @@ public class ShiftReportAnalysisImpl implements ShiftReportAnalysis {
         projectAccess.lock(claim.projectId());
         Instant now = clock.instant();
         for (ShiftReport report : owned(claim)) {
-            if (report.owned(claim.token(), now)) {
-                report.stale();
+            if (report.busy(now)) {
+                report.discardClaim();
             } else {
                 report.fail(now, maxAttempts, retryInterval);
             }

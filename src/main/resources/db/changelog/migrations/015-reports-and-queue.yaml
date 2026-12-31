@@ -1,0 +1,71 @@
+databaseChangeLog:
+  - changeSet:
+      id: 015-reports-and-queue
+      author: imareev
+      changes:
+        - sql:
+            sql: |
+              LOCK TABLE tasks, task_comments, shift_reports, shift_report_tasks IN SHARE ROW EXCLUSIVE MODE;
+              CREATE TABLE time_contour_archive.comment_metrics AS
+                SELECT c.*, t.project_id, t.code, m.id AS member_id, legacy.unit
+                FROM task_comments c JOIN tasks t ON t.id = c.task_id
+                LEFT JOIN project_members m ON m.project_id = t.project_id AND m.user_id = c.author_user_id
+                LEFT JOIN time_contour_archive.task_details_before_simplification legacy ON legacy.id = t.id
+                WHERE num_nonnulls(c.report_date, c.completed_volume_delta, c.worker_count,
+                                   c.downtime_hours, c.downtime_reason) > 0;
+
+              CREATE TEMP TABLE imported_shifts ON COMMIT DROP AS
+                WITH grouped AS (
+                  SELECT project_id, member_id, report_date, min(created_at) AS created_at,
+                         array_agg(DISTINCT task_id) AS task_ids,
+                         string_agg(concat_ws(' · ', code,
+                             CASE WHEN completed_volume_delta IS NOT NULL
+                                  THEN concat_ws(' ', 'Выполнено', completed_volume_delta, unit) END,
+                             'Работников ' || worker_count, 'Простой ' || downtime_hours || ' ч', downtime_reason),
+                             E'\n' ORDER BY created_at, id) AS metrics
+                  FROM time_contour_archive.comment_metrics
+                  WHERE member_id IS NOT NULL AND report_date IS NOT NULL
+                  GROUP BY project_id, member_id, report_date
+                )
+                SELECT coalesce(r.id, gen_random_uuid()) AS id, g.*,
+                       concat_ws(E'\n', r.description, g.metrics) AS description
+                FROM grouped g LEFT JOIN shift_reports r ON r.author_member_id = g.member_id
+                    AND r.report_date = g.report_date AND r.project_id = g.project_id
+                WHERE length(concat_ws(E'\n', r.description, g.metrics)) <= 4000
+                  AND cardinality(g.task_ids) + (SELECT count(*) FROM shift_report_tasks l
+                    WHERE l.shift_report_id = r.id AND NOT (l.task_id = ANY(g.task_ids))) <= 100;
+
+              INSERT INTO shift_reports(id, project_id, author_member_id, report_date, description, created_at, updated_at)
+                SELECT id, project_id, member_id, report_date, description, created_at, now() FROM imported_shifts
+                ON CONFLICT (author_member_id, report_date) DO UPDATE SET
+                  description = excluded.description, updated_at = now(), version = shift_reports.version + 1,
+                  lock_version = shift_reports.lock_version + 1, ai_status = 'PENDING', ai_attempts = 0,
+                  ai_input_hash = NULL, ai_analyzed_at = NULL;
+
+              INSERT INTO shift_report_tasks(id, project_id, shift_report_id, task_id)
+                SELECT gen_random_uuid(), s.project_id, s.id, task_id
+                FROM imported_shifts s CROSS JOIN LATERAL unnest(s.task_ids) AS links(task_id)
+                ON CONFLICT (shift_report_id, task_id) DO NOTHING;
+
+              ALTER TABLE time_contour_archive.comment_metrics ADD COLUMN imported_report_id uuid;
+              UPDATE time_contour_archive.comment_metrics m SET imported_report_id = s.id
+                FROM imported_shifts s WHERE s.project_id = m.project_id AND s.member_id = m.member_id
+                  AND s.report_date = m.report_date;
+
+              ALTER TABLE task_comments DROP COLUMN report_date, DROP COLUMN completed_volume_delta,
+                DROP COLUMN worker_count, DROP COLUMN downtime_hours, DROP COLUMN downtime_reason;
+              CREATE INDEX shift_reports_project_created_idx ON shift_reports(project_id, created_at DESC, id DESC);
+
+              ALTER TABLE tasks RENAME COLUMN ai_next_attempt_at TO ai_available_at;
+              UPDATE tasks SET ai_available_at = CASE
+                WHEN ai_analysis_status = 'PROCESSING' THEN coalesce(ai_lease_until, now())
+                WHEN ai_analysis_status = 'RETRY' THEN coalesce(ai_available_at, now()) END;
+              ALTER TABLE tasks DROP COLUMN ai_claim_token, DROP COLUMN ai_lease_until, DROP COLUMN ai_last_error;
+              CREATE INDEX tasks_analysis_queue ON tasks(project_id, ai_analysis_status, ai_available_at);
+
+              ALTER TABLE shift_reports RENAME COLUMN ai_next_attempt_at TO ai_available_at;
+              UPDATE shift_reports SET ai_available_at = CASE
+                WHEN ai_status = 'PROCESSING' THEN coalesce(ai_lease_until, now())
+                WHEN ai_status = 'RETRY' THEN coalesce(ai_available_at, now()) END;
+              ALTER TABLE shift_reports DROP COLUMN ai_claim_token, DROP COLUMN ai_lease_until, DROP COLUMN ai_last_error;
+              CREATE INDEX shift_reports_analysis_queue ON shift_reports(project_id, ai_status, ai_available_at);

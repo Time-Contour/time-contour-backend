@@ -27,17 +27,16 @@ public class RiskController {
     private final RiskService riskService;
 
     /**
-     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами статуса, критичности и категории.
+     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами по статусу и критичности.
      */
-    @Operation(summary = "Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами статуса, критичности и категории")
+    @Operation(summary = "Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами по статусу и критичности")
     @GetMapping("/risks")
     public RiskFeed list(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                          @PathVariable UUID id,
                          @RequestParam(required = false) Status status,
                          @RequestParam(required = false) Severity severity,
-                         @RequestParam(required = false) String category,
                          @RequestParam(required = false) Integer page) {
-        return riskService.list(user, id, status, severity, category, page);
+        return riskService.list(user, id, status, severity, page);
     }
 
     /** Возвращает агрегаты актуальных рисков и AI-анализа. */
@@ -51,7 +50,9 @@ public class RiskController {
     /**
      * Возвращает историю рисков выбранной задачи.
      */
-    @Operation(summary = "Возвращает историю рисков выбранной задачи")
+    @Operation(summary = "Версии рисков, связанных с задачей",
+        description = "Учитываются причины и затронутые задачи. current=true — актуальные версии, false — архив. "
+            + "Без фильтра возвращается вся история по убыванию createdAt.")
     @GetMapping("/tasks/{task}/risks")
     public RiskFeed history(@Parameter(hidden = true) @AuthenticationPrincipal UUID user,
                             @PathVariable UUID id,

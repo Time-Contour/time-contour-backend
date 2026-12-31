@@ -32,7 +32,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -111,7 +110,7 @@ public class RiskTransactionsImpl implements RiskTransactions {
             // Откат транзакции освобождает обе очереди без расходования попыток.
             throw new BudgetExhausted();
         }
-        return new RiskJob(projectId, UUID.randomUUID(), taskClaim, reportClaim, tasks, input, hash);
+        return new RiskJob(projectId, taskClaim, reportClaim, tasks, input, hash);
     }
 
     /**
@@ -138,7 +137,7 @@ public class RiskTransactionsImpl implements RiskTransactions {
         }
         taskFacade.complete(job.taskClaim(), now);
         shiftReportAnalysis.complete(job.reportClaim(), job.hash(), now);
-        saveFindings(team, job.analysisId(), tasks, result);
+        saveFindings(team, tasks, result);
     }
 
     /**
@@ -150,17 +149,22 @@ public class RiskTransactionsImpl implements RiskTransactions {
         shiftReportAnalysis.failed(job.reportClaim());
     }
 
+    /** Сортировка строк UUID совпадает с порядком UUID в PostgreSQL при переносе старых записей. */
+    private String sortedIds(List<UUID> taskIds) {
+        return taskIds.stream().map(UUID::toString).distinct().sorted().collect(Collectors.joining(","));
+    }
+
     /**
      * Обновляет общую ленту рисков независимо от источника анализа.
      */
-    private void saveFindings(Team team, UUID claimToken, List<TaskSnapshot> tasks, RiskAnalysisResult result) {
+    private void saveFindings(Team team, List<TaskSnapshot> tasks, RiskAnalysisResult result) {
         if (result.risks().isEmpty()) {
             return;
         }
         UUID projectId = team.projectId();
         Map<String, RiskFinding> unique = new HashMap<>();
         for (RiskFinding finding : result.risks()) {
-            String key = digest(finding.category() + new TreeSet<>(finding.causeTaskIds()) + ":" + new TreeSet<>(finding.affectedTaskIds()));
+            String key = digest(sortedIds(finding.causeTaskIds()) + ":" + sortedIds(finding.affectedTaskIds()));
             unique.putIfAbsent(key, finding);
         }
         Map<String, AiRisk> previous = riskRepository.findByProjectIdAndCurrentTrueAndFingerprintIn(projectId, unique.keySet()).stream()
@@ -170,7 +174,7 @@ public class RiskTransactionsImpl implements RiskTransactions {
         riskRepository.flush();
         unique.forEach((key, finding) -> {
             AiRisk old = previous.get(key);
-            AiRisk savedRisk = riskRepository.save(new AiRisk(projectId, claimToken, key, finding, old, now));
+            AiRisk savedRisk = riskRepository.save(new AiRisk(projectId, key, finding, old, now));
             if (old == null || savedRisk.getSeverity().compareTo(old.getSeverity()) > 0) {
                 notify(team, savedRisk, tasks, now);
             }

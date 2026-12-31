@@ -7,9 +7,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-public record RiskView(UUID id, UUID taskId, String category, AiRisk.Severity severity, String title,
+public record RiskView(UUID id, AiRisk.Severity severity, String title,
                        String description, List<String> evidence, String potentialConsequences,
                        List<RiskRecommendation> recommendations, AiRisk.Related relatedTasks, AiRisk.Status status,
-                       boolean current, Instant lastDetectedAt, long version) {
+                       boolean current, Instant createdAt, long version) {
 
 }

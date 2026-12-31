@@ -44,9 +44,10 @@ class MappingContractsTest {
         Task task = new Task(UUID.randomUUID(), now);
         task.plan(new TaskInput(departmentId, null, "T-1", "Проверка", null, null,
             LocalDate.of(2027, 1, 1), "BLOCKED", null, null, null), now);
-        task.claim(UUID.randomUUID(), now, Duration.ofMinutes(1));
+        assertTrue(task.claim(now, Duration.ofMinutes(1), 1));
 
         TaskMapper taskMapper = Mappers.getMapper(TaskMapper.class);
+        assertEquals(now, taskMapper.of(task, Set.of()).createdAt());
         assertEquals(TaskStatus.BLOCKED, taskMapper.of(task, Set.of("edit")).status());
         assertEquals(AiAnalysisStatus.PROCESSING, taskMapper.of(task, Set.of("edit")).aiStatus());
         task.fail(now, 1, Duration.ofHours(1));

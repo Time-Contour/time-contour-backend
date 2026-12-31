@@ -11,6 +11,6 @@ import java.util.UUID;
 /**
  * Единый пакет AI-анализа с независимыми резервированиями задач и отчётов.
  */
-public record RiskJob(UUID projectId, UUID analysisId, TaskClaim taskClaim, ShiftReportClaim reportClaim,
+public record RiskJob(UUID projectId, TaskClaim taskClaim, ShiftReportClaim reportClaim,
                       List<TaskSnapshot> taskSnapshots, RiskContext input, String hash) {
 }

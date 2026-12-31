@@ -25,7 +25,9 @@ public class ShiftReportController {
     /**
      * Возвращает доступные отчёты с серверной пагинацией.
      */
-    @Operation(summary = "Возвращает доступные отчёты с серверной пагинацией")
+    @Operation(summary = "Сменные отчёты по убыванию даты создания",
+        description = "Руководитель видит все отчёты проекта, остальные участники — свои. Нумерация страниц с 0. "
+            + "В ответе items — записи страницы, total — число всех доступных отчётов.")
     @GetMapping
     public PageResult<ShiftReportView> list(@Parameter(hidden = true) @AuthenticationPrincipal UUID userId,
                                             @PathVariable UUID projectId, @RequestParam(required = false) Integer page) {

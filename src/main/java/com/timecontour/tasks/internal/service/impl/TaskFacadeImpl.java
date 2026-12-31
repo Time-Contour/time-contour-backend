@@ -1,7 +1,5 @@
 package com.timecontour.tasks.internal.service.impl;
 
-import com.timecontour.shared.AiAnalysisStatus;
-
 import com.timecontour.projects.api.ProjectAccess;
 import com.timecontour.projects.api.Team;
 import com.timecontour.tasks.api.TaskFacade;
@@ -135,42 +133,20 @@ public class TaskFacadeImpl implements TaskFacade {
         projectAccess.lock(projectId);
         Instant now = clock.instant();
         List<Task> reservedTasks = taskRepository.candidates(projectId, now).stream()
-            .filter(task -> eligible(task, now)).toList();
-        UUID claimToken = UUID.randomUUID();
-        for (Task task : reservedTasks) {
-            task.claim(claimToken, now, taskAnalysisProperties.leaseDuration());
-        }
-        return new TaskClaim(projectId, claimToken, reservedTasks.stream().map(Task::getId).toList());
+            .filter(task -> task.claim(now, taskAnalysisProperties.leaseDuration(), taskAnalysisProperties.maxAttempts()))
+            .toList();
+        taskRepository.flush();
+        Map<UUID, Long> versions = reservedTasks.stream().collect(Collectors.toUnmodifiableMap(Task::getId, Task::getLockVersion));
+        return new TaskClaim(projectId, versions, reservedTasks.stream().map(Task::getId).toList());
     }
 
-    /**
-     * Проверяет готовность задачи к анализу. Исчерпанная или просроченная
-     * последняя попытка завершается без повторного обращения к AI.
-     */
-    private boolean eligible(Task task, Instant now) {
-        if (task.getAiStatus() == AiAnalysisStatus.FAILED || task.busy(now)) {
-            return false;
-        }
-        if (task.getAiAttempts() >= taskAnalysisProperties.maxAttempts()) {
-            task.fail(now, taskAnalysisProperties.maxAttempts(), taskAnalysisProperties.retryInterval());
-            return false;
-        }
-        return switch (task.getAiStatus()) {
-            case PENDING, PROCESSING -> true;
-            case RETRY -> task.getAiNextAttemptAt() != null && !task.getAiNextAttemptAt().isAfter(now);
-            default -> false;
-        };
-    }
-
-    /**
-     * Загружает задачи проекта, маркер резервирования которых соответствует указанному пакету.
-     */
+    /** Отбирает только задачи, версия которых не изменилась с момента резервирования. */
     private List<Task> owned(TaskClaim claim) {
         if (claim.reservedTaskIds().isEmpty()) {
             return List.of();
         }
         return taskRepository.findAllByProjectIdAndIdIn(claim.projectId(), claim.reservedTaskIds()).stream()
-            .filter(task -> claim.claimToken().equals(task.getAiClaimToken())).toList();
+            .filter(task -> task.ownedBy(claim.versions().get(task.getId()))).toList();
     }
 
     /**

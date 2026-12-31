@@ -1,0 +1,45 @@
+databaseChangeLog:
+  - changeSet:
+      id: 016-project-risks
+      author: imareev
+      changes:
+        - sql:
+            sql: |
+              LOCK TABLE ai_risk IN ACCESS EXCLUSIVE MODE;
+              CREATE TABLE time_contour_archive.risk_metadata AS
+                SELECT id, project_id, task_id, category, fingerprint, analysis_run_id, is_current, last_detected_at
+                FROM ai_risk;
+
+              ALTER TABLE ai_risk DROP CONSTRAINT ai_risk_analysis_run_id_uq;
+              DROP INDEX current_risk;
+              DROP INDEX risk_feed;
+
+              WITH links AS (
+                SELECT id,
+                  (SELECT string_agg(task::text, ',' ORDER BY task) FROM (
+                    SELECT DISTINCT value::uuid AS task
+                    FROM jsonb_array_elements_text(related_tasks->'causeTaskIds')
+                  ) causes) AS causes,
+                  (SELECT string_agg(task::text, ',' ORDER BY task) FROM (
+                    SELECT DISTINCT value::uuid AS task
+                    FROM jsonb_array_elements_text(related_tasks->'affectedTaskIds')
+                  ) affected) AS affected
+                FROM ai_risk
+              )
+              UPDATE ai_risk r SET fingerprint =
+                encode(sha256(convert_to(links.causes || ':' || links.affected, 'UTF8')), 'hex')
+              FROM links WHERE links.id = r.id;
+
+              WITH ranked AS (
+                SELECT id, row_number() OVER (
+                  PARTITION BY project_id, fingerprint ORDER BY created_at DESC, id DESC
+                ) AS position
+                FROM ai_risk WHERE is_current
+              )
+              UPDATE ai_risk r SET is_current = false, version = version + 1
+              FROM ranked WHERE ranked.id = r.id AND ranked.position > 1;
+
+              ALTER TABLE ai_risk DROP COLUMN task_id, DROP COLUMN category,
+                DROP COLUMN analysis_run_id, DROP COLUMN last_detected_at;
+              CREATE UNIQUE INDEX current_risk ON ai_risk(project_id, fingerprint) WHERE is_current;
+              CREATE INDEX risk_feed ON ai_risk(project_id, is_current, created_at DESC, id DESC);

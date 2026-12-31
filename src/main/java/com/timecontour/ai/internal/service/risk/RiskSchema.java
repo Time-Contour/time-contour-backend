@@ -23,7 +23,6 @@ public final class RiskSchema {
             "type": "object",
             "additionalProperties": false,
             "required": [
-             "category",
              "causeTaskIds",
              "affectedTaskIds",
              "severity",
@@ -34,10 +33,6 @@ public final class RiskSchema {
              "recommendations"
             ],
             "properties": {
-             "category": {
-              "type": "string",
-              "pattern": "^[A-Z_]{1,40}$"
-             },
              "causeTaskIds": {
               "type": "array",
               "minItems": 1,

@@ -1,6 +1,6 @@
 package com.timecontour.tasks.internal.entity;
 
-import com.timecontour.shared.AiAnalysisStatus;
+import com.timecontour.shared.AnalysisState;
 
 import com.timecontour.tasks.internal.dto.TaskInput;
 import jakarta.persistence.*;
@@ -15,7 +15,8 @@ import static com.timecontour.shared.Checks.*;
 @Getter
 @Entity
 @Table(name = "tasks", uniqueConstraints = @UniqueConstraint(columnNames = {"project_id", "code"}))
-public class Task {
+@AttributeOverride(name = "aiStatus", column = @Column(name = "ai_analysis_status"))
+public class Task extends AnalysisState {
     @Id
     @GeneratedValue
     private UUID id;
@@ -44,29 +45,9 @@ public class Task {
     /** Версия содержимого для форм редактирования. Фоновый анализ её не меняет. */
     private long version;
 
-    /** Защищает всю строку, включая статус, аренду и счётчик попыток анализа. */
-    @Version
-    private long lockVersion;
-
     private Instant createdAt;
 
     private Instant updatedAt;
-
-    @Column(name = "ai_analysis_status")
-    @Enumerated(EnumType.STRING)
-    private AiAnalysisStatus aiStatus = AiAnalysisStatus.PENDING;
-
-    private Instant aiAnalyzedAt;
-
-    private Instant aiNextAttemptAt;
-
-    private Instant aiLeaseUntil;
-
-    private UUID aiClaimToken;
-
-    private int aiAttempts;
-
-    private String aiLastError;
 
     /**
      * Конструктор для восстановления задачи средствами JPA.
@@ -140,74 +121,6 @@ public class Task {
             version++;
         }
         updatedAt = now;
-        aiStatus = AiAnalysisStatus.PENDING;
-        aiAttempts = 0;
-        aiClaimToken = null;
-        aiNextAttemptAt = aiLeaseUntil = null;
-        aiLastError = null;
-    }
-
-    /**
-     * Проверяет наличие действующего резервирования анализа задачи.
-     */
-    public boolean busy(Instant now) {
-        return aiLeaseUntil != null && now.isBefore(aiLeaseUntil);
-    }
-
-    /**
-     * Резервирует анализ задачи на ограниченное время и увеличивает число попыток.
-     *
-     * @param token маркер текущего пакета анализа
-     * @param now момент резервирования
-     * @param leaseDuration срок действия аренды
-     * @throws IllegalStateException если версия задачи имеет статус FAILED
-     */
-    public void claim(UUID token, Instant now, Duration leaseDuration) {
-        if (aiStatus == AiAnalysisStatus.FAILED) {
-            throw new IllegalStateException("Нельзя резервировать задачу с исчерпанными попытками.");
-        }
-        aiClaimToken = token;
-        aiStatus = AiAnalysisStatus.PROCESSING;
-        aiLeaseUntil = now.plus(leaseDuration);
-        aiAttempts++;
-    }
-
-    /**
-     * Отмечает анализ задачи успешным и освобождает его резервирование.
-     */
-    public void finish(Instant now) {
-        aiAnalyzedAt = now;
-        aiAttempts = 0;
-        aiNextAttemptAt = null;
-        aiLastError = null;
-        release(AiAnalysisStatus.ANALYZED);
-    }
-
-    /**
-     * Фиксирует ошибку анализа и назначает время следующей попытки.
-     */
-    public void fail(Instant now, int maxAttempts, Duration retryInterval) {
-        aiLastError = "Не удалось выполнить анализ";
-        boolean attemptsExhausted = aiAttempts >= maxAttempts;
-        aiNextAttemptAt = attemptsExhausted ? null : now.plus(retryInterval.multipliedBy(aiAttempts));
-        release(attemptsExhausted ? AiAnalysisStatus.FAILED : AiAnalysisStatus.RETRY);
-    }
-
-    /**
-     * Освобождает устаревшее резервирование, компенсирует попытку текущего запуска и возвращает задачу в PENDING.
-     */
-    public void discardClaim() {
-        aiAttempts = Math.max(0, aiAttempts - 1);
-        aiNextAttemptAt = null;
-        release(AiAnalysisStatus.PENDING);
-    }
-
-    /**
-     * Устанавливает состояние анализа и освобождает маркер и срок резервирования.
-     */
-    public void release(AiAnalysisStatus state) {
-        aiStatus = state;
-        aiClaimToken = null;
-        aiLeaseUntil = null;
+        resetAnalysis();
     }
 }

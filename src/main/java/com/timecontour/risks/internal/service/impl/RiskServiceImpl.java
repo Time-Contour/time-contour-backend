@@ -16,6 +16,7 @@ import com.timecontour.risks.internal.mapper.RiskMapper;
 import com.timecontour.risks.internal.repository.RiskRepository;
 import com.timecontour.risks.internal.service.RiskService;
 import com.timecontour.shared.Checks;
+import com.timecontour.tasks.api.BeforeTaskDelete;
 import com.timecontour.tasks.api.TaskFacade;
 
 import java.time.Clock;
@@ -26,7 +27,8 @@ import java.util.List;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.*;
+import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -54,10 +56,10 @@ public class RiskServiceImpl implements RiskService {
     }
 
     /**
-     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами статуса, критичности и категории.
+     * Возвращает страницу актуальных рисков доступного пользователю проекта с фильтрами по статусу и критичности.
      */
-    public RiskFeed list(UUID user, UUID id, Status status, Severity severity, String category, Integer page) {
-        return feed(projectAccess.read(id, user), null, status, severity, category, true, page);
+    public RiskFeed list(UUID user, UUID id, Status status, Severity severity, Integer page) {
+        return feed(projectAccess.read(id, user), null, status, severity, true, page);
     }
 
     /** Считает актуальные риски без загрузки карточек и связанных задач. */
@@ -78,33 +80,37 @@ public class RiskServiceImpl implements RiskService {
      * Возвращает историю рисков выбранной задачи.
      */
     public RiskFeed history(UUID user, UUID id, UUID task, Status status, Severity severity, Boolean current, Integer page) {
-        return feed(projectAccess.read(id, user), task, status, severity, null, current, page);
+        return feed(projectAccess.read(id, user), task, status, severity, current, page);
     }
 
     /**
      * Формирует фильтр рисков по затронутым и связанным задачам.
      */
     private static Specification<AiRisk> concerns(UUID task) {
-        return (r, q, b) -> b.or(b.equal(r.get("taskId"), task),
-            b.like(r.get("relatedTasks").cast(String.class), "%" + task + "%"));
+        return (root, query, builder) -> builder.like(root.get("relatedTasks").cast(String.class), "%" + task + "%");
     }
 
-    /**
-     * Возвращает краткую информацию о последнем актуальном риске задачи.
-     */
+    /** Защищает связи из всех версий риска при удалении задачи под блокировкой проекта. */
+    @EventListener
+    public void beforeTaskDelete(BeforeTaskDelete event) {
+        Specification<AiRisk> project = (root, query, builder) -> builder.equal(root.get("projectId"), event.projectId());
+        conflict(!riskRepository.exists(project.and(concerns(event.taskId()))), "Задача упоминается в истории рисков.");
+    }
+
+    /** Возвращает последний актуальный риск, связанный с задачей. */
     public List<RiskPreview> preview(UUID user, UUID project, UUID task) {
         allow(projectAccess.participant(project, user));
         require(taskFacade.exists(project, task), "Проверьте задачу.");
         Specification<AiRisk> current = (r, q, b) -> b.and(
             b.equal(r.get("projectId"), project), b.isTrue(r.get("current")));
         return riskRepository.findBy(current.and(concerns(task)), query -> query.as(RiskPreview.class)
-            .sortBy(Sort.by("lastDetectedAt", "id").descending()).limit(1).all());
+            .sortBy(Sort.by("createdAt", "id").descending()).limit(1).all());
     }
 
     /**
      * Загружает страницу рисков с учётом фильтров и ссылками на связанные задачи.
      */
-    private RiskFeed feed(Team team, UUID task, Status status, Severity severity, String category, Boolean current, Integer page) {
+    private RiskFeed feed(Team team, UUID task, Status status, Severity severity, Boolean current, Integer page) {
         allow(team.actor() != null);
         UUID id = team.projectId();
         if (task != null) {
@@ -120,18 +126,12 @@ public class RiskServiceImpl implements RiskService {
         if (severity != null) {
             spec = spec.and((r, q, b) -> b.equal(r.get("severity"), severity));
         }
-        if (category != null) {
-            spec = spec.and((r, q, b) -> b.equal(r.get("category"), category));
-        }
         if (task != null) {
             spec = spec.and(concerns(task));
         }
         Page<AiRisk> result = riskRepository.findAll(spec, pagination.request(page, Sort.by("createdAt", "id").descending()));
-        HashSet<UUID> ids = new HashSet<UUID>();
+        HashSet<UUID> ids = new HashSet<>();
         result.forEach(r -> {
-            if (r.getTaskId() != null) {
-                ids.add(r.getTaskId());
-            }
             ids.addAll(r.getRelatedTasks().causeTaskIds());
             ids.addAll(r.getRelatedTasks().affectedTaskIds());
         });

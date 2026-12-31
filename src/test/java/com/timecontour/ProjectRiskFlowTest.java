@@ -18,6 +18,8 @@ import com.timecontour.notifications.internal.repository.NotificationRepository;
 import com.timecontour.projects.api.ProjectMemberAssigned;
 import com.timecontour.risks.internal.dto.RiskJob;
 import com.timecontour.ai.api.dto.RiskAnalysisResult;
+import com.timecontour.ai.api.dto.RiskFinding;
+import com.timecontour.ai.api.dto.RiskRecommendation;
 import com.timecontour.ai.api.dto.RiskShiftReportFact;
 import com.timecontour.ai.api.dto.RiskTaskFact;
 import com.timecontour.projects.api.ProjectAccess;
@@ -200,9 +202,11 @@ class ProjectRiskFlowTest {
         try {
             statistics.clear();
             read(project + "/organization", manager).andExpect(status().isOk())
-                .andExpect(jsonPath("$.members[*].email").doesNotExist());
+                .andExpect(jsonPath("$.members[*].email").value(hasItem("worker@time-contour.local")));
             long count = statistics.getPrepareStatementCount();
             assertTrue(count > 0 && count <= 5, "Organization requested " + count + " statements");
+            read(project + "/organization", login("worker")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[0].email").doesNotExist());
         } finally {
             statistics.setStatisticsEnabled(false);
         }
@@ -356,7 +360,15 @@ class ProjectRiskFlowTest {
             """.formatted(UUID.randomUUID())).andExpect(status().isCreated());
         riskScheduler.run();
         read(project + "/tasks/" + target + "/risks", worker).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2));
-        read(project + "/risks", worker).andExpect(jsonPath("$.total").value(1));
+        ResultActions next = read(project + "/risks", worker).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.items[0].status").value("ACKNOWLEDGED"))
+            .andExpect(jsonPath("$.items[0].createdAt").isString())
+            .andExpect(jsonPath("$.items[0].taskId").doesNotExist())
+            .andExpect(jsonPath("$.items[0].category").doesNotExist())
+            .andExpect(jsonPath("$.items[0].lastDetectedAt").doesNotExist());
+        assertNotEquals(value(feed, "/items/0/id"), value(next, "/items/0/id"));
+        read(project + "/tasks/" + target + "/risks?current=false", worker)
+            .andExpect(jsonPath("$.items[0].id").value(value(feed, "/items/0/id")));
         read(project + "/risks", login("admin")).andExpect(status().isForbidden());
     }
 
@@ -369,11 +381,11 @@ class ProjectRiskFlowTest {
         UUID id = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
         UUID task = UUID.fromString(task("W-002"));
         String before = value(read(project + "/risks", manager), "/items/0/id");
-        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_analysis_status='PENDING', ai_next_attempt_at=null where id=?").setParameter(1, task).executeUpdate());
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_analysis_status='PENDING', ai_available_at=null where id=?").setParameter(1, task).executeUpdate());
         RiskJob old = riskTransactions.prepare(id);
         assertNotNull(old);
         assertTrue(old.taskClaim().reservedTaskIds().contains(task));
-        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_lease_until=current_timestamp - interval '1' hour where project_id=?").setParameter(1, id).executeUpdate());
+        transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("update tasks set ai_available_at=current_timestamp - interval '1' hour where project_id=?").setParameter(1, id).executeUpdate());
         RiskJob replacement = riskTransactions.prepare(id);
         assertNotNull(replacement);
         assertTrue(replacement.taskClaim().reservedTaskIds().contains(task));
@@ -443,8 +455,7 @@ class ProjectRiskFlowTest {
         UUID failedTaskId = UUID.fromString(task("W-002"));
         UUID linkedTaskId = UUID.fromString(task("S-001"));
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
-            update tasks set ai_analysis_status='PENDING', ai_attempts=0, ai_next_attempt_at=null,
-              ai_claim_token=null, ai_lease_until=null where id in (?,?)
+            update tasks set ai_analysis_status='PENDING', ai_attempts=0, ai_available_at=null where id in (?,?)
             """).setParameter(1, failedTaskId).setParameter(2, linkedTaskId).executeUpdate());
         for (int attempt = 1; attempt <= 3; attempt++) {
             RiskJob job = riskTransactions.prepare(projectId);
@@ -452,7 +463,7 @@ class ProjectRiskFlowTest {
             riskTransactions.failed(job);
             if (attempt < 3) {
                 transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
-                    update tasks set ai_next_attempt_at=current_timestamp - interval '1' hour where id=?
+                    update tasks set ai_available_at=current_timestamp - interval '1' hour where id=?
                     """).setParameter(1, failedTaskId).executeUpdate());
             }
         }
@@ -460,7 +471,7 @@ class ProjectRiskFlowTest {
             .setParameter(1, failedTaskId).getSingleResult());
         assertFalse(taskFacade.candidates(projectId).contains(failedTaskId));
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
-            update tasks set ai_analysis_status='PENDING',ai_attempts=0,ai_next_attempt_at=null where id=?
+            update tasks set ai_analysis_status='PENDING',ai_attempts=0,ai_available_at=null where id=?
             """).setParameter(1, linkedTaskId).executeUpdate());
         RiskJob job = riskTransactions.prepare(projectId);
         assertNotNull(job);
@@ -502,7 +513,7 @@ class ProjectRiskFlowTest {
 
         // Связанная задача уже проверена, но должна попадать в контекст отчёта.
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
-            update tasks set ai_analysis_status='ANALYZED',ai_attempts=0,ai_next_attempt_at=null where id=?
+            update tasks set ai_analysis_status='ANALYZED',ai_attempts=0,ai_available_at=null where id=?
             """).setParameter(1, UUID.fromString(taskId)).executeUpdate());
         RiskJob job = riskTransactions.prepare(projectId);
         assertNotNull(job);
@@ -531,7 +542,7 @@ class ProjectRiskFlowTest {
                 """.formatted(commentIndex, UUID.randomUUID())).andExpect(status().isCreated());
         }
         transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
-            update shift_reports set ai_status='PENDING', ai_attempts=0, ai_next_attempt_at=null where id=?
+            update shift_reports set ai_status='PENDING', ai_attempts=0, ai_available_at=null where id=?
             """).setParameter(1, reportUuid).executeUpdate());
         for (int attempt = 1; attempt <= 3; attempt++) {
             RiskJob failedJob = riskTransactions.prepare(projectId);
@@ -540,7 +551,7 @@ class ProjectRiskFlowTest {
                 .findFirst().orElseThrow().comments().size());
             riskTransactions.failed(failedJob);
             transactionTemplate.executeWithoutResult(status -> entityManager.createNativeQuery("""
-                update shift_reports set ai_next_attempt_at=current_timestamp - interval '1' hour where id=?
+                update shift_reports set ai_available_at=current_timestamp - interval '1' hour where id=?
                 """).setParameter(1, reportUuid).executeUpdate());
         }
         read(reportUrl, foreman).andExpect(jsonPath("$.report.aiStatus").value("FAILED"));
@@ -702,12 +713,10 @@ class ProjectRiskFlowTest {
         UUID reportId = createAnalysisReport("2026-01-09", taskId);
         transactionTemplate.executeWithoutResult(status -> {
             entityManager.createNativeQuery("""
-                update tasks set ai_analysis_status='ANALYZED', ai_attempts=0, ai_next_attempt_at=null,
-                    ai_claim_token=null, ai_lease_until=null where project_id=?
+                update tasks set ai_analysis_status='ANALYZED', ai_attempts=0, ai_available_at=null where project_id=?
                 """).setParameter(1, projectId).executeUpdate();
             entityManager.createNativeQuery("""
-                update shift_reports set ai_status='ANALYZED', ai_attempts=0, ai_next_attempt_at=null,
-                    ai_claim_token=null, ai_lease_until=null where project_id=?
+                update shift_reports set ai_status='ANALYZED', ai_attempts=0, ai_available_at=null where project_id=?
                 """).setParameter(1, projectId).executeUpdate();
             updateTaskAnalysis(projectId, taskId, "PROCESSING", 3, true);
             updateReportAnalysis(projectId, reportId, "PROCESSING", 3, true);
@@ -720,6 +729,75 @@ class ProjectRiskFlowTest {
         assertEquals(3, reportAttempts(reportId));
         assertEquals(usedBefore, quotaUsed(projectId));
         assertNull(riskTransactions.prepare(projectId));
+    }
+
+    /** Проверяет два риска одного пакета, перестановку UUID, историю и уведомления при повышении критичности. */
+    @Test
+    @Order(10)
+    void projectRisksKeepHistoryAcrossReorderedLinks() throws Exception {
+        UUID projectId = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
+        UUID managerId = UUID.fromString(value(read("/api/v1/users/me", manager), "/id"));
+        UUID first = createAnalysisTask("RISK-A");
+        UUID second = createAnalysisTask("RISK-B");
+        UUID third = createAnalysisTask("RISK-C");
+        String url = project + "/tasks/" + first + "/risks";
+        RiskFinding original = finding(List.of(first, second), List.of(second, third), "HIGH");
+        RiskFinding reordered = finding(List.of(second, first), List.of(third, second), "HIGH");
+        RiskFinding different = finding(List.of(third), List.of(second), "LOW");
+        long before = notificationRepository.countByUserId(managerId);
+        riskTransactions.commit(riskTransactions.prepare(projectId),
+            new RiskAnalysisResult(List.of(original, reordered, different)));
+        assertEquals(before + 2, notificationRepository.countByUserId(managerId));
+        read(project + "/tasks/" + second + "/risks", manager).andExpect(jsonPath("$.total").value(2));
+        String firstVersion = value(read(url, manager).andExpect(jsonPath("$.total").value(1)), "/items/0/id");
+        mvc.perform(MockMvcRequestBuilders.patch(project + "/risks/" + firstVersion).header("Authorization", manager)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"RESOLVED\",\"version\":0}"))
+            .andExpect(status().isNoContent());
+
+        createAnalysisReport("2026-02-01", first, second, third);
+        riskTransactions.commit(riskTransactions.prepare(projectId), new RiskAnalysisResult(List.of(reordered)));
+        read(url + "?current=true", manager).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.items[0].status").value("RESOLVED"));
+        assertEquals(before + 2, notificationRepository.countByUserId(managerId));
+
+        createAnalysisReport("2026-02-02", first, second, third);
+        riskTransactions.commit(riskTransactions.prepare(projectId),
+            new RiskAnalysisResult(List.of(finding(List.of(first, second), List.of(second, third), "CRITICAL"))));
+        read(url + "?current=false", manager).andExpect(jsonPath("$.total").value(2));
+        read(url + "?current=true", manager).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.items[0].status").value("OPEN"));
+        assertEquals(before + 3, notificationRepository.countByUserId(managerId));
+    }
+
+    /** Проверяет, что после истечения аренды старый обработчик не может отменить новую попытку. */
+    @Test
+    @Order(11)
+    void lateFailuresCannotReleaseNewReservations() throws Exception {
+        UUID projectId = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
+        UUID taskId = createAnalysisTask("RESTART");
+        UUID reportId = createAnalysisReport("2026-02-03", taskId);
+        RiskJob first = riskTransactions.prepare(projectId);
+        transactionTemplate.executeWithoutResult(status -> {
+            updateTaskAnalysis(projectId, taskId, "PROCESSING", 1, true);
+            updateReportAnalysis(projectId, reportId, "PROCESSING", 1, true);
+        });
+        RiskJob second = riskTransactions.prepare(projectId);
+        assertNotNull(second);
+        riskTransactions.failed(first);
+        assertEquals("PROCESSING", taskAnalysisStatus(taskId));
+        assertEquals("PROCESSING", reportAnalysisStatus(reportId));
+        assertEquals(2, taskAttempts(taskId));
+        assertEquals(2, reportAttempts(reportId));
+        riskTransactions.commit(second, new RiskAnalysisResult(List.of()));
+        assertEquals("ANALYZED", taskAnalysisStatus(taskId));
+        assertEquals("ANALYZED", reportAnalysisStatus(reportId));
+    }
+
+    /** Формирует результат AI для тестов без сетевого вызова. */
+    private RiskFinding finding(List<UUID> causes, List<UUID> affected, String severity) {
+        return new RiskFinding(causes, affected, severity, "Риск задержки", "Задерживается поставка",
+            List.of("Срок отгрузки изменён"), "Сдвиг графика",
+            List.of(new RiskRecommendation("Проверить поставку", "PROJECT_MANAGER")));
     }
 
     /**
@@ -747,14 +825,11 @@ class ProjectRiskFlowTest {
      */
     private void updateTaskAnalysis(UUID projectId, UUID taskId, String state, int attempts, boolean due) {
         entityManager.createNativeQuery("""
-                update tasks set ai_analysis_status=?, ai_attempts=?, ai_next_attempt_at=?,
-                    ai_lease_until=?, ai_claim_token=? where project_id=? and id=?
+                update tasks set ai_analysis_status=?, ai_attempts=?, ai_available_at=? where project_id=? and id=?
                 """).setParameter(1, state).setParameter(2, attempts)
-            .setParameter(3, "RETRY".equals(state) || "ANALYZED".equals(state)
+            .setParameter(3, Set.of("RETRY", "PROCESSING").contains(state)
                 ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
-            .setParameter(4, "PROCESSING".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
-            .setParameter(5, "PROCESSING".equals(state) ? UUID.randomUUID() : null)
-            .setParameter(6, projectId).setParameter(7, taskId).executeUpdate();
+            .setParameter(4, projectId).setParameter(5, taskId).executeUpdate();
     }
 
     /**
@@ -762,13 +837,11 @@ class ProjectRiskFlowTest {
      */
     private void updateReportAnalysis(UUID projectId, UUID reportId, String state, int attempts, boolean due) {
         entityManager.createNativeQuery("""
-                update shift_reports set ai_status=?, ai_attempts=?, ai_next_attempt_at=?,
-                    ai_lease_until=?, ai_claim_token=? where project_id=? and id=?
+                update shift_reports set ai_status=?, ai_attempts=?, ai_available_at=? where project_id=? and id=?
                 """).setParameter(1, state).setParameter(2, attempts)
-            .setParameter(3, "RETRY".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
-            .setParameter(4, "PROCESSING".equals(state) ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
-            .setParameter(5, "PROCESSING".equals(state) ? UUID.randomUUID() : null)
-            .setParameter(6, projectId).setParameter(7, reportId).executeUpdate();
+            .setParameter(3, Set.of("RETRY", "PROCESSING").contains(state)
+                ? clock.instant().plusSeconds(due ? -3600 : 3600) : null)
+            .setParameter(4, projectId).setParameter(5, reportId).executeUpdate();
     }
 
     /**
@@ -828,6 +901,9 @@ class ProjectRiskFlowTest {
         String unit = value(send(projectTwo + "/departments", manager, """
             {"name":"Работы","code":"CONSTRUCTION","kind":"CONSTRUCTION"}
             """).andExpect(status().isCreated()), "");
+        String foreignReport = value(read(project + "/reports", manager), "/items/0/id");
+        read(projectTwo + "/reports/" + foreignReport, manager).andExpect(status().isNotFound());
+        read(projectTwo + "/reports", manager).andExpect(jsonPath("$.total").value(0));
         String next = value(read(projectTwo + "/organization", manager), "/memberId");
         String assignment = """
             {"userId":"%s","role":"FOREMAN","departmentId":"%s","supervisorMemberId":"%s"}
@@ -873,8 +949,43 @@ class ProjectRiskFlowTest {
     }
 
     /**
-     * Проверяет непересекающиеся страницы списка и отклонение недопустимого номера страницы.
+     * Проверяет доступ руководителя к отчётам рабочих, разбиение на страницы и число запросов.
      */
+    @Test
+    @Order(99)
+    void managerReadsAllAuthorsByPageWithinOneProject() throws Exception {
+        String worker = login("worker");
+        UUID taskId = UUID.fromString(task("W-002"));
+        String workerBody = """
+            {"reportDate":"2025-12-01","description":"Данные рабочего","taskIds":["%s"]}
+            """.formatted(taskId);
+        String url = project + "/reports";
+        String reportId = value(send(url, worker, workerBody).andExpect(status().isCreated()), "");
+        read(url + "/" + reportId, manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.report.editable").value(false));
+        read(url + "/" + reportId, login("foreman")).andExpect(status().isForbidden());
+        read(url, worker).andExpect(jsonPath("$.total").value(1));
+        for (int day = 1; day <= 20; day++) {
+            createAnalysisReport("2025-11-%02d".formatted(day), taskId);
+        }
+        Statistics statistics = context.getBean(EntityManagerFactory.class).unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            ResultActions first = read(url + "?page=0", manager).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(20));
+            assertTrue(statistics.getPrepareStatementCount() <= 8, "Запросы отчётов: " + statistics.getPrepareStatementCount());
+            ResultActions second = read(url + "?page=1", manager).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id", hasItem(reportId)));
+            assertEquals(value(first, "/total"), value(second, "/total"));
+            assertFalse(first.andReturn().getResponse().getContentAsString().contains(reportId));
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+        read(url + "?page=-1", manager).andExpect(status().isBadRequest());
+    }
+
+    /** Проверяет пагинацию задач и комментариев. */
     @Test
     @Order(100)
     void paginationReturnsDisjointPagesAndRejectsInvalidPage() throws Exception {
@@ -886,6 +997,7 @@ class ProjectRiskFlowTest {
                 """.formatted(supplyDepartment, index)).andExpect(status().isCreated());
         }
         ResultActions first = read(project + "/tasks?q=PAGE-&page=0", manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].createdAt").isString())
             .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.total").value(21));
         ResultActions second = read(project + "/tasks?q=PAGE-&page=1", manager).andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.total").value(21));
@@ -905,6 +1017,8 @@ class ProjectRiskFlowTest {
                 .andExpect(status().isCreated());
         }
         read(notesPath, manager).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].reportDate").doesNotExist())
+            .andExpect(jsonPath("$.items[0].completedVolumeDelta").doesNotExist())
             .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.total").value(21));
         read(notesPath + "?page=1", manager).andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.total").value(21));
@@ -934,7 +1048,12 @@ class ProjectRiskFlowTest {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
             .andExpect(jsonPath("$.info.title").value("Контур сроков"))
             .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
-            .andExpect(jsonPath("$.paths['/api/v1/projects/{id}/tasks/summary']").exists());
+            .andExpect(jsonPath("$.paths['/api/v1/projects/{id}/tasks/summary']").exists())
+            .andExpect(jsonPath("$.components.schemas.TaskView.properties.createdAt").exists())
+            .andExpect(jsonPath("$.components.schemas.TaskCommentView.properties.workerCount").doesNotExist())
+            .andExpect(jsonPath("$.components.schemas.MemberView.properties.email").exists())
+            .andExpect(jsonPath("$.components.schemas.RiskView.properties.createdAt").exists())
+            .andExpect(jsonPath("$.components.schemas.RiskView.properties.category").doesNotExist());
         read(project + "/tasks/summary", manager).andExpect(status().isOk())
             .andExpect(jsonPath("$.total").isNumber())
             .andExpect(jsonPath("$.statuses").isMap());

@@ -41,3 +41,9 @@ databaseChangeLog:
   - include:
       file: migrations/014-analysis-locks.yaml
       relativeToChangelogFile: true
+  - include:
+      file: migrations/015-reports-and-queue.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: migrations/016-project-risks.yaml
+      relativeToChangelogFile: true

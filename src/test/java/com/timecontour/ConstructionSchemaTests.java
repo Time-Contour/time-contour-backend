@@ -113,6 +113,20 @@ class ConstructionSchemaTests {
                         insert into department_task_works(task_id,work_id) values(md5('w')::uuid,md5('w')::uuid);
                         """);
                     connection.commit();
+                    int beforeRefactor = (int) pending.stream()
+                        .takeWhile(change -> !change.getId().equals("015-reports-and-queue")).count();
+                    migrations.update(beforeRefactor - (int) count, ctx, labels);
+                    statement.execute("""
+                        INSERT INTO ai_risk(id, project_id, task_id, category, severity, title, description,
+                            potential_consequences, related_tasks, status, fingerprint, analysis_run_id,
+                            is_current, last_detected_at, created_at, updated_at)
+                        SELECT md5(kind)::uuid, md5('p')::uuid, md5('w')::uuid, kind, 'HIGH', kind, kind, kind,
+                            jsonb_build_object('causeTaskIds', jsonb_build_array(md5('w')::uuid),
+                                               'affectedTaskIds', jsonb_build_array(md5('w')::uuid)),
+                            state, md5(kind), gen_random_uuid(), true, now(), now() - age_days * interval '1 day', now()
+                        FROM (VALUES ('SUPPLY','OPEN',2), ('SCHEDULE','ACKNOWLEDGED',1)) v(kind,state,age_days)
+                        """);
+                    connection.commit();
                 }
             }
         }
@@ -125,13 +139,31 @@ class ConstructionSchemaTests {
     void migrationPreservesLegacyRowsAndLinks() {
         List<String> assertions = List.of(
             "select count(*) from tasks t join time_contour_archive.task_details_before_simplification a on a.id=t.id where t.code='W' and a.progress=15 and a.completed_volume=15 and t.assignee_member_id=md5('m')::uuid",
-            "select count(*) from task_comments where text='Смена' and completed_volume_delta=15",
+            "select count(*) from task_comments where text='Смена'",
+            "select count(*) from time_contour_archive.comment_metrics where completed_volume_delta=15",
+            "select count(*) from shift_reports r join shift_report_tasks l on l.shift_report_id=r.id "
+                + "where r.author_member_id=md5('m')::uuid and l.task_id=md5('w')::uuid and r.description like '%15%'",
             "select count(*) from task_relations where task_id<related_task_id",
             "select count(*) from time_contour_archive.work_reports",
             "select count(*) from tasks where title='Заказ' and id<>md5('w')::uuid");
         for (String sql : assertions) {
             Assertions.assertEquals(1, count(sql));
         }
+    }
+
+    /** Проверяет совпадение отпечатков после удаления категорий и сохранность обеих версий. */
+    @Test
+    void projectRiskMigrationPreservesStatusesAndCurrentIndex() {
+        Assertions.assertEquals(2, count("""
+            SELECT count(*) FROM ai_risk WHERE fingerprint = encode(sha256(convert_to(
+                md5('w')::uuid::text || ':' || md5('w')::uuid::text, 'UTF8')), 'hex')
+            """));
+        Assertions.assertEquals(1, count("SELECT count(*) FROM ai_risk WHERE is_current AND status='ACKNOWLEDGED'"));
+        Assertions.assertEquals(1, count("SELECT count(*) FROM ai_risk WHERE NOT is_current AND status='OPEN'"));
+        Assertions.assertEquals(1, count("""
+            SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'current_risk'
+                AND indexdef LIKE 'CREATE UNIQUE INDEX%project_id, fingerprint%WHERE is_current%'
+            """));
     }
 
     /**
