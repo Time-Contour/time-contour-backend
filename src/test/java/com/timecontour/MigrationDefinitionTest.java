@@ -24,7 +24,8 @@ class MigrationDefinitionTest {
     @Test
     void newMigrationsGeneratePostgresSql(@TempDir Path tempDirectory) throws Exception {
         try (ClassLoaderResourceAccessor resources = new ClassLoaderResourceAccessor()) {
-            for (String migration : new String[]{"011-shift-reports", "012-simplify-tasks", "013-project-ai-usage"}) {
+            for (String migration : new String[]{"011-shift-reports", "012-simplify-tasks", "013-project-ai-usage",
+                "014-analysis-locks"}) {
                 PostgresDatabase database = new PostgresDatabase();
                 String historyFile = tempDirectory.resolve(migration + ".csv").toString().replace('\\', '/');
                 database.setConnection(new OfflineConnection("offline:postgresql?version=17&changeLogFile=" + historyFile, resources));
@@ -32,6 +33,11 @@ class MigrationDefinitionTest {
                     StringWriter sql = new StringWriter();
                     liquibase.update(new Contexts(), new LabelExpression(), sql);
                     String generated = sql.toString();
+                    if (migration.equals("014-analysis-locks")) {
+                        assertTrue(generated.contains("tasks ADD lock_version"), generated);
+                        assertTrue(generated.contains("shift_reports ADD lock_version"), generated);
+                        assertTrue(generated.contains("ai_risk ADD version"), generated);
+                    }
                     assertTrue(generated.contains("ALTER TABLE") || generated.contains("CREATE TABLE"), generated);
                 }
             }

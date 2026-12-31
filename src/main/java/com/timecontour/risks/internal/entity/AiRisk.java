@@ -28,6 +28,9 @@ public class AiRisk {
     @GeneratedValue
     private UUID id;
 
+    @Version
+    private long version;
+
     private UUID projectId;
 
     private UUID taskId;

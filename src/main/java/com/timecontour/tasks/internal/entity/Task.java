@@ -9,7 +9,6 @@ import java.time.*;
 import java.util.*;
 
 import lombok.Getter;
-import org.hibernate.annotations.OptimisticLock;
 
 import static com.timecontour.shared.Checks.*;
 
@@ -42,34 +41,31 @@ public class Task {
 
     private String location;
 
-    @Version
+    /** Версия содержимого для форм редактирования. Фоновый анализ её не меняет. */
     private long version;
+
+    /** Защищает всю строку, включая статус, аренду и счётчик попыток анализа. */
+    @Version
+    private long lockVersion;
 
     private Instant createdAt;
 
     private Instant updatedAt;
 
-    @OptimisticLock(excluded = true)
     @Column(name = "ai_analysis_status")
     @Enumerated(EnumType.STRING)
     private AiAnalysisStatus aiStatus = AiAnalysisStatus.PENDING;
 
-    @OptimisticLock(excluded = true)
     private Instant aiAnalyzedAt;
 
-    @OptimisticLock(excluded = true)
     private Instant aiNextAttemptAt;
 
-    @OptimisticLock(excluded = true)
     private Instant aiLeaseUntil;
 
-    @OptimisticLock(excluded = true)
     private UUID aiClaimToken;
 
-    @OptimisticLock(excluded = true)
     private int aiAttempts;
 
-    @OptimisticLock(excluded = true)
     private String aiLastError;
 
     /**
@@ -140,6 +136,9 @@ public class Task {
      * @param now момент изменения задачи
      */
     public void changed(Instant now) {
+        if (id != null) {
+            version++;
+        }
         updatedAt = now;
         aiStatus = AiAnalysisStatus.PENDING;
         aiAttempts = 0;

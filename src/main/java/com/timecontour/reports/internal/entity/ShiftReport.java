@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 import lombok.Getter;
-import org.hibernate.annotations.OptimisticLock;
 
 /**
  * Сменный отчёт и состояние его независимого AI-анализа.
@@ -34,33 +33,29 @@ public class ShiftReport {
 
     private Instant updatedAt;
 
-    @OptimisticLock(excluded = true)
     @Enumerated(EnumType.STRING)
     private AiAnalysisStatus aiStatus = AiAnalysisStatus.PENDING;
 
-    @OptimisticLock(excluded = true)
     private String aiInputHash;
 
-    @OptimisticLock(excluded = true)
     private Instant aiAnalyzedAt;
 
-    @OptimisticLock(excluded = true)
     private Instant aiNextAttemptAt;
 
-    @OptimisticLock(excluded = true)
     private Instant aiLeaseUntil;
 
-    @OptimisticLock(excluded = true)
     private UUID aiClaimToken;
 
-    @OptimisticLock(excluded = true)
     private int aiAttempts;
 
-    @OptimisticLock(excluded = true)
     private String aiLastError;
 
-    @Version
+    /** Версия содержимого для форм редактирования. Фоновый анализ её не меняет. */
     private long version;
+
+    /** Защищает всю строку, включая статус, аренду и счётчик попыток анализа. */
+    @Version
+    private long lockVersion;
 
     /**
      * Конструктор для восстановления сменного отчёта средствами JPA.
@@ -97,6 +92,7 @@ public class ShiftReport {
         if (Objects.equals(this.description, description) && !tasksChanged) {
             return;
         }
+        version++;
         this.description = description;
         updatedAt = now;
         aiStatus = AiAnalysisStatus.PENDING;

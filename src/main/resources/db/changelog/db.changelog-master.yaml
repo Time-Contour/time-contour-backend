@@ -38,3 +38,6 @@ databaseChangeLog:
   - include:
       file: migrations/013-project-ai-usage.yaml
       relativeToChangelogFile: true
+  - include:
+      file: migrations/014-analysis-locks.yaml
+      relativeToChangelogFile: true

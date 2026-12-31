@@ -7,6 +7,7 @@ import com.timecontour.projects.api.Role;
 import com.timecontour.projects.api.Team;
 import com.timecontour.risks.internal.dto.RiskFeed;
 import com.timecontour.risks.internal.dto.RiskOverview;
+import com.timecontour.risks.internal.dto.SeverityTotal;
 import com.timecontour.risks.internal.dto.RiskPreview;
 import com.timecontour.risks.internal.dto.RiskStatusRequest;
 import com.timecontour.risks.internal.entity.AiRisk;
@@ -18,6 +19,8 @@ import com.timecontour.shared.Checks;
 import com.timecontour.tasks.api.TaskFacade;
 
 import java.time.Clock;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -62,9 +65,13 @@ public class RiskServiceImpl implements RiskService {
     public RiskOverview summary(UUID userId, UUID projectId) {
         Team team = projectAccess.read(projectId, userId);
         allow(team.actor() != null);
-        long total = riskRepository.count((root, query, builder) -> builder.and(
-            builder.equal(root.get("projectId"), projectId), builder.isTrue(root.get("current"))));
-        return new RiskOverview(total, taskFacade.summary(team));
+        Map<Severity, Long> counts = new EnumMap<>(Severity.class);
+        long total = 0;
+        for (SeverityTotal group : riskRepository.countBySeverity(projectId)) {
+            counts.put(group.severity(), group.amount());
+            total += group.amount();
+        }
+        return new RiskOverview(total, taskFacade.summary(team), Map.copyOf(counts));
     }
 
     /**
@@ -140,6 +147,8 @@ public class RiskServiceImpl implements RiskService {
         allow(manages(projectAccess.write(id, user)));
         AiRisk riskEntity = riskRepository.findByProjectIdAndId(id, risk).orElseThrow(Checks::missing);
         conflict(riskEntity.isCurrent(), "Откройте актуальную версию риска.");
+        conflict(input.version() == null || input.version() == riskEntity.getVersion(),
+            "Статус риска уже изменился. Обновите список рисков.");
         if (riskEntity.getStatus() != input.status()) {
             riskEntity.change(input.status(), clock.instant());
         }

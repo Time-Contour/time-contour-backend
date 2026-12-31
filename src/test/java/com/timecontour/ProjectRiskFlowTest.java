@@ -310,8 +310,13 @@ class ProjectRiskFlowTest {
         String worker = login("worker");
         UUID id = UUID.fromString(project.substring(project.lastIndexOf('/') + 1));
         String target = task("W-002");
+        String taskUrl = project + "/tasks/" + target;
+        String versionBeforeClaim = value(read(taskUrl, manager), "/task/version");
+        long previousLock = taskLockVersion(UUID.fromString(target));
         RiskJob job = riskTransactions.prepare(id);
         assertNotNull(job);
+        assertTrue(taskLockVersion(UUID.fromString(target)) > previousLock);
+        assertEquals(versionBeforeClaim, value(read(taskUrl, manager), "/task/version"));
         assertEquals(3, job.input().tasks().size());
         assertEquals(job.taskClaim().reservedTaskIds(), job.input().taskIdsToAnalyze());
         assertNull(riskTransactions.prepare(id));
@@ -331,6 +336,18 @@ class ProjectRiskFlowTest {
         read(preview, worker).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(value(feed, "/items/0/id")))
             .andExpect(jsonPath("$[0].evidence").doesNotExist());
         read(preview, login("admin")).andExpect(status().isForbidden());
+        read(project + "/risks/summary", manager).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.severities." + value(feed, "/items/0/severity")).value(1));
+        String riskUrl = project + "/risks/" + value(feed, "/items/0/id");
+        String initialVersion = value(feed, "/items/0/version");
+        mvc.perform(MockMvcRequestBuilders.patch(riskUrl).header("Authorization", manager)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACKNOWLEDGED\",\"version\":" + initialVersion + "}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(MockMvcRequestBuilders.patch(riskUrl).header("Authorization", manager)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"RESOLVED\",\"version\":" + initialVersion + "}"))
+            .andExpect(status().isConflict());
         assertTrue(taskFacade.candidates(id).isEmpty());
         riskScheduler.run();
         assertEquals(value(feed, "/items/0/id"), value(read(project + "/risks", worker), "/items/0/id"));
@@ -476,6 +493,7 @@ class ProjectRiskFlowTest {
         String reportId = value(send(project + "/reports", foreman, body).andExpect(status().isCreated()), "");
         send(project + "/reports", foreman, body).andExpect(status().isConflict());
         String reportUrl = project + "/reports/" + reportId;
+        String contentVersion = value(read(reportUrl, foreman), "/report/version");
         read(reportUrl, manager).andExpect(status().isOk()).andExpect(jsonPath("$.tasks[0].id").value(taskId));
         read(reportUrl, login("supply")).andExpect(status().isForbidden());
         read(reportUrl, worker).andExpect(status().isForbidden());
@@ -492,6 +510,9 @@ class ProjectRiskFlowTest {
         assertFalse(job.taskClaim().reservedTaskIds().contains(UUID.fromString(taskId)));
         assertEquals(List.of(UUID.fromString(reportId)), job.input().shiftReports().stream().map(report -> report.id()).toList());
         String version = value(read(reportUrl, foreman), "/report/version");
+        assertEquals(contentVersion, version);
+        assertTrue(((Number) entityManager.createNativeQuery("select lock_version from shift_reports where id=?")
+            .setParameter(1, UUID.fromString(reportId)).getSingleResult()).longValue() > 0);
         String update = """
             {"reportDate":"2026-01-01","description":"Уточнили результаты смены","taskIds":["%s"],"version":%s}
             """.formatted(taskId, version);
@@ -898,6 +919,12 @@ class ProjectRiskFlowTest {
             .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.unread").value(Matchers.greaterThanOrEqualTo(21)));
         read("/api/v1/notifications?page=1", manager).andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(Matchers.greaterThanOrEqualTo(1)));
+    }
+
+    /** Проверяет техническую версию строки независимо от открытой формы. */
+    private long taskLockVersion(UUID taskId) {
+        return ((Number) entityManager.createNativeQuery("select lock_version from tasks where id=?")
+            .setParameter(1, taskId).getSingleResult()).longValue();
     }
 
     /** Проверяет локальную документацию и агрегаты, независимые от пагинации. */
